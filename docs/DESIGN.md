@@ -1,0 +1,453 @@
+# TOEIC Practice — Design & Plan
+
+> Trạng thái: **plan đã chốt, chưa code**. Cập nhật: 2026-12-05.
+
+## 0. Mục tiêu & phạm vi
+
+- App luyện TOEIC **theo Part**: user chọn Part → app tự chọn câu **random** trong ngân hàng câu hỏi.
+- Mục đích: **code để tự học**, 1 người dùng chính → ưu tiên đơn giản, dễ hiểu, chi phí ≈ 0.
+- Nền tảng người học: **Android (Flutter)** + **Web (Flutter Web)** — bản web dành cho người dùng **iPhone** (Safari / PWA). Không build iOS native.
+- Admin: **Flutter Web** (duyệt / sửa / publish câu hỏi).
+- Backend: **Firebase** — Auth, Firestore, Storage, Hosting. **Không dùng Cloud Functions ở MVP.**
+- Nội dung: tool Python local — nhập audio đã cắt sẵn hoặc tự cắt audio 45' (Whisper GPU), trích đề từ PDF và sinh câu hỏi bằng **LLM local trên RTX 4060**.
+- **Ngân hàng mẫu** (`de-mau/`, gitignore): ETS 2026 — **10 đề Listening** (audio **đã cắt sẵn** `E26-T{tt}-{nn}(-{mm})?.mp3`, 54 file/đề, 128 kbps stereo) + `LISTENING ETS 2026.pdf` (144 tr), `TRANSCRIPT.pdf` (296 tr), `READING ETS 2026.pdf` (304 tr). Cả 3 PDF đều là **bản scan** (không text layer, không font, ~1.5 MB/trang) → `extract-pdf` đi nhánh **vision** là chính, TRANSCRIPT.pdf cung cấp script P1–P4.
+
+## 1. Quyết định chính
+
+| Hạng mục | Quyết định | Lý do |
+|---|---|---|
+| Client | 1 project Flutter, 2 entrypoint: `main.dart` (người học: Android + Web), `main_admin.dart` (admin: Web) | Chung models/repo/theme, ít boilerplate |
+| Web hosting | Flutter Web build tĩnh → **Firebase Hosting**, 2 site (`app`, `admin`) | Free quota; Next.js cần SSR (App Hosting/Functions) → có thể tốn phí |
+| Dữ liệu câu hỏi | **Firestore** (metadata, text, đáp án) | Query, rules, offline cache |
+| File | **Firebase Storage** (audio, ảnh, audio gốc) | Theo yêu cầu |
+| Pricing | **Blaze** (bắt buộc cho Storage từ 10/2024), bucket ở `us-central1`/`us-east1`/`us-west1` để hưởng no-cost quota, budget alert 1 USD | |
+| Logic server | Không Functions. Importer/admin cập nhật `meta/partIndex_*` khi publish; client cập nhật stats bằng transaction | 1 user, bớt Node/TS |
+| ASR | `faster-whisper` `large-v3` float16 trên RTX 4060 (8 GB) | Word timestamps chính xác |
+| LLM | **Local qua Ollama**: model vision (Qwen-VL ~7–8B Q4) + model text (~7–8B Q4) | Miễn phí, chạy offline |
+| State / routing | Riverpod, go_router | |
+| Audio | just_audio (+ audio_session trên Android) | Chạy cả Android và Web |
+
+## 2. Kiến trúc
+
+```
+ ┌─────────────── tools/toeic_tools (Python, local, GPU) ───────────────┐
+ │ audio 45' ─► split (faster-whisper + ffmpeg) ─┐                       │
+ │ PDF đề    ─► extract-pdf (PyMuPDF + Ollama VL)├─► merge ─► validate ─► import
+ │ Ollama    ─► generate / explain ──────────────┘                       │
+ └──────────────────────────────────────────────────────────┬───────────┘
+                                                            ▼
+ ┌──────────────────────────── Firebase ────────────────────────────────┐
+ │ Auth (Google; custom claim admin)                                     │
+ │ Firestore: questionGroups, meta/partIndex_{part}, users/..., reports  │
+ │ Storage:   raw/  audio/  images/                                      │
+ │ Hosting:   <project>.web.app (người học) | <admin-site>.web.app       │
+ └───────────────▲───────────────────────────────▲──────────────────────┘
+                 │                               │
+   app/ lib/main.dart (Android + Web/iPhone)   app/ lib/main_admin.dart (Web)
+```
+
+## 3. Cấu trúc thư mục
+
+```
+english/
+├─ app/                          # 1 project Flutter (android, web)
+│  ├─ lib/
+│  │  ├─ main.dart               # app người học
+│  │  ├─ main_admin.dart         # admin web
+│  │  ├─ core/                   # models (freezed), repositories, firebase, theme, router, utils
+│  │  ├─ features/               # auth, home, session_setup, practice, result, stats, mistakes, settings
+│  │  └─ admin/                  # dashboard, import_review, bank, editor, reports
+│  ├─ assets/fonts/              # Be Vietnam Pro (bundle, không fetch runtime)
+│  └─ web/                       # index.html (splash loader), manifest.json (PWA), icons
+├─ tools/toeic_tools/            # CLI Python
+│  ├─ split.py  extract_pdf.py  merge.py  validate.py  importer.py
+│  ├─ generate.py  explain.py  recut.py  set_admin.py
+│  ├─ schema.py                  # pydantic: ContentGroup, Question, Manifest...
+│  ├─ llm.py                     # client Ollama (structured output)
+│  ├─ prompts/                   # prompt templates theo part
+│  └─ config.toml                # model names, paths, bitrate, project id
+├─ data/                         # input/output local (gitignore): <testId>/{audio,pdf,build}
+├─ firebase.json  .firebaserc  firestore.rules  firestore.indexes.json  storage.rules  cors.json
+├─ docs/DESIGN.md
+└─ AGENTS.md
+```
+
+## 4. Tham chiếu format TOEIC (Listening & Reading, 200 câu)
+
+| Part | Tên | Số câu / đề | Câu/group | Đáp án | Media |
+|---|---|---|---|---|---|
+| 1 | Photographs | 6 | 1 | A–D (chỉ nghe) | ảnh + audio |
+| 2 | Question–Response | 25 | 1 | A–C (chỉ nghe) | audio |
+| 3 | Conversations | 39 (13 bộ) | 3 | A–D (in sẵn) | audio (+ biểu đồ ở vài bộ) |
+| 4 | Talks | 30 (10 bộ) | 3 | A–D (in sẵn) | audio (+ biểu đồ) |
+| 5 | Incomplete Sentences | 30 | 1 | A–D | text |
+| 6 | Text Completion | 16 (4 đoạn) | 4 | A–D | passage |
+| 7 | Reading Comprehension | 54 | 2–5 | A–D | 1–3 passage (+ ảnh) |
+
+**Đơn vị random = question group** (bộ câu dùng chung audio/passage). P1/P2/P5: 1 câu = 1 group.
+
+## 5. Data model
+
+### 5.1 Firestore
+
+```
+questionGroups/{groupId}                 # groupId = "<testId>_p<part>_q<start>" hoặc "gen_<ulid>"
+  part: 1..7
+  status: "draft" | "review" | "published" | "archived"
+  audioPath?: "audio/ets24_t01/p3/q032-034.mp3"
+  imagePaths: ["images/ets24_t01/p3/q062-064.png"]
+  passages: [{ type: "email"|"article"|"notice"|..., title?, body /*markdown*/ }]
+  transcript?: "W: Hi, I'm calling about..."
+  questions: [                            # embed (≤5) → 1 read / group
+    { no: 32,
+      prompt: "What are the speakers discussing?",      # P1/P2: rỗng (chỉ nghe)
+      options: [{ key: "A", text: "..." }, ...],        # P1/P2: text từ transcript, ẩn tới khi trả lời
+      answer: "B",
+      explanation?: "...", explanationVi?: "...",
+      vocab?: [{ word, meaningVi }],
+      tags: ["inference", "grammar:tense"] }
+  ]
+  questionCount: 3
+  source: { kind: "test"|"generated", testId?, qStart?, qEnd? }
+  difficulty: 1..5
+  createdAt, updatedAt, updatedBy
+
+meta/partIndex_{part}                    # chỉ group published; importer/admin cập nhật khi publish/archive
+  groupIds: [...], count, updatedAt      # ~40k id vẫn < 1 MB
+
+users/{uid}
+  displayName, photoUrl
+  settings: { playbackSpeed, explanationLang: "vi"|"en", theme: "system"|"light"|"dark" }
+  stats: { byPart: { "1": { answered, correct }, ... }, streak, lastActiveDate }
+
+users/{uid}/partProgress/{part}
+  seenGroupIds: [...]
+  wrongQuestionKeys: ["<groupId>#32", ...]
+  cycle: 0
+
+users/{uid}/sessions/{sessionId}
+  part, mode: "practice"|"test", source: "new"|"mixed"|"wrong"
+  groupIds: [...], answers: { "<groupId>#32": "B" }
+  correct, total, durationSec, startedAt, finishedAt
+
+reports/{id}                             # báo câu sai/lỗi
+  groupId, questionNo, message, uid, status: "open"|"resolved", createdAt
+```
+
+### 5.2 Storage
+
+```
+raw/{testId}/full.mp3                    # audio gốc (để recut)
+audio/{testId}/p{part}/q032-034.mp3      # mono, 64 kbps, loudnorm
+audio/gen/{groupId}.mp3                  # (tương lai: TTS cho câu generated)
+images/{testId}/p{part}/q001.jpg
+```
+
+- Upload với `Cache-Control: public, max-age=31536000, immutable`. Sửa file → **đổi tên** (`-v2`), không ghi đè.
+- `cors.json` cho bucket (Flutter Web load ảnh cần CORS).
+- Ước tính dung lượng: ~70 MB/đề (clip + raw) → 20 đề ≈ 1.5 GB (trong no-cost 5 GB).
+
+## 6. Thuật toán chọn câu random
+
+```
+startSession(part, size, mode, source):
+  1. index    = get meta/partIndex_{part}                   # 1 read (cache)
+  2. progress = get users/{uid}/partProgress/{part}         # 1 read
+  3. pool =
+       source == wrong ? groups chứa wrongQuestionKeys
+     : source == new   ? index.groupIds − seenGroupIds
+     : index.groupIds  (ưu tiên chưa làm, trộn thêm đã làm)
+     nếu |pool| < size: lấy hết pool, phần thiếu bù từ đã làm (cycle++ nếu đã làm hết bank)
+  4. pick = FisherYates(pool).take(size)                    # size tính theo group
+  5. groups = query where(documentId, whereIn: chunk ≤ 30)
+  6. resolve download URL audio/ảnh; prefetch group kế tiếp
+  7. lưu state đang làm local (resume khi thoát app / reload web)
+
+finishSession (transaction / batch):
+  set   sessions/{id}
+  update partProgress: seenGroupIds ∪= pick; wrongQuestionKeys: thêm sai, bỏ câu đã làm đúng lại
+  update users.stats (increment), streak
+```
+
+**Setup phiên:**
+
+| | P1 / P2 / P5 | P3 / P4 / P6 / P7 |
+|---|---|---|
+| Số lượng | 5 / 10 / 20 / 30 câu | 3 / 5 / 10 bộ |
+
+- Mode: **Practice** (hiện đáp án + giải thích ngay sau mỗi câu/bộ) | **Test** (đếm giờ, chấm cuối; audio chỉ phát 1 lần, khoá tua).
+- Nguồn: **Mới** | **Trộn** | **Câu sai**.
+- Ghi chú: đáp án nằm trong doc mà client đọc được — chấp nhận được cho app tự học.
+
+## 7. Content pipeline (`tools/toeic_tools`)
+
+### 7.1 CLI
+
+```
+python -m toeic_tools ingest-audio --dir "de-mau/LISTENING/Audio/Audio" --test-id E26-T01 [--transcribe]
+python -m toeic_tools split        --input data/t01/audio/full.mp3 --test-id t01   # nguồn audio NGUYÊN đề
+python -m toeic_tools extract-pdf  --input "de-mau/LISTENING/LISTENING ETS 2026.pdf" --test-id E26-T01 [--pages 1-40]
+python -m toeic_tools extract-pdf  --input "de-mau/READING/READING ETS 2026.pdf" --part 5-7
+python -m toeic_tools extract-pdf  --input "de-mau/LISTENING/TRANSCRIPT.pdf" --transcript-only
+python -m toeic_tools merge        --test-id t01
+python -m toeic_tools validate     --test-id t01
+python -m toeic_tools import       --test-id t01 --project <dev|prod> [--publish]
+python -m toeic_tools generate     --part 5 --count 50 [--tags grammar:tense] [--difficulty 3]
+python -m toeic_tools explain      --test-id t01 | --status draft     # bổ sung giải thích VI, vocab, tags
+python -m toeic_tools recut        --test-id t01 --segment q032-034 --start 812.1 --end 869.4
+python -m toeic_tools set-admin    --email you@gmail.com --project <dev|prod>
+```
+
+Output trung gian ở `data/<testId>/build/` (JSON + clip + ảnh), để chạy lại từng bước mà không phải làm lại từ đầu.
+
+### 7.2a `ingest-audio` — đề mẫu đã cắt sẵn (nguồn chính)
+
+Bộ `de-mau` đã có clip riêng từng câu/bộ theo pattern `E26-T{tt}-{nn}(-{mm})?.mp3`
+(1 câu: P1/P2; dải `nn-mm`: bộ 3 câu P3/P4). Cho mỗi `--test-id`:
+
+1. Lọc file theo tiền tố, phân loại part theo số câu: 1–6 → P1, 7–31 → P2, 32–69 → P3, 70–100 → P4.
+2. Re-encode: mono, loudnorm, 64 kbps mp3 + `peaks.json`.
+3. `--transcribe` (tuỳ chọn): faster-whisper `medium.en` int8 float16 trên từng clip (clip ngắn < 90 s → model nhỏ là đủ, VRAM ~2 GB) để lấy text phương án P1/P2 và kiểm chứng transcript. Không bật thì lấy transcript từ `TRANSCRIPT.pdf` (bước extract-pdf).
+4. Kiểm tra: đủ 54 file/đề, dải số liên tục, độ dài hợp lý → `manifest.json` giống format của `split` (§7.2b), `confidence` = null khi không transcribe.
+
+### 7.2b `split` — audio 45' nguyên đề (nguồn khác, dùng sau)
+
+1. ffmpeg → wav 16 kHz mono.
+2. `faster-whisper large-v3`, `device="cuda"`, `compute_type="float16"`, `word_timestamps=True`, `vad_filter=True` (giảm hallucination ở các khoảng lặng của P2).
+3. Tìm mốc bằng regex trên word stream (chấp nhận cả số và chữ: "32" / "thirty-two"):
+   - đầu part: `Part (one|two|three|four)`, `Directions`
+   - P1/P2: `Number (\d+)`
+   - P3/P4: `Questions (\d+) (through|to) (\d+) refer to the following (conversation|talk|announcement|...)`
+4. Snap điểm cắt về khoảng lặng gần nhất (ffmpeg `silencedetect`), padding ~250 ms; bỏ phần Directions.
+5. Xuất clip: `loudnorm`, mono, 64 kbps mp3 + `peaks.json` (waveform cho admin).
+6. Kiểm tra: P1=6, P2=25, P3=13 bộ, P4=10 bộ (100 câu). Cảnh báo khi thiếu/trùng số câu, độ dài bất thường (P2 > 40 s, P3/P4 > 150 s), confidence thấp.
+7. Tách text phương án (A)(B)(C)(D) của P1/P2 và transcript P3/P4 từ kết quả Whisper.
+8. Output `manifest.json`:
+   ```json
+   { "testId": "t01", "segments": [
+     { "part": 3, "qStart": 32, "qEnd": 34, "start": 812.4, "end": 869.1,
+       "file": "p3/q032-034.mp3", "peaks": "p3/q032-034.peaks.json",
+       "transcript": "...", "optionsFromAudio": null,
+       "confidence": 0.93, "warnings": [] } ] }
+   ```
+
+### 7.3 `extract-pdf` — trích đề từ PDF (LLM local)
+
+Thực tế với bộ `de-mau`: cả 3 PDF đều là **scan** → nhánh **vision** là đường chính; vẫn giữ nhánh text-layer làm fallback cho nguồn PDF số khác.
+
+- **Mỗi trang tự phát hiện có text layer hay không** (PyMuPDF `get_text` > N ký tự):
+  - Có text (PDF số): `get_text("dict")` → model **text** cấu trúc hoá thành JSON.
+  - Scan (de-mau): render ~150 DPI (đủ đọc, ít token hơn) → model **vision** → JSON.
+- **Phân loại trang trước khi đọc**: quét nhanh bằng text layer hoặc 1 ảnh nhỏ → loại trang (đề P1–P4 / đề P5–P7 / answer key / transcript). 10 đề trong 1 PDF → cần map trang ↔ testId trước (mỗi đề bắt đầu trang "LISTENING TEST"/"READING TEST").
+- **Nguồn:**
+  - `LISTENING ETS 2026.pdf` (144 tr, 10 đề): câu hỏi + phương án P1–P4, ảnh P1, biểu đồ P3/P4, answer key.
+  - `TRANSCRIPT.pdf` (296 tr): script P1–P4 (điền `transcript`, text phương án P1/P2), gợi ý dịch.
+  - `READING ETS 2026.pdf` (304 tr, 10 đề): P5/P6/P7 — câu hỏi, phương án, passages, ảnh P7, answer key.
+- Ảnh P1 / biểu đồ / ảnh P7: lấy **bbox** từ model vision (grounding) → crop từ trang gốc 300 DPI; kiểm tra kích thước/tỉ lệ hợp lý, sai thì sửa trong admin.
+- Xử lý theo trang / khối câu để context nhỏ (≤ 8k token, hợp 8 GB VRAM). Scan 100% → throughput thấp: gói trang theo batch, có checkpoint resume theo trang trong `build/`.
+- Structured output: Ollama `format=<JSON schema>` sinh từ pydantic. Validate fail → retry tối đa 2 lần, kèm thông báo lỗi.
+- Đối chiếu: số câu liên tục, đúng số phương án theo part (P1, P3–P7: A–D; P2: A–C), mọi câu đều có đáp án trong answer key.
+
+### 7.4 `merge` / `validate` / `import`
+
+- `merge`: ghép manifest audio + kết quả PDF (câu hỏi, đáp án, transcript) theo `testId` + số câu → `ContentGroup[]`. Với đề mẫu: `ingest-audio` + 2 extract (đề + transcript) cho Listening, 1 extract cho Reading.
+- `validate`: pydantic + rule theo part (số câu/group, số phương án, P1–P4 phải có audio, P1 phải có ảnh, ...). Xuất báo cáo `report.md`.
+- `import` (firebase-admin):
+  - upload `raw/`, clip, ảnh (set Cache-Control);
+  - ghi `questionGroups` status `draft` (hoặc `published` khi có `--publish`);
+  - cập nhật `meta/partIndex_*` cho group published. **Idempotent** theo groupId.
+
+### 7.5 `generate` / `explain` (LLM local)
+
+- `generate`: prompt template theo part, bám format ETS (P5: ngữ pháp/từ vựng; P6: passage 4 chỗ trống, có 1 câu chèn câu; P7: email/notice/article/chat + 2–5 câu, có dạng double/triple passage). Sinh theo batch nhỏ, validate, khử trùng lặp (so prompt chuẩn hoá) → import `draft` (`source.kind = "generated"`).
+- `explain`: sinh `explanationVi`, `vocab`, `tags` cho các câu còn thiếu (model text).
+- Chất lượng model 7–8B có hạn → **bắt buộc duyệt ở admin** trước khi publish.
+
+### 7.6 LLM local — cấu hình
+
+- Runtime: **Ollama** (Windows, CUDA), `http://localhost:11434`.
+- Model (đặt trong `config.toml`, chọn bản mới nhất Ollama hỗ trợ lúc làm M0):
+  - vision: họ Qwen-VL ~7–8B, quant Q4 (~6 GB VRAM)
+  - text: ~7–8B instruct, quant Q4
+- **VRAM 8 GB → không chạy song song Whisper và LLM.** Tool chạy tuần tự; gọi Ollama với `keep_alive=0` (hoặc unload) trước khi chạy Whisper.
+- Benchmark ở M0: chạy thử 5 trang PDF + 1 file audio ngắn, ghi lại thời gian và độ chính xác vào `AGENTS.md`.
+
+## 8. App người học (Android + Web/iPhone)
+
+### 8.1 Flow
+
+```
+Login (Google) → Home → chọn Part → Session setup (bottom sheet) → Practice → Result → Review
+                  ├→ Thống kê     ├→ Câu sai     └→ Cài đặt
+```
+
+### 8.2 Wireframes
+
+**Home (mobile)**
+```
+┌──────────────────────────────┐
+│ Chào Minh        🔥 5 ngày    │
+│ ┌ Hôm nay: 32 câu · 78% ───┐ │
+│ LISTENING                     │
+│ ┌──────┐ ┌──────┐            │
+│ │ P1   │ │ P2   │  tên part,  │
+│ │ 82%  │ │ 71%  │  % đúng,    │
+│ └──────┘ └──────┘  đã làm/tổng│
+│ ┌──────┐ ┌──────┐            │
+│ │ P3   │ │ P4   │            │
+│ READING                       │
+│ ┌P5┐ ┌P6┐ ┌P7┐               │
+│ [Ôn câu sai (24)]            │
+├──────────────────────────────┤
+│  Home    Thống kê     Tôi     │
+└──────────────────────────────┘
+```
+
+**Practice P3/P4 (mobile)**
+```
+┌──────────────────────────────┐
+│ ✕  Part 3   Bộ 2/5   ⏱ 03:12 │
+│ ▓▓▓▓▓░░░░░░░░                │
+│ ┌ ▶ ━━━━●──── 0:24/0:58 1.0x┐│  ← player sticky
+│ [biểu đồ nếu có]             │
+│ 32. What are the speakers... │
+│  (A) ...   (B) ...           │
+│  (C) ...   (D) ...           │
+│ 33. ...                      │
+│ 34. ...                      │
+│ [Transcript ▾] [Giải thích ▾]│  ← sau khi trả lời (Practice)
+│        [ ◀ ]  ⚑  [ Tiếp ▶ ]  │
+└──────────────────────────────┘
+```
+
+**P7 desktop (≥ 1024 px)**
+```
+┌────────────────────────────┬─────────────────────────┐
+│ Passage 1 (email)          │ 147. What is the purpose│
+│ ...                        │  (A) ... (B) ...        │
+│ Passage 2 (form)           │ 148. ...                │
+│ ... (cuộn độc lập)         │ [◀]  [Tiếp ▶]           │
+└────────────────────────────┴─────────────────────────┘
+```
+Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
+
+### 8.3 Hành vi theo Part
+
+| Part | Hiển thị | Sau khi trả lời |
+|---|---|---|
+| P1 | Ảnh + player + 4 nút A–D (không có text) | Hiện text 4 phương án + transcript |
+| P2 | Player + 3 nút A–C | Hiện câu hỏi + 3 phương án |
+| P3/P4 | Player sticky + biểu đồ + 3 câu | Transcript, highlight câu chứa đáp án (nếu có) |
+| P5 | Câu có chỗ trống + 4 phương án | Điền đáp án vào chỗ trống, giải thích |
+| P6 | Passage có chỗ trống đánh số; bấm chỗ trống → nhảy tới câu | Giải thích từng chỗ trống |
+| P7 | Passage(s) + câu hỏi (desktop: split view) | Giải thích + vocab |
+
+- **Result**: điểm, % đúng, thời gian, lưới câu ✓/✗, nút *Xem lại*, *Làm lại câu sai*, *Phiên mới*.
+- **Thống kê**: % đúng theo part, theo thời gian, theo tag; lịch sử phiên.
+- **Câu sai**: danh sách theo part → luyện lại (`source = wrong`).
+- **Báo lỗi**: nút ⚑ → tạo `reports`.
+- **Phím tắt (web desktop)**: `1–4`/`A–D` chọn, `Space` play/pause, `←/→` tua 5 s, `Enter` tiếp, `F` đánh dấu.
+- **Audio**: tốc độ 0.75–1.25x (Practice); Test thì khoá. Android cache bằng `LockCachingAudioSource`; Web dựa vào HTTP cache.
+
+### 8.4 Web cho iPhone (Safari / PWA)
+
+- **Mobile-first**: layout giống Android ở 360–430 px; tablet/desktop mở rộng theo breakpoint.
+- **PWA**: `manifest.json`, icon, `display: standalone`, theme color; trang hướng dẫn "Thêm vào Màn hình chính". Mở dạng PWA ổn định storage hơn tab Safari thường.
+- **Audio iOS**: Safari chặn autoplay → lần phát đầu phải do user tap (nút Play lớn / nút "Bắt đầu" ở Test mode unlock audio). Không auto-chuyển clip khi chưa có tương tác.
+- **Google sign-in trên Safari**: dùng popup gọi trực tiếp từ sự kiện tap. Nếu dùng redirect thì set `authDomain` = domain Hosting (`<project>.web.app`) để tránh lỗi storage partitioning; thêm domain vào Authorized domains / OAuth redirect URIs.
+- **Renderer**: mặc định của Flutter (CanvasKit; skwasm nếu trình duyệt hỗ trợ WasmGC). Bundle khá nặng (vài MB) → splash loader trong `index.html`, cache Hosting cho asset có hash.
+- **Font**: bundle Be Vietnam Pro trong assets (đủ dấu tiếng Việt, không phụ thuộc mạng).
+- **Firestore web**: bật persistent cache. Tiến độ chính nằm trên Firestore, nên Safari có xoá storage local cũng không mất dữ liệu.
+- **Test trên iPhone thật**: `flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080`, mở `http://<IP-máy>:8080` cùng Wi-Fi (Google login cần domain hợp lệ → test login trên bản deploy preview channel của Hosting).
+
+## 9. Admin web (`main_admin.dart`)
+
+Vào được khi user có custom claim `admin: true` (set bằng `set-admin`).
+
+| Màn hình | Chức năng |
+|---|---|
+| Dashboard | Số group theo part × status, report mới, câu có tỉ lệ sai cao (từ sessions) |
+| Import review | Chọn `testId` → danh sách segment + cảnh báo; nghe clip + waveform (peaks), transcript, sửa đáp án, gắn/thay ảnh; *Approve* / *Cần cắt lại* (ghi mốc gợi ý → chạy `recut` local) |
+| Question bank | Lọc part/status/test/tag/độ khó/nguồn, tìm text, publish/archive hàng loạt (cập nhật `partIndex` cùng batch) |
+| Editor | Form động theo part: audio/ảnh, passages markdown, 1–5 câu, giải thích EN/VI, vocab; preview giống app người học |
+| Reports | Xử lý câu bị báo lỗi |
+
+## 10. Design system
+
+| Token | Light | Dark | Ghi chú |
+|---|---|---|---|
+| primary | `#4F46E5` | `#818CF8` | Nút, focus ring |
+| listening | `#0D9488` | `#2DD4BF` | Accent P1–P4 |
+| reading | `#D97706` | `#FBBF24` | Accent P5–P7 |
+| correct | `#16A34A` | `#4ADE80` | Luôn kèm icon ✓ |
+| wrong | `#DC2626` | `#F87171` | Luôn kèm icon ✗ |
+| bg / surface | `#F8FAFC` / `#FFFFFF` | `#0F172A` / `#1E293B` | |
+| text / muted | `#0F172A` / `#475569` | `#F1F5F9` / `#94A3B8` | Contrast ≥ 4.5:1 |
+
+- Font: **Be Vietnam Pro** (UI + passage). Passage 16–17 sp, line-height 1.6, max ~70 ký tự/dòng.
+- Bo góc 12–16, shadow nhẹ; nút đáp án ≥ 48 dp; animation 150–250 ms, tôn trọng reduced-motion.
+- Breakpoints (`LayoutBuilder`): < 600 mobile (bottom nav) · 600–1024 tablet (navigation rail) · ≥ 1024 desktop (split view).
+- Icon: Material Symbols / Lucide, không dùng emoji làm icon.
+- Material 3 `ColorScheme` + `ThemeExtension` cho token riêng (listening/reading/correct/wrong).
+
+## 11. Security rules (tóm tắt)
+
+```
+questionGroups/{id}: read  nếu signed-in && (resource.data.status == "published" || isAdmin)
+                     write nếu isAdmin
+meta/{id}:           read  nếu signed-in; write nếu isAdmin
+users/{uid}/**:      read/write nếu request.auth.uid == uid
+  sessions/{id}:     create (không update/delete)
+reports/{id}:        create nếu signed-in (uid == auth.uid); read/update nếu isAdmin
+
+storage audio/**, images/**: read nếu signed-in; write nếu isAdmin
+storage raw/**:              read/write nếu isAdmin
+isAdmin = request.auth.token.admin == true
+```
+Test rules bằng Firebase Emulator Suite.
+
+## 12. Môi trường
+
+| Đã có (kiểm tra 2026-12-05) | Cần cài ở M0 |
+|---|---|
+| Flutter 3.38 / Dart 3.10, Android SDK + NDK, JDK 21 | `firebase-tools` (`npm i -g firebase-tools`) |
+| Python 3.10, Node 24, git | `flutterfire_cli` (`dart pub global activate flutterfire_cli`) |
+| ffmpeg 9.1 | Python venv: `faster-whisper`, `pymupdf`, `firebase-admin`, `pydantic`, `ollama` (client), `typer` |
+| RTX 4060 8 GB (driver 621) | CUDA 12 + cuDNN 9 runtime DLL cho faster-whisper (pip `nvidia-cublas-cu12`/`nvidia-cudnn-cu12` + PATH, hoặc bộ DLL standalone) — **dễ lỗi nhất, test riêng** |
+| | Ollama for Windows + pull model vision & text |
+
+Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn gọn), Blaze, bucket US, budget alert.
+
+## 13. Lộ trình
+
+| Mốc | Việc | Done khi | Học được |
+|---|---|---|---|
+| **M0 Setup** | Firebase project (Blaze, bucket US, budget alert, Auth Google); cài CLI; venv; Ollama + model; test Whisper GPU + LLM với mẫu nhỏ; `flutter create --platforms android,web` + `flutterfire configure` | App trống chạy Android + Chrome; Whisper CUDA OK; Ollama trả JSON đúng schema | Firebase console, môi trường GPU |
+| **M1 Core** | Models (freezed), repositories, theme/tokens, router, Google login (Android + Web), rules + emulator, Hosting deploy bản trống | Login → Home rỗng trên Android, Chrome, Safari iPhone | Riverpod, go_router, rules |
+| **M2 Audio ingest** | `ingest-audio` (đề cắt sẵn) + báo cáo; `split` chỉ là stub/later | 1 đề → 54 file chuẩn hoá + manifest | ffmpeg, pipeline xử lý batch |
+| **M3 PDF + import** | `extract-pdf` (đề L/R + transcript), `merge`, `validate`, `import`, `set-admin` | Đề E26-T01 đầy đủ (P1–P7) lên Firestore dev | LLM vision local, structured output, firebase-admin |
+| **M4 App: Listening** | Home, session setup, random + progress, player, P1–P4, Result | Luyện P1–P4 dữ liệu thật trên Android + iPhone web | Audio, state, transaction |
+| **M5 App: Reading** | P5/P6/P7, split view desktop, Test mode, resume, PWA | Đủ 7 part trên Android + Web | Responsive, PWA |
+| **M6 Admin** | Import review (waveform), bank, editor, publish/archive + partIndex, reports; deploy site admin | Duyệt + publish 1 đề hoàn toàn bằng UI | Flutter web, CustomPainter |
+| **M7 Mở rộng** | `generate`, `explain`, Thống kê (fl_chart), Câu sai, dark mode, `recut` | — | Prompt engineering |
+
+M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
+
+## 14. Rủi ro & ghi chú
+
+- **cuDNN/CUDA trên Windows** cho faster-whisper hay lỗi thiếu DLL → xử lý xong ở M0 trước khi viết `split`.
+- **VRAM 8 GB**: không chạy đồng thời Whisper + LLM; LLM vision Q4 ~6 GB, context nhỏ.
+- **Độ chính xác LLM 7–8B** khi trích PDF scan/sinh câu hỏi có hạn → luôn qua bước `validate` + duyệt admin.
+- **Whisper nhận sai số câu** ("fourteen" vs "forty") → đối chiếu thứ tự + tổng số, cảnh báo thay vì đoán. Với đề mẫu đã cắt sẵn thì tên file là mốc tin cậy, Whisper chỉ dùng để lấy text.
+- **PDF scan nặng** (~1.5 MB/trang, 10 đề/cuốn) → trích vision sẽ chậm; có checkpoint resume, chạy từng đề một.
+- **Safari iOS**: autoplay, popup login, storage eviction → đã có cách xử lý ở §8.4; test trên máy thật mỗi mốc.
+- Nội dung chỉ dùng cá nhân để tự học, không phát hành công khai.
+
+## 15. Còn mở
+
+- ~~PDF đề là text layer hay scan?~~ → Đã kiểm tra: **cả 3 đều là scan** (144/296/304 trang, không font, không text layer).
+- ~~Có đề mẫu?~~ → Có: ETS 2026, 10 đề L + 10 đề R trong `de-mau/`.
+- Dùng 1 hay 2 project Firebase (dev/prod)?
+- Tên model Ollama cụ thể: chốt ở M0 sau benchmark.
+- Repo Git: `origin` = https://github.com/minhduc074/toeic-lerning.git
+- MCP: Firebase MCP server cấu hình tại `.devin/mcp_config.json` (stdio `npx firebase-tools@latest mcp`; cần `firebase login` trước khi dùng).

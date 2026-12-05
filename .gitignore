@@ -1,0 +1,35 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# De mau & du lieu local (KHONG commit)
+de-mau/
+data/
+*.zip
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+app/android/app/google-services.json
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+service-account*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Devin local (secrets / personal)
+.devin/config.local.json
+.devin/mcp_config.local.json
