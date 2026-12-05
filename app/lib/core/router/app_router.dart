@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/login_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/practice/practice_screen.dart';
+import '../../features/practice/result_screen.dart';
 import '../firebase/providers.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -21,6 +23,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
+      GoRoute(
+          path: '/practice/:part',
+          builder: (_, state) =>
+              PracticeScreen(part: int.parse(state.pathParameters['part']!))),
+      GoRoute(path: '/result', builder: (_, _) => const ResultScreen()),
     ],
   );
 });

@@ -58,7 +58,7 @@ def repair_json_text(text: str) -> str:
 
 
 def chat_vision(image: Path, prompt: str, model: str = VISION_MODEL,
-                keep_alive: int = 0, num_ctx: int = 8192) -> str:
+                keep_alive: str = "10m", num_ctx: int = 8192) -> str:
     resp = ollama.chat(
         model=model,
         messages=[{"role": "user", "content": prompt, "images": [str(image)]}],

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase/providers.dart';
 import '../../core/theme/app_theme.dart';
-import '../auth/login_screen.dart';
+import '../practice/setup_sheet.dart';
 
 class _Part {
   const _Part(this.no, this.name, this.desc, this.isListening);
@@ -126,11 +126,7 @@ class _PartCard extends StatelessWidget {
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () {
-          // TODO(M4): open session setup sheet.
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Part ${part.no} — sắp ra mắt ở M4')));
-        },
+        onTap: () => showSessionSetup(context, part.no),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(

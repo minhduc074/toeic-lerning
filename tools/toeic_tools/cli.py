@@ -120,5 +120,51 @@ def pymupdf_page_count(p: Path) -> int:
     d.close()
     return c
 
+
+
+@app.command("import-test")
+def import_test_cmd(
+    test: str = typer.Argument(..., help="e.g. t01"),
+    parts: str = typer.Option("1,2,3,4", help="listening parts to import"),
+    publish: bool = typer.Option(True, help="import as published (else draft)"),
+    out_dir: Path = typer.Option(REPO / "data" / "extract"),
+) -> None:
+    """Merge extraction outputs + answers into Firestore questionGroups."""
+    import json as j
+    from .merge_import import build_groups, validate_groups, firestore_write
+    from .gauth import FirebaseCliAuth
+    n = int(test[1:])
+    answers = j.loads((out_dir / "answers_listening.json").read_text(encoding="utf-8")).get(str(n), {})
+    if len(answers) != 100:
+        console.print(f"[red]answers for test {n}: {len(answers)}/100 — extract keys first[/]")
+        raise typer.Exit(1)
+    lq_file = out_dir / f"listen_q_t{n:02d}.json"
+    questions = j.loads(lq_file.read_text(encoding="utf-8")) if lq_file.exists() else []
+    if not questions:
+        console.print("[yellow]no extracted listening questions — importing P1/P2 skeletons only[/]")
+    rd_file = out_dir / f"read_t{n:02d}.json"
+    read_data = j.loads(rd_file.read_text(encoding="utf-8")) if rd_file.exists() else None
+    ra_file = out_dir / "answers_reading.json"
+    read_answers = j.loads(ra_file.read_text(encoding="utf-8")).get(str(n), {}) if ra_file.exists() else {}
+
+    groups = build_groups(test, answers, questions, [], read_data, read_answers)
+    wanted = {int(p) for p in parts.split(",") if p.strip()}
+    groups = [(k, g) for k, g in groups if g["part"] in wanted]
+    problems = validate_groups(groups)
+    if problems:
+        console.print(f"[red]{len(problems)} validation problems:[/]")
+        for p in problems[:10]:
+            console.print(f"  {p}")
+        if not typer.confirm("import anyway?"):
+            raise typer.Exit(1)
+    auth = FirebaseCliAuth()
+    ok = 0
+    for key, g in groups:
+        if publish:
+            g["status"] = "published"
+        firestore_write(f"questionGroups/{key}", g, auth)
+        ok += 1
+    console.print(f"[green]imported {ok} groups for {test} parts {sorted(wanted)}[/]")
+
 if __name__ == "__main__":
     app()

@@ -35,7 +35,8 @@ Extract EVERY question on the page into JSON:
 {"questions": [{"no": 32, "prompt": "...", "options": {"A": "Candy", "B": "Cheese", "C": "Bread", "D": "Pasta"}}]}
 Rules: exact English text, fix obvious scan artifacts; question numbers as ints;
 ignore directions boxes/part headers; if a graphic or chart belongs to a question,
-still extract the text. JSON only."""
+still extract the text. If the page has NO printed questions (directions-only or blank pages),
+return {"questions": []}. Always respond with valid JSON, never empty. JSON only."""
 
 
 def probe_covers(pdf: Path, out_dir: Path, step_hint: int = 14, max_test: int = 10) -> dict[int, int]:
@@ -72,6 +73,7 @@ def extract_p1_photos(pdf: Path, test: int, cover: int, next_cover: int,
     for p in range(cover + 2, min(cover + 5, next_cover)):
         img150 = render_page(doc, p, out_dir / "listen" / f"t{test:02d}" / f"lis150_p{p:03d}.png")
         pix = pymupdf.Pixmap(str(img150))
+        img150_w, img150_h = pix.width, pix.height
         data = run_cached(out_dir / "listen" / f"t{test:02d}" / f"p1bbox_p{p:03d}.json",
                           lambda img=img150, pix=pix: vision_json(
                               img, P1_BBOX_PROMPT.replace("{w}", str(pix.width)).replace("{h}", str(pix.height))))
@@ -79,6 +81,10 @@ def extract_p1_photos(pdf: Path, test: int, cover: int, next_cover: int,
         page = doc[p]
         for ph in data.get("photos", []):
             x0, y0, x1, y1 = ph["bbox"]
+            # vision bboxes run tight — pad 15% of w/h each side, clip to page
+            pw, phh = (x1 - x0) * 0.15, (y1 - y0) * 0.15
+            x0, x1 = max(0, x0 - pw), min(img150_w, x1 + pw)
+            y0, y1 = max(0, y0 - phh), min(img150_h, y1 + phh)
             # bbox is in pixels of the 150dpi render -> pdf points = px / (150/72)
             pt = 72 / 150
             clip = pymupdf.Rect(x0 * pt, y0 * pt, x1 * pt, y1 * pt)
@@ -99,8 +105,11 @@ def extract_questions_range(pdf: Path, test: int, cover: int, next_cover: int,
     questions: list[dict] = []
     for p in range(cover + 5, next_cover):
         img = render_page(doc, p, out_dir / "listen" / f"t{test:02d}" / f"lis150_p{p:03d}.png")
-        data = run_cached(out_dir / "listen" / f"t{test:02d}" / f"q_p{p:03d}.json",
-                          lambda img=img: vision_json(img, QUESTIONS_PROMPT))
-        questions.extend(data.get("questions", []))
+        cache = out_dir / "listen" / f"t{test:02d}" / f"q_p{p:03d}.json"
+        try:
+            data = run_cached(cache, lambda img=img: vision_json(img, QUESTIONS_PROMPT))
+            questions.extend(data.get("questions", []))
+        except Exception as e:
+            print(f"warn: page {p} failed, skipped: {e}")
     doc.close()
     return questions

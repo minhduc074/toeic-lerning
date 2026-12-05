@@ -90,8 +90,12 @@ def extract_reading_test(pdf: Path, test: int, cover: int, next_cover: int,
     questions: list[dict] = []
     for p in range(cover + 1, next_cover):
         img = render_page(doc, p, out_dir / "read" / f"t{test:02d}" / f"rea150_p{p:03d}.png")
-        data = run_cached(out_dir / "read" / f"t{test:02d}" / f"page_p{p:03d}.json",
-                          lambda img=img: vision_json(img, READ_PROMPT, num_ctx=16384))
+        try:
+            data = run_cached(out_dir / "read" / f"t{test:02d}" / f"page_p{p:03d}.json",
+                              lambda img=img: vision_json(img, READ_PROMPT, num_ctx=16384))
+        except Exception as e:
+            print(f"warn: reading page {p} failed, skipped: {e}")
+            continue
         for pa in data.get("passages", []):
             pa["page"] = p
             passages.append(pa)

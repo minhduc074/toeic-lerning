@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+
+/// Audio player bar for one clip. In test mode ([limitOnePlay]) the play
+/// button is disabled after the first full playback and the seek bar hidden.
+class AudioPlayerWidget extends StatefulWidget {
+  const AudioPlayerWidget({
+    super.key,
+    required this.url,
+    this.limitOnePlay = false,
+  });
+
+  final String url;
+  final bool limitOnePlay;
+
+  @override
+  State<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
+}
+
+class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
+  late final AudioPlayer _player;
+  bool _loading = true;
+  String? _error;
+  bool _completedOnce = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _player = AudioPlayer();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      await _player.setUrl(widget.url);
+      _player.processingStateStream.listen((state) {
+        if (state == ProcessingState.completed && mounted) {
+          setState(() => _completedOnce = true);
+        }
+      });
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    } catch (e) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = 'Không tải được audio';
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  String _fmt(Duration d) {
+    final m = d.inMinutes;
+    final s = d.inSeconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_error != null) {
+      return Row(children: [
+        const Icon(Icons.error_outline),
+        const SizedBox(width: 8),
+        Text(_error!),
+      ]);
+    }
+    final blockPlay = widget.limitOnePlay && _completedOnce;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: SizedBox(
+                width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else
+          StreamBuilder<bool>(
+            stream: _player.playingStream,
+            builder: (_, snap) {
+              final playing = snap.data ?? false;
+              return IconButton.filled(
+                icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                onPressed: blockPlay && !playing
+                    ? null
+                    : () => playing ? _player.pause() : _player.play(),
+              );
+            },
+          ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: widget.limitOnePlay
+              ? Text(_completedOnce ? 'Đã nghe xong' : 'Nghe 1 lần — tập trung nhé',
+                  style: Theme.of(context).textTheme.bodySmall)
+              : StreamBuilder<Duration>(
+                  stream: _player.positionStream,
+                  builder: (_, snap) {
+                    final pos = snap.data ?? Duration.zero;
+                    final dur = _player.duration ?? Duration.zero;
+                    return Column(children: [
+                      Slider(
+                        value: dur.inMilliseconds == 0
+                            ? 0
+                            : (pos.inMilliseconds / dur.inMilliseconds).clamp(0, 1),
+                        onChanged: (v) => _player.seek(Duration(
+                            milliseconds: (v * dur.inMilliseconds).round())),
+                      ),
+                      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                        Text(_fmt(pos), style: Theme.of(context).textTheme.labelSmall),
+                        Text(_fmt(dur), style: Theme.of(context).textTheme.labelSmall),
+                      ]),
+                    ]);
+                  },
+                ),
+        ),
+        if (!widget.limitOnePlay)
+          PopupMenuButton<double>(
+            icon: const Icon(Icons.speed),
+            onSelected: (v) => _player.setSpeed(v),
+            itemBuilder: (_) => [
+              for (final s in [0.75, 1.0, 1.25, 1.5])
+                PopupMenuItem(value: s, child: Text('${s}x')),
+            ],
+          ),
+      ]),
+    );
+  }
+}
