@@ -62,7 +62,8 @@ def firestore_write(doc_path: str, fields: dict, auth: FirebaseCliAuth) -> None:
 
 def build_groups(test: str, answers: dict[str, str], questions: list[dict],
                  p1_photos: list[dict], read_data: dict | None,
-                 read_answers: dict[str, str] | None) -> list[dict]:
+                 read_answers: dict[str, str] | None,
+                 transcripts: dict | None = None) -> list[dict]:
     """Merge extraction outputs into questionGroup docs (as plain dicts)."""
     tid = int(test[1:])
     groups: dict[str, dict] = {}
@@ -90,6 +91,10 @@ def build_groups(test: str, answers: dict[str, str], questions: list[dict],
         return groups[key]
 
     qmap = {int(q["no"]): q for q in questions}
+    transcripts = transcripts or {}
+
+    def transcript_for(qs: int) -> dict:
+        return transcripts.get(str(qs)) or transcripts.get(qs) or {}
 
     # listening: all 100 questions, using answers (P1/P2 have no printed text)
     for qno in range(1, 101):
@@ -97,9 +102,14 @@ def build_groups(test: str, answers: dict[str, str], questions: list[dict],
         qs, qe = group_key_listening(qno)
         g = get_group(part, qs, qe)
         src = qmap.get(qno)
+        tr = transcript_for(qs)
+        if tr.get("transcript") and not g.get("transcript"):
+            g["transcript"] = tr["transcript"]
+        opts = (src or {}).get("options", {})
+        if not opts and tr.get("optionsText"):
+            opts = tr["optionsText"]
         q = {"no": qno, "prompt": (src or {}).get("prompt", ""),
-             "options": [{"key": k, "text": v} for k, v in sorted(
-                 (src or {}).get("options", {}).items())] if src else [],
+             "options": [{"key": k, "text": v} for k, v in sorted(opts.items())],
              "answer": answers.get(str(qno), "")}
         g["questions"].append(q)
 
@@ -165,6 +175,6 @@ def validate_groups(groups: list[tuple[str, dict]]) -> list[str]:
                 problems.append(f"{key}: q{q['no']} bad answer '{q['answer']}'")
             if g["part"] >= 3 and len(q["options"]) != 4:
                 problems.append(f"{key}: q{q['no']} has {len(q['options'])} options")
-            if g["part"] in (1, 2) and len(q["options"]) != 0:
-                problems.append(f"{key}: q{q['no']} P1/P2 should have no printed options")
+            # P1/P2 missing option texts -> skeleton fallback (importable, but
+            # transcript-reveal feature won't work for that question)
     return problems

@@ -98,11 +98,18 @@ def parse_transcript_test(lines: list[dict]) -> dict:
     return {"groups": groups, "problems": problems}
 
 
+def is_video_marker(text: str) -> bool:
+    return text.lstrip().startswith("▶")
+
+
 def next_has_option(lines, i) -> bool:
-    for k in range(i + 1, min(i + 7, len(lines))):
-        if OPT_RE.match(lines[k]["text"]):
+    for k in range(i + 1, min(i + 8, len(lines))):
+        t = lines[k]["text"]
+        if is_video_marker(t):
+            continue
+        if OPT_RE.match(t):
             return True
-        if is_hangul(lines[k]["text"]):
+        if is_hangul(t):
             return False
     return False
 
@@ -170,6 +177,9 @@ def capture_p12(lines, i) -> tuple[dict | None, int]:
     j = i
     while j < n and len(opts) < 4:
         t = lines[j]["text"]
+        if is_video_marker(t):
+            j += 1
+            continue
         if is_hangul(t):
             break
         if len(opts) == 0 and j - i > 8:

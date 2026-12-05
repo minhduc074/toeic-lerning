@@ -172,6 +172,68 @@ def import_test_cmd(
     console.print(f"[green]imported {ok}/{len(groups)} groups for {test} parts {sorted(wanted)}[/]")
 
 
+@app.command("import-test2")
+def import_test2_cmd(
+    test: str = typer.Argument(..., help="e.g. t01"),
+    publish: bool = typer.Option(True),
+    prune: bool = typer.Option(False, help="delete remote groups of this test not in the new import set"),
+    dry_run: bool = typer.Option(False),
+) -> None:
+    """Import using the v2 indra-OCR extraction (data/extract2) incl. transcripts."""
+    import json as j
+    import urllib.request
+    from .merge_import import build_groups, validate_groups, firestore_write, FS
+    from .gauth import FirebaseCliAuth
+    n = int(test[1:])
+    ex2 = REPO / "data" / "extract2"
+    answers = j.loads((REPO / "data" / "extract" / "answers_listening.json").read_text(encoding="utf-8")).get(str(n), {})
+    read_answers = j.loads((REPO / "data" / "extract" / "answers_reading.json").read_text(encoding="utf-8")).get(str(n), {})
+    questions = j.loads((ex2 / f"listen_q_t{n:02d}.json").read_text(encoding="utf-8"))
+    read_data = j.loads((ex2 / f"read_t{n:02d}.json").read_text(encoding="utf-8"))
+    transcripts = j.loads((ex2 / f"transcript_t{n:02d}.json").read_text(encoding="utf-8"))
+
+    groups = build_groups(test, answers, questions, [], read_data, read_answers, transcripts)
+    good, bad = [], []
+    for key, g in groups:
+        probs = validate_groups([(key, g)])
+        (bad if probs else good).append((key, probs if probs else g))
+    if bad:
+        console.print(f"[yellow]{len(bad)} invalid groups (skipped):[/]")
+        for key, probs in bad[:10]:
+            console.print(f"  {key}: {probs[0][:90]}")
+    # coverage report
+    parts = {}
+    for key, g in good:
+        parts.setdefault(g["part"], 0)
+        parts[g["part"]] += 1
+    ntr = sum(1 for _, g in good if g.get("transcript"))
+    console.print(f"groups per part: {dict(sorted(parts.items()))} | with transcript: {ntr}")
+    if dry_run:
+        console.print("[cyan]dry run — nothing written[/]")
+        return
+    auth = FirebaseCliAuth()
+    ok = 0
+    for key, g in good:
+        if publish:
+            g["status"] = "published"
+        firestore_write(f"questionGroups/{key}", g, auth)
+        ok += 1
+    console.print(f"[green]imported {ok} groups for {test}[/]")
+    if prune:
+        new_keys = {k for k, _ in good}
+        url = f"{FS}/questionGroups?pageSize=1000&mask.fieldPaths=part"
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
+        docs = j.loads(urllib.request.urlopen(req).read()).get("documents", [])
+        stale = [d["name"].split("/")[-1] for d in docs
+                 if d["name"].split("/")[-1].startswith(f"{test}-p")
+                 and d["name"].split("/")[-1] not in new_keys]
+        for key in stale:
+            req = urllib.request.Request(f"{FS}/questionGroups/{key}", method="DELETE",
+                                         headers={"Authorization": f"Bearer {auth.access_token()}"})
+            urllib.request.urlopen(req).read()
+        console.print(f"[red]pruned {len(stale)} stale groups: {stale[:8]}[/]")
+
+
 @app.command("set-admin")
 def set_admin_cmd(
     email: str = typer.Option(..., help="Firebase Auth user email"),

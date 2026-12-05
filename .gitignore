@@ -34,3 +34,4 @@ __pycache__/
 # Devin local (secrets / personal)
 .devin/config.local.json
 .devin/mcp_config.local.json
+.venv-ocr/
