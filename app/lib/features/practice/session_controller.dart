@@ -6,6 +6,7 @@ import '../../core/firebase/providers.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
+import 'media_cache.dart';
 import 'session_store.dart';
 
 enum PracticePhase { loading, ready, finished, error }
@@ -267,7 +268,7 @@ class SessionController extends Notifier<PracticeState?> {
         startedAt: DateTime.now(),
         resetSeen: resetSeen,
       );
-      _prefetch(1);
+      _syncMediaPreload();
       await _persist();
       ref.invalidate(pendingSessionProvider);
     } catch (e) {
@@ -315,7 +316,7 @@ class SessionController extends Notifier<PracticeState?> {
         startedAt: DateTime.now(),
         resetSeen: false,
       );
-      _prefetch(1);
+      _syncMediaPreload();
       await _persist();
       ref.invalidate(pendingSessionProvider);
     } catch (e) {
@@ -326,11 +327,12 @@ class SessionController extends Notifier<PracticeState?> {
   void _fail(String msg) =>
       state = state?.copyWith(phase: PracticePhase.error, error: msg);
 
-  void _prefetch(int index) {
+  void _syncMediaPreload() {
     final s = state;
-    if (s != null && index < s.groups.length) {
-      ref.read(groupRepositoryProvider).prefetch(s.groups[index]);
-    }
+    if (s == null) return;
+    ref
+        .read(practiceMediaCacheProvider)
+        .preloadGroups(s.groups, currentIndex: s.groupIndex);
   }
 
   void answer(String groupId, int qno, String letter) {
@@ -348,7 +350,7 @@ class SessionController extends Notifier<PracticeState?> {
     final s = state;
     if (s == null || index < 0 || index >= s.groups.length) return;
     state = s.copyWith(groupIndex: index);
-    _prefetch(index + 1);
+    _syncMediaPreload();
     if (s.phase == PracticePhase.ready) _persist().ignore();
   }
 
@@ -413,7 +415,7 @@ class SessionController extends Notifier<PracticeState?> {
         startedAt: DateTime.now().subtract(Duration(seconds: p.elapsedSec)),
         resetSeen: p.resetSeen,
       );
-      _prefetch(p.groupIndex + 1);
+      _syncMediaPreload();
       return true;
     } catch (e) {
       _fail('Lỗi tải lại phiên: $e');

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/firebase/providers.dart';
 import '../../core/models/question_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
+import 'media_cache.dart';
 import 'passage_widgets.dart';
 import 'session_controller.dart';
 
@@ -76,6 +76,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
                 key: ValueKey('${group.id}-${review ? 'r' : 'p'}'),
                 storagePath: group.audioPath!,
                 limitOnePlay: s.isTest && !review,
+                autoPlay: !review,
               ),
             ),
           ),
@@ -337,9 +338,7 @@ class _TranscriptState extends State<_Transcript> {
                 ],
                 selected: {_vi},
                 onSelectionChanged: (s) => setState(() => _vi = s.first),
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                ),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
               ),
             ),
           SelectableText(
@@ -361,8 +360,8 @@ class GroupImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<String>(
-      future: ref.read(groupRepositoryProvider).downloadUrl(path),
+    return FutureBuilder<PreparedImage>(
+      future: ref.read(practiceMediaCacheProvider).prepareImage(path),
       builder: (_, snap) {
         if (snap.hasError) {
           return const ListTile(
@@ -376,11 +375,14 @@ class GroupImage extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           );
         }
+        final image = snap.data!;
         return ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: InteractiveViewer(
             maxScale: 4,
-            child: Image.network(snap.data!, fit: BoxFit.contain),
+            child: image.bytes != null
+                ? Image.memory(image.bytes!, fit: BoxFit.contain)
+                : Image.network(image.remoteUrl!, fit: BoxFit.contain),
           ),
         );
       },
@@ -393,21 +395,27 @@ class _AudioLoader extends ConsumerWidget {
     super.key,
     required this.storagePath,
     required this.limitOnePlay,
+    required this.autoPlay,
   });
 
   final String storagePath;
   final bool limitOnePlay;
+  final bool autoPlay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<String>(
-      future: ref.read(groupRepositoryProvider).downloadUrl(storagePath),
+    return FutureBuilder<PreparedAudio>(
+      future: ref.read(practiceMediaCacheProvider).prepareAudio(storagePath),
       builder: (_, snap) {
         if (snap.hasError) {
           return const Text('Không tải được audio');
         }
         if (!snap.hasData) return const LinearProgressIndicator();
-        return AudioPlayerWidget(url: snap.data!, limitOnePlay: limitOnePlay);
+        return AudioPlayerWidget(
+          url: snap.data!.uri,
+          limitOnePlay: limitOnePlay,
+          autoPlay: autoPlay,
+        );
       },
     );
   }
@@ -552,7 +560,9 @@ class _ExplanationCardState extends State<ExplanationCard> {
             ),
           SelectableText(
             showVi ? q.explanationVi! : q.explanation!,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.6),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(height: 1.6),
           ),
           if (q.vocab.isNotEmpty) ...[
             const SizedBox(height: 12),

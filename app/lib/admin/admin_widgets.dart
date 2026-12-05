@@ -106,7 +106,7 @@ class _StorageAudioPlayerState extends ConsumerState<StorageAudioPlayer> {
           );
         }
         if (!snap.hasData) return const LinearProgressIndicator();
-        return AudioPlayerWidget(url: snap.data!);
+        return AudioPlayerWidget(url: snap.data!, deferLoad: true);
       },
     );
   }

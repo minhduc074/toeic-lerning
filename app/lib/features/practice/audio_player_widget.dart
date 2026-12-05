@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -39,10 +41,17 @@ class AudioPlayerWidget extends StatefulWidget {
     super.key,
     required this.url,
     this.limitOnePlay = false,
+    this.autoPlay = false,
+    this.deferLoad = false,
   });
 
   final String url;
   final bool limitOnePlay;
+  final bool autoPlay;
+
+  /// Do not open the media URL until the learner presses Play. Used by admin
+  /// review lists where rows must stay cheap until explicitly played.
+  final bool deferLoad;
 
   @override
   State<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
@@ -54,6 +63,8 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
   bool _loading = true;
   String? _error;
   bool _completedOnce = false;
+  bool _autoPlayFailed = false;
+  bool _sourceLoaded = false;
   double _speed = 1.0;
 
   @override
@@ -61,17 +72,24 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     super.initState();
     _player = AudioPlayer();
     _controls = AudioControls(_player, !widget.limitOnePlay);
-    activeAudio.value = _controls;
-    _init();
+    if (!widget.deferLoad) {
+      activeAudio.value = _controls;
+      unawaited(_init());
+    } else {
+      _loading = false;
+    }
   }
 
-  Future<void> _init() async {
+  Future<void> _init({bool playAfterLoad = false}) async {
     try {
-      // Android: cache clips on disk; web relies on the HTTP cache.
+      // Preloaded clips arrive as blob: (web) or file: (native) URIs and can
+      // be played directly. Remote fallback URLs still use just_audio's disk
+      // cache on Android.
       final uri = Uri.parse(widget.url);
+      final remote = uri.scheme == 'http' || uri.scheme == 'https';
       await _player.setAudioSource(
         // ignore: experimental_member_use
-        kIsWeb ? AudioSource.uri(uri) : LockCachingAudioSource(uri),
+        kIsWeb || !remote ? AudioSource.uri(uri) : LockCachingAudioSource(uri),
       );
       _player.processingStateStream.listen((state) {
         if (state == ProcessingState.completed && mounted) {
@@ -81,7 +99,13 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
           _player.seek(Duration.zero);
         }
       });
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _sourceLoaded = true;
+        });
+        if (widget.autoPlay || playAfterLoad) unawaited(_tryAutoPlay());
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -89,6 +113,25 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
           _error = 'Không tải được audio';
         });
       }
+    }
+  }
+
+  void _togglePlayback() {
+    if (widget.deferLoad && !_sourceLoaded) {
+      setState(() => _loading = true);
+      unawaited(_init(playAfterLoad: true));
+      return;
+    }
+    _controls.toggle();
+  }
+
+  Future<void> _tryAutoPlay() async {
+    try {
+      await _player.play();
+    } catch (_) {
+      // Browsers may reject autoplay outside a user-gesture call stack. The
+      // normal play button remains available as the explicit fallback.
+      if (mounted) setState(() => _autoPlayFailed = true);
     }
   }
 
@@ -141,9 +184,13 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
               builder: (_, snap) {
                 final playing = snap.data ?? false;
                 return IconButton.filled(
-                  tooltip: playing ? 'Tạm dừng (Space)' : 'Phát (Space)',
+                  tooltip: playing
+                      ? 'Tạm dừng (Space)'
+                      : _autoPlayFailed
+                      ? 'Trình duyệt chặn tự phát — nhấn để phát'
+                      : 'Phát (Space)',
                   icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                  onPressed: blockPlay && !playing ? null : _controls.toggle,
+                  onPressed: blockPlay && !playing ? null : _togglePlayback,
                 );
               },
             ),
