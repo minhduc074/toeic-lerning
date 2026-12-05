@@ -103,6 +103,17 @@ _QuestionGroup _$QuestionGroupFromJson(Map<String, dynamic> json) =>
               .toList() ??
           const [],
       transcript: json['transcript'] as String?,
+      transcriptVi: json['transcriptVi'] as String?,
+      explanationStatus:
+          $enumDecodeNullable(
+            _$ExplanationStatusEnumMap,
+            json['explanationStatus'],
+          ) ??
+          ExplanationStatus.none,
+      explanationModel: json['explanationModel'] as String?,
+      explanationUpdatedAt: const TimestampConverter().fromJson(
+        json['explanationUpdatedAt'],
+      ),
       questions:
           (json['questions'] as List<dynamic>?)
               ?.map((e) => Question.fromJson(e as Map<String, dynamic>))
@@ -115,24 +126,37 @@ _QuestionGroup _$QuestionGroupFromJson(Map<String, dynamic> json) =>
       recut: json['recut'] as Map<String, dynamic>?,
     );
 
-Map<String, dynamic> _$QuestionGroupToJson(_QuestionGroup instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'part': instance.part,
-      'status': _$GroupStatusEnumMap[instance.status]!,
-      'audioPath': instance.audioPath,
-      'imagePaths': instance.imagePaths,
-      'passages': instance.passages,
-      'transcript': instance.transcript,
-      'questions': instance.questions,
-      'source': instance.source,
-      'difficulty': instance.difficulty,
-      'recut': instance.recut,
-    };
+Map<String, dynamic> _$QuestionGroupToJson(
+  _QuestionGroup instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'part': instance.part,
+  'status': _$GroupStatusEnumMap[instance.status]!,
+  'audioPath': instance.audioPath,
+  'imagePaths': instance.imagePaths,
+  'passages': instance.passages,
+  'transcript': instance.transcript,
+  'transcriptVi': instance.transcriptVi,
+  'explanationStatus': _$ExplanationStatusEnumMap[instance.explanationStatus]!,
+  'explanationModel': instance.explanationModel,
+  'explanationUpdatedAt': const TimestampConverter().toJson(
+    instance.explanationUpdatedAt,
+  ),
+  'questions': instance.questions,
+  'source': instance.source,
+  'difficulty': instance.difficulty,
+  'recut': instance.recut,
+};
 
 const _$GroupStatusEnumMap = {
   GroupStatus.draft: 'draft',
   GroupStatus.review: 'review',
   GroupStatus.published: 'published',
   GroupStatus.archived: 'archived',
+};
+
+const _$ExplanationStatusEnumMap = {
+  ExplanationStatus.none: 'none',
+  ExplanationStatus.draft: 'draft',
+  ExplanationStatus.reviewed: 'reviewed',
 };

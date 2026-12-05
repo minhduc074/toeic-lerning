@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'converters.dart';
+
 /// Question bank models — mirror the `questionGroups` collection.
 /// See docs/DESIGN.md §5.1.
 
@@ -10,6 +12,8 @@ part 'question_group.g.dart';
 enum GroupStatus { draft, review, published, archived }
 
 enum SourceKind { test, generated }
+
+enum ExplanationStatus { none, draft, reviewed }
 
 @Freezed(fromJson: true, toJson: true)
 abstract class QuestionOption with _$QuestionOption {
@@ -88,6 +92,10 @@ abstract class QuestionGroup with _$QuestionGroup {
     @Default([]) List<String> imagePaths,
     @Default([]) List<Passage> passages,
     String? transcript,
+    String? transcriptVi,
+    @Default(ExplanationStatus.none) ExplanationStatus explanationStatus,
+    String? explanationModel,
+    @TimestampConverter() DateTime? explanationUpdatedAt,
     @Default([]) List<Question> questions,
     GroupSource? source,
     @Default(3) int difficulty, // 1..5
