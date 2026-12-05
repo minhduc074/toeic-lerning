@@ -41,11 +41,31 @@ _SEPARATED_OCR_I_RE = re.compile(r"(?<![\w.])(\d{2,3})\s+1(?=\s+[a-z])")
 _BRACE7_QREF_RE = re.compile(r"(?<!\w)\{(\d)(?=[A-Za-z])")
 _FUSED_NUM_RE = re.compile(r"(?<![\w])(\d{1,4})(?=[A-Za-z’'])")
 _STANDALONE_NUM_RE = re.compile(r"(?<![\w.,:$%/-])(\d{2,3})(?=\s|$)")
+_STANDALONE_FUZZY_RE = re.compile(
+    r"(?<![\w.,:$%/-])(\d{2,3})(?=\s+([A-Za-z]+(?:['’][A-Za-z]+)?))"
+)
 _DECIMAL_SPACE_RE = re.compile(r"(?<![\w])(\$?\d+\.\d{1,2})(?=[a-z])")
+_OCR_L_CONTRACTION_RE = re.compile(r"(?<![A-Za-z])(?:Il|l)(['’])['’]?(ll|re|ve|d|m)\b")
 _ORDINAL_SUFFIXES = {"st", "nd", "rd", "th"}
 # Deliberately exclude in/am/pm here: those are common English words, and
 # treating them as units would preserve real superscript noise.
 _UNIT_SUFFIXES = {"kg", "km", "cm", "mm", "ml", "lb", "oz", "ft"}
+# A bare cardinal number cannot normally be followed immediately by one of
+# these pronouns/determiners (`50 my`, `78 you'll`).  Capitalized function
+# words are additional evidence because a real numeric subject is followed by
+# a lowercase verb inside the same sentence (`50 people`, `50 percent`).
+_PRONOUN_FOLLOWERS = {
+    "i", "you", "he", "she", "it", "we", "they",
+    "my", "your", "his", "her", "its", "our", "their",
+    "everyone", "someone", "anyone",
+}
+_CAPITAL_FUNCTION_FOLLOWERS = _PRONOUN_FOLLOWERS | {
+    "all", "are", "do", "does", "did", "is", "just", "no", "now",
+    "please", "this", "that", "these", "those", "why",
+}
+# These words can license an elliptical quantity such as "the 50 you ordered".
+# In that construction the number is real even though a pronoun follows it.
+_ELLIPTICAL_NUMBER_LEADINS = {"the", "these", "those", "of"}
 
 
 def is_hangul(text: str) -> bool:
@@ -235,16 +255,49 @@ def _strip_fused_references(text: str, qstrings: list[str]) -> str:
 
 
 def _strip_standalone_exact_references(text: str, qstrings: list[str]) -> str:
-    """Legacy exact-qnum cleanup, extended to the start of a speaker turn.
-
-    The numeric token must be the complete token (not part of a decimal, time,
-    date, phone number, or currency amount).  Inexact standalone numbers are
-    deliberately left alone: without direct fusion they are too ambiguous.
-    """
+    """Strip complete standalone numbers exactly matching a question number."""
     def repl(m: re.Match) -> str:
         return "" if m.group(1) in qstrings else m.group(0)
 
     return _STANDALONE_NUM_RE.sub(repl, text)
+
+
+def _normalize_ocred_i_contractions(text: str) -> str:
+    """Normalize OCR reading pronoun I as lowercase l in contractions."""
+    return _OCR_L_CONTRACTION_RE.sub(
+        lambda m: "I" + m.group(1) + m.group(2), text,
+    )
+
+
+def _strip_standalone_fuzzy_references(text: str, qstrings: list[str]) -> str:
+    """Strip a fuzzy standalone qref only when syntax rules out a quantity.
+
+    A bare number followed by a pronoun/determiner (`50 my`, `78 you'll`) is
+    not normal English.  Likewise, a real numeric subject is followed by a
+    lowercase verb, so a capitalized function word (`90 Are`, `53 All`) is
+    strong evidence that the number is an interpolated superscript and the
+    capitalized word starts the printed sentence.  Followers such as
+    `people`, `percent`, `grams`, and proper nouns (`42 West`) are not in
+    these closed classes and are therefore preserved.  A leading `the/of/
+    these/those` also preserves elliptical quantities such as "the 50 you
+    ordered".
+    """
+    def repl(m: re.Match) -> str:
+        if _qnum_strength(m.group(1), qstrings) != 1:
+            return m.group(0)
+        word = m.group(2)
+        base = re.split(r"['’]", word, maxsplit=1)[0].lower()
+        strong = base in _PRONOUN_FOLLOWERS
+        capital_function = word[:1].isupper() and base in _CAPITAL_FUNCTION_FOLLOWERS
+        if not (strong or capital_function):
+            return m.group(0)
+        prefix = text[:m.start()].rstrip()
+        pm = re.search(r"([A-Za-z]+)$", prefix)
+        if pm and pm.group(1).lower() in _ELLIPTICAL_NUMBER_LEADINS:
+            return m.group(0)
+        return ""
+
+    return _STANDALONE_FUZZY_RE.sub(repl, text)
 
 
 def clean_superscripts(text: str, qnums) -> str:
@@ -252,8 +305,9 @@ def clean_superscripts(text: str, qnums) -> str:
 
     The conservative order is important: first decode multi-number reference
     lists and qref+`1` pronoun fusions, then remove directly fused reference
-    digits.  Fuzzy matches are accepted only when the digits are fused to
-    prose; standalone fuzzy numbers may be real quantities and are preserved.
+    digits.  Standalone fuzzy numbers are normally preserved as possible
+    quantities; they are removed only with independent closed-class evidence
+    that they cannot be part of the surrounding sentence.
     """
     qstrings = _qstrings(qnums)
 
@@ -263,9 +317,11 @@ def clean_superscripts(text: str, qnums) -> str:
     text = _BRACE7_QREF_RE.sub(brace7, text)
     text = _strip_reference_lists(text, qstrings)
     text = _restore_ocred_pronouns(text, qstrings)
+    text = _normalize_ocred_i_contractions(text)
     text = _strip_symbolic_start_reference(text, qstrings)
     text = _strip_fused_references(text, qstrings)
     text = _strip_standalone_exact_references(text, qstrings)
+    text = _strip_standalone_fuzzy_references(text, qstrings)
     # If a genuine decimal did survive but lost its following space, repair
     # the spacing without deleting any of the number itself.
     text = _DECIMAL_SPACE_RE.sub(r"\1 ", text)
