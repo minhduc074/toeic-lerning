@@ -63,7 +63,9 @@ def upload_tree(local_root: Path, prefix: str, force: bool = False,
         if not force and obj in existing and existing[obj] == f.stat().st_size:
             skipped += 1
             continue
-        ct = "audio/mpeg" if f.suffix == ".mp3" else "application/octet-stream"
+        ct = ("audio/mpeg" if f.suffix == ".mp3"
+              else "application/json" if f.suffix == ".json"
+              else "application/octet-stream")
         upload_file(auth, f, obj, ct, bucket)
         uploaded += 1
         total_bytes += f.stat().st_size

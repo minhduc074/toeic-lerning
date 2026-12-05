@@ -40,7 +40,9 @@ class QuestionDraft {
       explanationVi = TextEditingController(),
       tags = TextEditingController(),
       answer = answer,
-      options = [for (final key in const ['A', 'B', 'C', 'D']) OptionDraft(key)],
+      options = [
+        for (final key in const ['A', 'B', 'C', 'D']) OptionDraft(key),
+      ],
       vocab = [];
 
   factory QuestionDraft.fromQuestion(Question q) {
@@ -50,10 +52,8 @@ class QuestionDraft {
       ..explanationVi.text = q.explanationVi ?? ''
       ..tags.text = q.tags.join(', ');
     for (final option in draft.options) {
-      option.text.text = q.options
-          .where((o) => o.key == option.key)
-          .firstOrNull
-          ?.text ?? '';
+      option.text.text =
+          q.options.where((o) => o.key == option.key).firstOrNull?.text ?? '';
     }
     draft.vocab
       ..clear()
@@ -139,11 +139,8 @@ class PassageDraft {
       title = TextEditingController(text: title),
       body = TextEditingController(text: body);
 
-  factory PassageDraft.fromPassage(Passage p) => PassageDraft(
-    type: p.type,
-    title: p.title ?? '',
-    body: p.body,
-  );
+  factory PassageDraft.fromPassage(Passage p) =>
+      PassageDraft(type: p.type, title: p.title ?? '', body: p.body);
 
   final TextEditingController type;
   final TextEditingController title;
@@ -219,15 +216,11 @@ class GroupDraft {
       audioPath: TextEditingController(text: g.audioPath ?? ''),
       transcript: TextEditingController(text: g.transcript ?? ''),
       testId: TextEditingController(text: g.source?.testId ?? ''),
-      qStart: TextEditingController(
-        text: g.source?.qStart?.toString() ?? '',
-      ),
+      qStart: TextEditingController(text: g.source?.qStart?.toString() ?? ''),
       qEnd: TextEditingController(text: g.source?.qEnd?.toString() ?? ''),
       imagePaths: [...g.imagePaths],
       passages: [for (final p in g.passages) PassageDraft.fromPassage(p)],
-      questions: [
-        for (final q in g.questions) QuestionDraft.fromQuestion(q),
-      ],
+      questions: [for (final q in g.questions) QuestionDraft.fromQuestion(q)],
     );
   }
 
@@ -267,9 +260,7 @@ class GroupDraft {
       id: id.text.trim(),
       part: part,
       status: status,
-      audioPath: audioPath.text.trim().isEmpty
-          ? null
-          : audioPath.text.trim(),
+      audioPath: audioPath.text.trim().isEmpty ? null : audioPath.text.trim(),
       imagePaths: [...imagePaths],
       passages: [
         for (final p in passages)

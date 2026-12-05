@@ -28,8 +28,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       error: (e, _) => Center(child: Text('Không đọc được reports: $e')),
       data: (reports) {
         final groups = {
-          for (final g in groupsAsync.value ?? const <QuestionGroup>[])
-            g.id: g,
+          for (final g in groupsAsync.value ?? const <QuestionGroup>[]) g.id: g,
         };
         final filtered = reports.where((r) {
           return switch (_filter) {

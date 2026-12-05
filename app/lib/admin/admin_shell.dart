@@ -6,8 +6,9 @@ import '../core/firebase/providers.dart';
 import 'admin_providers.dart';
 
 class AdminShell extends ConsumerWidget {
-  const AdminShell({super.key, required this.child});
+  const AdminShell({super.key, required this.location, required this.child});
 
+  final String location;
   final Widget child;
 
   static const _paths = ['/', '/review', '/bank', '/reports'];
@@ -35,7 +36,6 @@ class AdminShell extends ConsumerWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final location = GoRouterState.of(context).uri.path;
     final selected = _selectedIndex(location);
     const destinations = [
       (Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),

@@ -13,6 +13,11 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
   theo pace thật 22/30/60 s mỗi câu), phím tắt web (1-4/A-D, Space, ←/→, Enter),
   review + làm lại câu sai, resume phiên (shared_preferences `pendingSession.v1`),
   streak/today stats ở Home, báo lỗi câu hỏi (collection `reports`).
+- Làm theo đề: Home → `Làm đề Listening/Reading` → chọn test (`source.testId`);
+  đủ các part 1–4 hoặc 5–7 theo thứ tự câu, mode test (ẩn đáp án tới khi nộp),
+  reading 75', có bảng câu hỏi để nhảy; listening không quay lại và cảnh báo nếu
+  bỏ trống. Kết quả lưu 1 session nhiều part (`parts`, `section`, `testId`,
+  `partResults`) nhưng stats/progress tách theo từng part.
 
 ## Stack
 

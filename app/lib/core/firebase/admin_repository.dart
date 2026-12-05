@@ -93,7 +93,10 @@ class AdminRepository {
     required String extension,
     required String contentType,
   }) async {
-    final cleanExt = extension.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final cleanExt = extension.toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]'),
+      '',
+    );
     if (cleanExt.isEmpty) {
       throw ArgumentError('File không có phần mở rộng hợp lệ');
     }
@@ -145,11 +148,7 @@ class AdminRepository {
     };
   }
 
-  void _writeIndex(
-    WriteBatch batch,
-    int part,
-    Set<String> ids,
-  ) {
+  void _writeIndex(WriteBatch batch, int part, Set<String> ids) {
     final sorted = ids.toList()..sort();
     batch.set(_partIndexRef(part), {
       'groupIds': sorted,
@@ -252,7 +251,8 @@ class AdminRepository {
       'updatedBy': _uid,
     });
     if (group.status == GroupStatus.published) {
-      final ids = await _readIndexIds(group.part)..remove(group.id);
+      final ids = await _readIndexIds(group.part)
+        ..remove(group.id);
       _writeIndex(batch, group.part, ids);
     }
     await batch.commit();
@@ -277,11 +277,10 @@ class AdminRepository {
   Future<void> syncPartIndexes(List<QuestionGroup> allGroups) async {
     final batch = _db.batch();
     for (var part = 1; part <= 7; part++) {
-      final ids =
-          [
-            for (final g in allGroups)
-              if (g.part == part && g.status == GroupStatus.published) g.id,
-          ]..sort();
+      final ids = [
+        for (final g in allGroups)
+          if (g.part == part && g.status == GroupStatus.published) g.id,
+      ]..sort();
       batch.set(_partIndexRef(part), {
         'groupIds': ids,
         'count': ids.length,

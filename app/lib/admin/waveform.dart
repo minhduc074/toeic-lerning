@@ -92,7 +92,11 @@ class WaveformPainter extends CustomPainter {
         peak = v.clamp(0.03, 1.0);
       }
       final half = math.max(1.5, peak * size.height * 0.44);
-      canvas.drawLine(Offset(x, center - half), Offset(x, center + half), paint);
+      canvas.drawLine(
+        Offset(x, center - half),
+        Offset(x, center + half),
+        paint,
+      );
     }
   }
 

@@ -97,7 +97,10 @@ def probe_read_covers(pdf: Path, out_dir: Path, max_test: int = 10) -> dict[int,
     from .extract_listen import page_ink_ratios
     cache = out_dir / "read_covers.json"
     if cache.exists():
-        return {int(k): v for k, v in json.loads(cache.read_text()).items()}
+        cached = {int(k): v for k, v in json.loads(cache.read_text()).items()}
+        if len(cached) >= max_test:
+            return cached
+        cache.unlink()
     doc = pymupdf.open(str(pdf))
     ratios = page_ink_ratios(doc)
     doc.close()
@@ -114,7 +117,7 @@ def probe_read_covers(pdf: Path, out_dir: Path, max_test: int = 10) -> dict[int,
     firsts = [g[0] for g in groups]
     if len(firsts) < max_test + 1:
         raise RuntimeError(f"expected at least {max_test + 1} blank groups, got {firsts}")
-    covers = {t: firsts[t - 1] for t in range(1, max_test + 1)}
+    covers = {t: firsts[t - 1] for t in range(1, 11)}
     cache.write_text(json.dumps(covers), encoding="utf-8")
     print(f"read covers by ink: {covers}")
     return covers
@@ -138,5 +141,6 @@ def extract_reading_test(pdf: Path, test: int, cover: int, next_cover: int,
             pa["page"] = p
             passages.append(pa)
         questions.extend(data.get("questions", []))
+        print(f"  read t{test:02d} p{p}: +{len(data.get('questions', []))}q +{len(data.get('passages', []))}p", flush=True)
     doc.close()
     return {"passages": passages, "questions": questions}

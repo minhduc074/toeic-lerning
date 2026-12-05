@@ -54,9 +54,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       _snack(errors.take(2).join(' · '));
       return;
     }
-    final existingIds = ref.read(adminGroupsProvider).value
-        ?.map((g) => g.id)
-        .toSet() ?? const <String>{};
+    final existingIds =
+        ref.read(adminGroupsProvider).value?.map((g) => g.id).toSet() ??
+        const <String>{};
     if (draft.isNew && existingIds.contains(draft.id.text.trim())) {
       _snack('ID đã tồn tại trong question bank');
       return;
@@ -107,16 +107,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   Future<void> _pickAudio() async {
     final draft = _draft;
     if (draft == null) return;
-    final result = await FilePicker.platform.pickFiles(
+    final file = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: ['mp3', 'wav', 'm4a'],
-      withData: true,
     );
-    final file = result == null || result.files.isEmpty
-        ? null
-        : result.files.first;
-    final bytes = file?.bytes;
-    if (file == null || bytes == null) return;
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
     try {
       final ext = (file.extension ?? 'mp3').toLowerCase();
       final path = await ref
@@ -143,15 +139,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   Future<void> _pickImage() async {
     final draft = _draft;
     if (draft == null) return;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    final file = result == null || result.files.isEmpty
-        ? null
-        : result.files.first;
-    final bytes = file?.bytes;
-    if (file == null || bytes == null) return;
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
     try {
       final ext = (file.extension ?? 'jpg').toLowerCase();
       final path = await ref
@@ -294,9 +284,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                         Tab(text: 'Preview'),
                       ],
                     ),
-                    Expanded(
-                      child: TabBarView(children: [form, preview]),
-                    ),
+                    Expanded(child: TabBarView(children: [form, preview])),
                   ],
                 ),
               );
@@ -433,10 +421,7 @@ class _EditorForm extends StatelessWidget {
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               children: [
                 for (final w in warnings)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('• $w'),
-                  ),
+                  Align(alignment: Alignment.centerLeft, child: Text('• $w')),
               ],
             ),
           ),
@@ -460,10 +445,7 @@ class _EditorForm extends StatelessWidget {
             icon: const Icon(Icons.add),
             label: const Text('Thêm passage'),
           ),
-          child: _PassageFields(
-            draft: draft,
-            onRemove: onRemovePassage,
-          ),
+          child: _PassageFields(draft: draft, onRemove: onRemovePassage),
         ),
         _Section(
           title: 'Questions (${draft.questions.length}/5)',
@@ -733,10 +715,7 @@ class _MediaFields extends StatelessWidget {
           ],
         ),
         if (draft.imagePaths.isEmpty)
-          Text(
-            'Chưa có ảnh',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          Text('Chưa có ảnh', style: Theme.of(context).textTheme.bodySmall),
         for (var i = 0; i < draft.imagePaths.length; i++)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -955,8 +934,7 @@ class _QuestionEditor extends StatelessWidget {
               SizedBox(
                 width: 125,
                 child: DropdownButtonFormField<String>(
-                  initialValue:
-                      RegExp(r'^[A-D]$').hasMatch(question.answer)
+                  initialValue: RegExp(r'^[A-D]$').hasMatch(question.answer)
                       ? question.answer
                       : null,
                   decoration: const InputDecoration(
@@ -965,10 +943,7 @@ class _QuestionEditor extends StatelessWidget {
                   ),
                   items: [
                     for (final letter in answerLetters)
-                      DropdownMenuItem(
-                        value: letter,
-                        child: Text('($letter)'),
-                      ),
+                      DropdownMenuItem(value: letter, child: Text('($letter)')),
                   ],
                   onChanged: (v) {
                     if (v == null) return;

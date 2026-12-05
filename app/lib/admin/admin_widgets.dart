@@ -51,9 +51,7 @@ class PartChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = part <= 4
-        ? context.tokens.listening
-        : context.tokens.reading;
+    final color = part <= 4 ? context.tokens.listening : context.tokens.reading;
     return Chip(
       visualDensity: VisualDensity.compact,
       side: BorderSide(color: color.withValues(alpha: 0.35)),
@@ -90,9 +88,7 @@ class _StorageAudioPlayerState extends ConsumerState<StorageAudioPlayer> {
   }
 
   void _load() {
-    _future = ref
-        .read(adminRepositoryProvider)
-        .downloadUrl(widget.storagePath);
+    _future = ref.read(adminRepositoryProvider).downloadUrl(widget.storagePath);
   }
 
   @override
@@ -154,9 +150,9 @@ class AdminGroupPreview extends StatelessWidget {
               children: [
                 Text(
                   'Transcript',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: scheme.primary,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.copyWith(color: scheme.primary),
                 ),
                 const SizedBox(height: 8),
                 SelectableText(
@@ -192,9 +188,7 @@ class _PreviewQuestion extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-        ),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(

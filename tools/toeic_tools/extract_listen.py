@@ -59,14 +59,17 @@ def probe_covers(pdf: Path, out_dir: Path, step_hint: int = 14, max_test: int = 
     Covers appear in test order, so ordinal position = test number."""
     cache = out_dir / "listen_covers.json"
     if cache.exists():
-        return {int(k): v for k, v in json.loads(cache.read_text()).items()}
+        cached = {int(k): v for k, v in json.loads(cache.read_text()).items()}
+        if len(cached) >= max_test:
+            return cached
+        cache.unlink()  # partial cache from a smaller max_test - recompute
     doc = pymupdf.open(str(pdf))
     ratios = page_ink_ratios(doc)
     blanks = [p for p, r in enumerate(ratios) if r < 0.015]
     doc.close()
-    if len(blanks) < max_test:
+    if len(blanks) < 10:
         raise RuntimeError(f"only {len(blanks)} blank cover-like pages found: {blanks}")
-    covers = {t: blanks[t - 1] for t in range(1, max_test + 1)}
+    covers = {t: blanks[t - 1] for t in range(1, 11)}
     cache.write_text(json.dumps(covers), encoding="utf-8")
     print(f"covers by ink: {covers}")
     return covers
@@ -116,6 +119,7 @@ def extract_questions_range(pdf: Path, test: int, cover: int, next_cover: int,
         try:
             data = run_cached(cache, lambda img=img: vision_json(img, QUESTIONS_PROMPT))
             questions.extend(data.get("questions", []))
+            print(f"  lis t{test:02d} p{p}: +{len(data.get('questions', []))}q", flush=True)
         except Exception as e:
             print(f"warn: page {p} failed, skipped: {e}")
     doc.close()

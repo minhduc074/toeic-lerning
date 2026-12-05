@@ -85,7 +85,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       setState(() => _selected.clear());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Đã chuyển ${targets.length} groups sang ${status.name}'),
+          content: Text(
+            'Đã chuyển ${targets.length} groups sang ${status.name}',
+          ),
         ),
       );
     } catch (e) {
@@ -154,9 +156,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                                   ? null
                                   : IconButton(
                                       icon: const Icon(Icons.clear),
-                                      onPressed: () => setState(
-                                        _searchCtl.clear,
-                                      ),
+                                      onPressed: () =>
+                                          setState(_searchCtl.clear),
                                     ),
                             ),
                             onChanged: (_) => setState(() {}),
@@ -167,7 +168,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           value: _part,
                           width: 110,
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('Tất cả')),
+                            const DropdownMenuItem(
+                              value: null,
+                              child: Text('Tất cả'),
+                            ),
                             for (var p = 1; p <= 7; p++)
                               DropdownMenuItem(value: p, child: Text('P$p')),
                           ],
@@ -178,7 +182,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           value: _status,
                           width: 145,
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('Tất cả')),
+                            const DropdownMenuItem(
+                              value: null,
+                              child: Text('Tất cả'),
+                            ),
                             for (final s in GroupStatus.values)
                               DropdownMenuItem(value: s, child: Text(s.name)),
                           ],
@@ -189,7 +196,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           value: _test,
                           width: 140,
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('Tất cả')),
+                            const DropdownMenuItem(
+                              value: null,
+                              child: Text('Tất cả'),
+                            ),
                             for (final t in tests)
                               DropdownMenuItem(value: t, child: Text(t)),
                           ],
@@ -200,7 +210,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           value: _sourceKind,
                           width: 145,
                           items: const [
-                            DropdownMenuItem(value: null, child: Text('Tất cả')),
+                            DropdownMenuItem(
+                              value: null,
+                              child: Text('Tất cả'),
+                            ),
                             DropdownMenuItem(
                               value: SourceKind.test,
                               child: Text('test'),
@@ -217,7 +230,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           value: _difficulty,
                           width: 115,
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('Tất cả')),
+                            const DropdownMenuItem(
+                              value: null,
+                              child: Text('Tất cả'),
+                            ),
                             for (var d = 1; d <= 5; d++)
                               DropdownMenuItem(value: d, child: Text('$d')),
                           ],
@@ -330,7 +346,7 @@ class _SmallDropdown<T> extends StatelessWidget {
   final String label;
   final T value;
   final List<DropdownMenuItem<T>> items;
-  final ValueChanged<T> onChanged;
+  final ValueChanged<T?> onChanged;
   final double width;
 
   @override
@@ -377,9 +393,7 @@ class _GroupRow extends StatelessWidget {
     final summary = (firstPrompt.isNotEmpty ? firstPrompt : fallback)
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    final tags = {
-      for (final q in group.questions) ...q.tags,
-    }.take(4).toList();
+    final tags = {for (final q in group.questions) ...q.tags}.take(4).toList();
     final warnings = contentWarnings(group);
     return Card(
       child: Padding(
@@ -387,10 +401,7 @@ class _GroupRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Checkbox(
-              value: selected,
-              onChanged: (v) => onSelected(v ?? false),
-            ),
+            Checkbox(value: selected, onChanged: (v) => onSelected(v ?? false)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,9 +469,8 @@ class _GroupRow extends StatelessWidget {
               children: [
                 IconButton(
                   tooltip: 'Mở editor',
-                  onPressed: () => context.go(
-                    '/editor?id=${Uri.encodeComponent(group.id)}',
-                  ),
+                  onPressed: () =>
+                      context.go('/editor?id=${Uri.encodeComponent(group.id)}'),
                   icon: const Icon(Icons.edit_outlined),
                 ),
                 if (group.source?.kind == SourceKind.test)

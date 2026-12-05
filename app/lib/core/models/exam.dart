@@ -116,6 +116,33 @@ ExamSectionStatus _summarize(Iterable<QuestionGroup> groups) {
   );
 }
 
+/// Removes groups whose question numbers overlap an earlier group in exam
+/// order. Extraction retries can leave duplicate single-question and
+/// multi-question versions of the same P7 passage; prefer the larger group at
+/// the same starting question so the exam never asks a question twice.
+List<QuestionGroup> dedupeExamGroups(Iterable<QuestionGroup> groups) {
+  int startOf(QuestionGroup g) =>
+      g.questions.map((q) => q.no).fold(1 << 30, (a, b) => a < b ? a : b);
+
+  final ordered = groups.toList()..sort((a, b) {
+    final byStart = startOf(a).compareTo(startOf(b));
+    if (byStart != 0) return byStart;
+    final bySize = b.questions.length.compareTo(a.questions.length);
+    if (bySize != 0) return bySize;
+    return a.id.compareTo(b.id);
+  });
+
+  final covered = <int>{};
+  final result = <QuestionGroup>[];
+  for (final group in ordered) {
+    final qnos = group.questions.map((q) => q.no).toList();
+    if (qnos.any(covered.contains)) continue;
+    covered.addAll(qnos);
+    result.add(group);
+  }
+  return result;
+}
+
 /// Builds the exam picker catalog from published bank groups. Groups without
 /// `source.testId` (generated questions, malformed imports) are not exams.
 List<ExamTestInfo> buildExamCatalog(Iterable<QuestionGroup> groups) {

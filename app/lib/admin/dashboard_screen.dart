@@ -61,13 +61,14 @@ final highErrorStatsProvider = FutureProvider<List<QuestionErrorStat>>((
       if (entry.value != expected) stat.wrong++;
     }
   }
-  final out = [
-    for (final s in stats.values)
-      if (s.attempts >= 2 && s.wrong > 0) s.freeze(),
-  ]..sort((a, b) {
-    final byRate = b.rate.compareTo(a.rate);
-    return byRate != 0 ? byRate : b.attempts.compareTo(a.attempts);
-  });
+  final out =
+      [
+        for (final s in stats.values)
+          if (s.attempts >= 2 && s.wrong > 0) s.freeze(),
+      ]..sort((a, b) {
+        final byRate = b.rate.compareTo(a.rate);
+        return byRate != 0 ? byRate : b.attempts.compareTo(a.attempts);
+      });
   return out.take(10).toList();
 });
 
@@ -197,8 +198,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       width: wide ? 250 : double.infinity,
                       icon: Icons.cloud_done_outlined,
                       label: 'Nguồn đề',
-                      value:
-                          '${groups.map(normalizedTestId).toSet().length}',
+                      value: '${groups.map(normalizedTestId).toSet().length}',
                       detail: 'test/source khác nhau',
                       onTap: () => context.go('/bank'),
                     ),
@@ -252,7 +252,10 @@ class _SummaryCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label, style: Theme.of(context).textTheme.labelLarge),
+                      Text(
+                        label,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
                       Text(
                         value,
                         style: Theme.of(context).textTheme.headlineSmall,
@@ -391,7 +394,9 @@ class _HighErrorTable extends StatelessWidget {
                       for (final s in stats)
                         DataRow(
                           cells: [
-                            DataCell(Text('${s.groupId} · câu ${s.questionNo}')),
+                            DataCell(
+                              Text('${s.groupId} · câu ${s.questionNo}'),
+                            ),
                             DataCell(Text('(${s.answer})')),
                             DataCell(Text('${s.wrong}/${s.attempts}')),
                             DataCell(

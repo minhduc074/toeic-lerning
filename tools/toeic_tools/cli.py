@@ -171,5 +171,20 @@ def import_test_cmd(
         ok += 1
     console.print(f"[green]imported {ok}/{len(groups)} groups for {test} parts {sorted(wanted)}[/]")
 
+
+@app.command("set-admin")
+def set_admin_cmd(
+    email: str = typer.Option(..., help="Firebase Auth user email"),
+    project: str = typer.Option("<project>"),
+    revoke: bool = typer.Option(False, help="remove instead of granting admin"),
+) -> None:
+    """Grant/revoke the `admin` custom claim used by admin web and rules."""
+    from .set_admin import set_admin
+    uid, claims = set_admin(email, project, revoke)
+    action = "revoked" if revoke else "granted"
+    console.print(f"[green]{action} admin for {email} (uid {uid})[/]")
+    console.print(f"custom claims: {claims}")
+    console.print("the user must refresh their ID token / sign in again")
+
 if __name__ == "__main__":
     app()

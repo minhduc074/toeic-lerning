@@ -62,9 +62,7 @@ class _ImportReviewScreenState extends ConsumerState<ImportReviewScreen> {
             ? _selectedTest!
             : tests.first;
         final groups =
-            allGroups
-                .where((g) => normalizedTestId(g) == selectedTest)
-                .toList()
+            allGroups.where((g) => normalizedTestId(g) == selectedTest).toList()
               ..sort(_compareGroups);
         if (groups.isEmpty) return const SizedBox.shrink();
         final selectedGroup =
@@ -331,8 +329,7 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
   Future<void> _saveAnswer(int qno, String answer) {
     final g = widget.group;
     final updated = [
-      for (final q in g.questions)
-        q.no == qno ? q.copyWith(answer: answer) : q,
+      for (final q in g.questions) q.no == qno ? q.copyWith(answer: answer) : q,
     ];
     return _run(
       () => ref
@@ -346,21 +343,15 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
     return _run(
       () => ref
           .read(adminRepositoryProvider)
-          .saveGroup(
-            widget.group.copyWith(status: GroupStatus.published),
-          ),
+          .saveGroup(widget.group.copyWith(status: GroupStatus.published)),
       'Đã approve + publish ${widget.group.id}',
     );
   }
 
   Future<void> _pickImage({int? replaceIndex}) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    final file = result?.files.singleOrNull;
-    final bytes = file?.bytes;
-    if (file == null || bytes == null) return;
+    final file = await FilePicker.pickFile(type: FileType.image);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
     await _run(() async {
       final ext = file.extension ?? 'jpg';
       final path = await ref
@@ -455,9 +446,7 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
                   const SizedBox(height: 8),
                   Text(
                     error!,
-                    style: TextStyle(
-                      color: Theme.of(ctx).colorScheme.error,
-                    ),
+                    style: TextStyle(color: Theme.of(ctx).colorScheme.error),
                   ),
                 ],
               ],
@@ -515,19 +504,14 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
           children: [
             PartChip(part: group.part),
             StatusChip(status: group.status),
-            Text(
-              group.id,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            Text(group.id, style: Theme.of(context).textTheme.titleMedium),
             Text(
               '${partName(group.part)} · ${groupRange(group)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            const Spacer(),
             OutlinedButton.icon(
-              onPressed: () => context.go(
-                '/editor?id=${Uri.encodeComponent(group.id)}',
-              ),
+              onPressed: () =>
+                  context.go('/editor?id=${Uri.encodeComponent(group.id)}'),
               icon: const Icon(Icons.edit_outlined),
               label: const Text('Mở editor'),
             ),
@@ -650,7 +634,8 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
             ),
           const SizedBox(height: 12),
         ],
-        if ((group.transcript?.trim().isNotEmpty ?? false) || group.part <= 4) ...[
+        if ((group.transcript?.trim().isNotEmpty ?? false) ||
+            group.part <= 4) ...[
           Text('Transcript', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 6),
           Card(
@@ -685,26 +670,18 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
                     children: [
                       Expanded(
                         child: Text(
-                          q.prompt.isEmpty ? 'Câu ${q.no}' : '${q.no}. ${q.prompt}',
+                          q.prompt.isEmpty
+                              ? 'Câu ${q.no}'
+                              : '${q.no}. ${q.prompt}',
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
                       const SizedBox(width: 12),
-                      DropdownButton<String>(
-                        value: RegExp(r'^[A-D]$').hasMatch(q.answer)
-                            ? q.answer
-                            : null,
-                        hint: const Text('Đáp án'),
-                        items: [
-                          for (final letter in const ['A', 'B', 'C', 'D'])
-                            DropdownMenuItem(
-                              value: letter,
-                              child: Text('($letter)'),
-                            ),
-                        ],
-                        onChanged: _busy || q.options.length == 3 && q.answer == 'D'
-                            ? null
-                            : (v) => v == null ? null : _saveAnswer(q.no, v),
+                      _AnswerDropdown(
+                        part: group.part,
+                        answer: q.answer,
+                        enabled: !_busy,
+                        onChanged: (v) => _saveAnswer(q.no, v),
                       ),
                     ],
                   ),
@@ -728,6 +705,36 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
           ),
         const SizedBox(height: 32),
       ],
+    );
+  }
+}
+
+class _AnswerDropdown extends StatelessWidget {
+  const _AnswerDropdown({
+    required this.part,
+    required this.answer,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final int part;
+  final String answer;
+  final bool enabled;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = part == 2
+        ? const ['A', 'B', 'C']
+        : const ['A', 'B', 'C', 'D'];
+    return DropdownButton<String>(
+      value: letters.contains(answer) ? answer : null,
+      hint: const Text('Đáp án'),
+      items: [
+        for (final letter in letters)
+          DropdownMenuItem(value: letter, child: Text('($letter)')),
+      ],
+      onChanged: enabled ? (v) => v == null ? null : onChanged(v) : null,
     );
   }
 }

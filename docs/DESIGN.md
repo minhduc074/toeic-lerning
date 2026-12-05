@@ -362,6 +362,7 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 | P7 | Passage(s) + câu hỏi (desktop: split view) | Giải thích + vocab |
 
 - **Result**: điểm, % đúng, thời gian, lưới câu ✓/✗, nút *Xem lại*, *Làm lại câu sai*, *Phiên mới*.
+- **Làm theo đề**: từ Home chọn full **Listening** (P1–P4) hoặc **Reading** (P5–P7) của một `source.testId`; nhóm theo đúng thứ tự câu. Đây là test mode: đáp án/giải thích chỉ hiện sau khi bấm **Nộp bài**; Reading 75 phút, được quay lại và có bảng câu hỏi để nhảy nhanh; Listening nghe 1 lần, không quay lại, cảnh báo khi qua bộ còn câu trống. Nếu đề đang nhập thiếu câu, picker hiện `x/100` và xác nhận trước khi làm bản thiếu. Session lưu `section/testId/parts/partResults`; progress + stats vẫn tách theo từng part.
 - **Thống kê**: % đúng theo part, theo thời gian, theo tag; lịch sử phiên.
 - **Câu sai**: danh sách theo part → luyện lại (`source = wrong`).
 - **Báo lỗi**: nút ⚑ → tạo `reports`.

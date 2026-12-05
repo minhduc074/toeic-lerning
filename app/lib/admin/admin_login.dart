@@ -48,7 +48,11 @@ class _AdminLoginScreenState extends ConsumerState<AdminLoginScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.admin_panel_settings, size: 56, color: scheme.primary),
+                  Icon(
+                    Icons.admin_panel_settings,
+                    size: 56,
+                    color: scheme.primary,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     'TOEIC Admin',

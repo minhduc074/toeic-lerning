@@ -52,7 +52,8 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, _) => const AdminLoginScreen()),
       GoRoute(path: '/denied', builder: (_, _) => const AccessDeniedScreen()),
       ShellRoute(
-        builder: (_, _, child) => AdminShell(child: child),
+        builder: (_, state, child) =>
+            AdminShell(location: state.uri.path, child: child),
         routes: [
           GoRoute(path: '/', builder: (_, _) => const DashboardScreen()),
           GoRoute(
