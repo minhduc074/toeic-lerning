@@ -33,6 +33,26 @@ Rules:
 - For P6, the passage body contains numbered blanks like '(131)'; matching questions offer word/phrase options OR sentence-insertion - set blank=true for P6 questions.
 - Exact English text; numbers as ints; output JSON only."""
 
+QUESTIONS_FALLBACK_PROMPT = """Extract all numbered questions on this page with their 4 options
+into JSON: {"questions": [{"no": 172, "prompt": "...", "options": {"A": "..", "B": "..", "C": "..", "D": ".."}}]}.
+Questions may be in two columns; extract every one. Exact English text; numbers as ints; JSON only."""
+
+
+def extract_read_page(img):
+    """Combined prompt first; if zero questions come back, retry with a
+    questions-only prompt - the combined prompt makes the model bail out on
+    sparse question-only pages (large empty areas, no passage in sight)."""
+    data = vision_json(img, READ_PROMPT)
+    if isinstance(data, dict) and not data.get("questions"):
+        try:
+            qd = vision_json(img, QUESTIONS_FALLBACK_PROMPT)
+            if isinstance(qd, dict) and qd.get("questions"):
+                data["questions"] = qd["questions"]
+        except Exception:
+            pass
+    return data
+
+
 ANSWER_KEY_PROBE = """Does this scanned page contain answer-key tables for a TOEIC READING test
 (numbers 101-200 each with a letter A-D, possibly in grids/panels, Korean titles)?
 If yes extract ALL: {"has_keys": true, "panels": [{"test": 1, "answers": {"101": "B", ...}}]}
@@ -94,7 +114,7 @@ def extract_reading_test(pdf: Path, test: int, cover: int, next_cover: int,
         img = render_page(doc, p, out_dir / "read" / f"t{test:02d}" / f"rea150_p{p:03d}.png")
         try:
             data = run_cached(out_dir / "read" / f"t{test:02d}" / f"page_p{p:03d}.json",
-                              lambda img=img: vision_json(img, READ_PROMPT, num_ctx=16384))
+                              lambda img=img: extract_read_page(img))
         except Exception as e:
             print(f"warn: reading page {p} failed, skipped: {e}")
             continue
