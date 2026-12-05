@@ -24,6 +24,9 @@ BARE_NUM_RE = re.compile(r"^\d{1,3}$")
 
 NOISE_LINE_RES = [
     re.compile(r"^GO ON TO THE NEXT PAGE", re.I),
+    re.compile(r"^N$"),  # stray margin artifact, one per page in ETS2026 print
+    re.compile(r"^[A-Za-z؀-ۿ]$"),  # single-letter margin/interface artifacts
+    re.compile(r"^(TE|IJE|Jー|IJ|IE)$"),  # scrollbar/interface icon misreads
     re.compile(r"^TEST\s+\d+\s+\d+$"),
     re.compile(r"^[•·∙\s]*$"),
     re.compile(r"^\(\d\)$"),  # misread icons like (9)
@@ -247,6 +250,8 @@ def finalize(parsed: dict) -> dict:
             continue
         prompt, opts = r
         opts = {k: re.sub(r"\s*TEST\s+\d+(\s+\d+)?\s*N?\s*$", "", v) for k, v in opts.items()}
+        opts = {k: re.sub(r"\s*Stop!\s*This is the end of the test.*$", "", v, flags=re.S).strip()
+                for k, v in opts.items()}
         empty = [k for k, v in opts.items() if not v]
         if empty:
             problems.append(f"q{q['no']}: empty options {empty}")

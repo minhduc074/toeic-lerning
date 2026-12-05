@@ -40,9 +40,21 @@ def covers() -> dict[int, int]:
 # Manual question repairs: questions the geometric parse cannot recover
 # (dense column interleaving). Content verified against the print layout.
 MANUAL_QUESTIONS = {
+    (1, 114): {
+        "no": 114,
+        "options": {"A": "lightly", "B": "loyally", "C": "actively", "D": "cleanly"},
+    },
     (1, 162): {
         "no": 162,
         "options": {"A": "recently", "B": "exactly", "C": "slightly", "D": "only"},
+    },
+    (2, 173): {
+        "no": 173,
+        "prompt": "Who is expected to attend the meeting at 3:00 P.M.?",
+    },
+    (3, 154): {
+        "no": 154,
+        "prompt": "At 9:05 A.M., what does Mr. Beiger most likely mean when he writes, “That’s exactly what I was thinking”?",
     },
     (2, 168): {
         "no": 168,
@@ -71,6 +83,42 @@ delays and can flash-freeze freshly harvested vegetables at their peak of ripene
 Martens said. “Our customers benefit further, since our products can be kept in the
 freezer for up to six months.” Nutridinna foods will be available in supermarkets
 beginning in November. Frozen fish and other seafood will be added early next year."""),
+    ],
+    (1, "143-146"): [
+        ("lake a morment", "take a moment"),
+    ],
+    (1, "186-190"): [
+        ("""Neighborhood Reviews: Lawal Home Service
+***""", """Neighborhood Reviews: Lawal Home Service
+*****"""),
+    ],
+    (1, "196-200"): [
+        ("""Wilson Autos (Westchester)
+****""", """Wilson Autos (Westchester)
+*****"""),
+        ("(https://www.westchesterreviews.com", "https://www.westchesterreviews.com"),
+    ],
+    (2, "139-142"): [
+        ("I’s such a", "It’s such a"),
+    ],
+    (2, "191-195"): [
+        ("AlI-Natural", "All-Natural"),
+    ],
+    (3, "153-154"): [
+        ("""
+11.""", """
+"""),
+    ],
+    (3, "172-175"): [
+        (""")
+Eva Parkin""", "Eva Parkin"),
+    ],
+    (3, "176-180"): [
+        ("""
+(https://www.consumerreviewsplus.com.my""", """
+https://www.consumerreviewsplus.com.my"""),
+        ("""
+• v""", ""),
     ],
     (3, "135-138"): [
         ("company. --- , Winnie", "company. --135-- , Winnie"),
