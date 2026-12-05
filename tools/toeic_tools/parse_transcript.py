@@ -504,7 +504,11 @@ def capture_p12(lines, i) -> tuple[dict | None, int]:
                 opts[sorted(opts)[-1]] = t.strip()
             elif t and (t[0].islower() or t[0] in ",("):
                 opts[sorted(opts)[-1]] += " " + t.strip()
-        elif len(t) > 8 and not ACCENTLINE_RE.match(t):
+        elif not ACCENTLINE_RE.match(t) and not BARENUM_RE.match(t) and (
+                len(t) > 8 or qparts):
+            # wrapped print lines: once the question has started, short
+            # continuation fragments (`analyst.`, `report?`) belong to it;
+            # the >8 guard only applies to the first line.
             qparts.append(t.strip())
         j += 1
     if len(opts) >= 3:
