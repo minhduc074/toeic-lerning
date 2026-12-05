@@ -12,7 +12,7 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 - `app/`: 1 project Flutter, 2 entrypoint
   - `lib/main.dart`: app người học — Android + Web (web dành cho người dùng iPhone, Safari/PWA)
   - `lib/main_admin.dart`: admin — chỉ Web
-  - Riverpod, go_router, **plain Dart models** (bỏ freezed — codegen mới cần Dart ≥3.11), just_audio
+  - Riverpod, go_router, **freezed models** (4.x, `@Freezed(fromJson: true, toJson: true)` + redirect `=> _$XFromJson(json);`, codegen: `dart run build_runner build`), just_audio
 - Firebase: Auth (Google, custom claim `admin`), Firestore, Storage (gói Blaze, bucket US), Hosting 2 site. **Không dùng Cloud Functions ở MVP.**
 - `tools/toeic_tools/`: CLI Python (split, extract-pdf, merge, validate, import, generate, explain, recut, set-admin)
   - faster-whisper `large-v3` trên CUDA (RTX 4060 8 GB)
@@ -36,9 +36,15 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 - Dữ liệu đề/audio/PDF để trong `data/` (gitignore), không commit.
 - Thiết kế UI: token màu ở DESIGN §10; font Be Vietnam Pro bundle trong assets.
 
+## Gotchas Android build (Flutter 3.50)
+- Gradle 9.5.0 + AGP 9.3.1 + Kotlin 2.4.20 (template mới của `flutter create` 3.50).
+- `kotlin.incremental=false` trong `android/gradle.properties` — bắt buộc trên Windows,
+  nếu không gặp lỗi "Could not close incremental caches ... class-fq-name-to-source.tab".
+- Emulator `merge_dev35` (Android 15, Play Store) chạy được: `flutter run -d emulator-5554`.
+
 ## Môi trường (đã cài ở M0)
 
-- Flutter 3.38 / Dart 3.10, Android SDK, JDK 21, Python 3.10, Node 24, ffmpeg 9.1, git.
+- Flutter 3.50.2 / Dart 3.14.2, Android SDK, JDK 21, Python 3.10, Node 24, ffmpeg 9.1, git.
 - `firebase` CLI: đã cài + login `<owner-email>`. Project **<project>** (Blaze), `.firebaserc` default trỏ sẵn.
 - `flutterfire`: `C:\Users\<user>\AppData\Local\Pub\Cache\bin\flutterfire.bat` (pub cache **không** nằm trên PATH).
 - Ollama 0.40 (`%LOCALAPPDATA%\Programs\Ollama`, đã có trên PATH). Models: `qwen3-vl:8b` (vision), `qwen3:8b` (text).

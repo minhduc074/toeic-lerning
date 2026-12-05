@@ -25,7 +25,7 @@
 | ASR | `faster-whisper` `large-v3` float16 trên RTX 4060 (8 GB) | Word timestamps chính xác |
 | LLM | **Local qua Ollama**: model vision (Qwen-VL ~7–8B Q4) + model text (~7–8B Q4) | Miễn phí, chạy offline |
 | State / routing | Riverpod, go_router | |
-| Models | **Plain Dart** (fromJson/toJson viết tay) | freezed bị vướng toolchain: codegen mới cần Dart ≥3.11–3.12 trong khi máy đang 3.10; xem xét lại sau khi upgrade Flutter |
+| Models | **freezed 4.x** | Dart đã nâng lên 3.14.2; codegen: `dart run build_runner build` |
 | Audio | just_audio (+ audio_session trên Android) | Chạy cả Android và Web |
 
 ## 2. Kiến trúc
@@ -429,7 +429,7 @@ Test rules bằng Firebase Emulator Suite.
 
 | Đã có (kiểm tra 2026-12-05) | Cần cài ở M0 |
 |---|---|
-| Flutter 3.38 / Dart 3.10, Android SDK + NDK, JDK 21 | `firebase-tools` (`npm i -g firebase-tools`) |
+| Flutter 3.50.2 / Dart 3.14.2, Android SDK + NDK, JDK 21 | `firebase-tools` (`npm i -g firebase-tools`) |
 | Python 3.10, Node 24, git | `flutterfire_cli` (`dart pub global activate flutterfire_cli`) |
 | ffmpeg 9.1 | Python venv: `faster-whisper`, `pymupdf`, `firebase-admin`, `pydantic`, `ollama` (client), `typer` |
 | RTX 4060 8 GB (driver 621) | CUDA 12 + cuDNN 9 runtime DLL cho faster-whisper (pip `nvidia-cublas-cu12`/`nvidia-cudnn-cu12` + PATH, hoặc bộ DLL standalone) — **dễ lỗi nhất, test riêng** |
