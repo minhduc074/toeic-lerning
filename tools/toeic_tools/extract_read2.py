@@ -40,6 +40,26 @@ def covers() -> dict[int, int]:
 # Manual question repairs: questions the geometric parse cannot recover
 # (dense column interleaving). Content verified against the print layout.
 MANUAL_QUESTIONS = {
+    (2, 171): {
+        "no": 171,
+        "prompt": 'In which of the positions marked [1], [2], [3], and [4] does the following sentence best belong? “Alternatively, we can provide online lessons to accommodate your schedule.”',
+        "options": {'A': '[1]', 'B': '[2]', 'C': '[3]', 'D': '[4]'},
+    },
+    (2, 169): {
+        "no": 169,
+        "prompt": 'What is indicated about Koloa Music Education Collective?',
+        "options": {'A': 'It offers group lessons for adults.', 'B': 'It employs musicians who have university degrees.', 'C': 'It operates a recording studio.', 'D': 'It provides a complimentary musical instrument.'},
+    },
+    (2, 107): {
+        "no": 107,
+        "prompt": 'Please remove the boxes left in the staff lounge ------- 5 P.M.',
+        "options": {'A': 'of', 'B': 'to', 'C': 'as', 'D': 'by'},
+    },
+    (2, 112): {
+        "no": 112,
+        "prompt": 'During Mr. Nagahori’s tenure as CEO at Unten Properties, the company has grown -------.',
+        "options": {'A': 'signify', 'B': 'significance', 'C': 'significant', 'D': 'significantly'},
+    },
     (1, 114): {
         "no": 114,
         "options": {"A": "lightly", "B": "loyally", "C": "actively", "D": "cleanly"},
@@ -73,6 +93,12 @@ MANUAL_QUESTIONS = {
 # line for a sentence-insertion question renders as pure whitespace).
 # (test, ref) -> list of (find, replace) applied to the passage body.
 MANUAL_PASSAGE_PATCHES = {
+    (3, '191-195'): [
+        ('JUNE\nMonday\nTuesday\nWednesday\nThursday\nFriday\n9:00 A.M.\n10:00 A.M.\n11:00 A.M.\n12:00 P.M.\n1:00 P.M.\nOut of office\n(traveling\nfrom\neyewear\nseminar\nin Boston)\nBudget\nmeeting\nApplicant\ninterviews\nData security\ntraining\nE-mail review\nand cleanup\nHuman resources\nmeeting\nOut of office\n(personal\nappointments)\nSales review\nmeeting\nWeekly planning\nand review\n2:00 P.M.\nTechnology\nupdates\n3:00 P.M.', 'JUNE\nCalendar grid: rows are start times; "(continued)" means the event directly above continues, and "(empty)" means no event is shown.\nTime | Monday 7 | Tuesday 8 | Wednesday 9 | Thursday 10 | Friday 11\n9:00 A.M. | Out of office (traveling from eyewear seminar in Boston) | (empty) | Data security training | Out of office (personal appointments) | Weekly planning and review\n10:00 A.M. | (continued) | Budget meeting | E-mail review and cleanup | (continued) | (continued)\n11:00 A.M. | (continued) | (continued) | (empty) | (continued) | (continued)\n12:00 P.M. | (continued) | (continued) | (empty) | (continued) | (continued)\n1:00 P.M. | (continued) | Applicant interviews | Human resources meeting | Sales review meeting | (empty)\n2:00 P.M. | (continued) | (continued) | (continued) | (continued) | Technology updates\n3:00 P.M. | (continued) | (continued) | (continued) | (continued) | (continued)'),
+    ],
+    (1, '191-195'): [
+        ('Item code Product Description\nN3-GT\nStandard-size spiral notebook\nN3-WS\nStandard-size spiral notebook\nH3-LB\nSmall hardbound journal notebook\nH3-SA\nSmall hardbound journal notebook\nD1\nLarge metal display rack\n(holds standard-size spiral notebooks)\nCover Design\nGreat Thoughts\nWorld Suitcase\nLavender Bouquet\nSail Away\nAmount', 'Item code | Product Description | Cover Design | Amount\nN3-GT | Standard-size spiral notebook | Great Thoughts | 200\nN3-WS | Standard-size spiral notebook | World Suitcase | 200\nH3-LB | Small hardbound journal notebook | Lavender Bouquet | 150\nH3-SA | Small hardbound journal notebook | Sail Away | 150\nD1 | Large metal display rack (holds standard-size spiral notebooks) | — | 1'),
+    ],
     (1, "161-163"): [
         ("as well as their healthy", """as well as their healthy
 vitamins and minerals. Now our customers can enjoy the convenience of frozen food
