@@ -67,6 +67,11 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 - **faster-whisper CUDA**: ctranslate2 không tìm được cuBLAS/cuDNN qua PATH → đã copy `nvidia\{cublas,cudnn,cuda_nvrtc}\bin\*.dll` vào `tools/.venv/Lib/site-packages/ctranslate2/`. Làm lại sau khi recreate venv / reinstall ctranslate2. Đã verify `small.en` GPU (clip 19s → 2.8s).
 - Firebase: Firestore (default, nam5) + Storage rules đã deploy; hosting 2 site: `<project>.web.app` (app, **đã deploy bản M4+M5**) + `<project>-admin.web.app` (admin).
 - **Storage CORS đã set** (`cors.json`, PATCH bucket qua `storage.googleapis.com/storage/v1/b/<bucket>` — cần thiết cho Image.network trên web).
+- **Hosting cache**: KHÔNG cache immutable — file Flutter web không hash trong tên
+  (`main.dart.js` giữ nguyên tên qua các build) nên immutable làm browser kẹt bản cũ
+  vĩnh viễn. Hiện set `no-cache` cho mọi file + rescue `?v=2` trong index.html/
+  flutter_bootstrap.js (cache-key mới cho client đã kẹt; xoá được sau khi user đã
+  load bản mới). Lần đầu gặp: user thấy UI M1 "sắp ra mắt ở M4" dù hosting đã đúng.
 - **Android cleartext**: `android/app/src/main/res/xml/network_security_config.xml` cho phép 127.0.0.1 — bắt buộc vì just_audio `LockCachingAudioSource` stream qua proxy loopback.
 
 ## Lệnh

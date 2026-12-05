@@ -1,6 +1,15 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
+// One-time rescue for browsers stuck on the immutable-cached M1 build:
+// load main.dart.js under a fresh cache key. Harmless afterwards because
+// hosting now serves everything with Cache-Control: no-cache.
+if (_flutter.buildConfig && _flutter.buildConfig.builds) {
+  for (const b of _flutter.buildConfig.builds) {
+    b.mainJsPath = 'main.dart.js?v=2';
+  }
+}
+
 // Remove the HTML splash (index.html) once the first Flutter frame is ready.
 _flutter.loader.load({
   onEntrypointLoaded: async function (engineInitializer) {
