@@ -188,6 +188,29 @@ STRAY_NUM_RE = re.compile(r"(?<![\d.])(1[3-9]\d|200)\s*[.)](?=\s)")
 DASHES_RE = re.compile(r"[-_‑–—‒―][-_\s‑–—‒―]*[-_‑–—‒―]")
 
 
+WRAP_BLANK_RE = re.compile(r"(?<![\w])[-_‑–—‒―]{1,6}\s*\n\s*[-_‑–—‒―]{1,6}(?![\w])")
+ISO_DASH_RE = re.compile(r"\x00|(?<![\w])[-_‑–—‒―]{1,15}(?![\w])")
+
+
+def number_p6_blanks(text: str, qs: int, qe: int) -> tuple[str, int]:
+    """P6 blanks print as bare dash-runs inside the passage, always in question
+    order. OCR renders them as 1-6 dash chars, sometimes wrapping across lines.
+    Normalize to `--NNN--` markers so the app can render numbered blank chips.
+    Only applied when the count matches exactly — otherwise left untouched."""
+    text = WRAP_BLANK_RE.sub(" \x00 ", text)
+    hits = list(ISO_DASH_RE.finditer(text))
+    want = qe - qs + 1
+    if len(hits) != want:
+        return text.replace("\x00", "____"), len(hits)
+    out, last = [], 0
+    for i, m in enumerate(hits):
+        out.append(text[last:m.start()])
+        out.append(f"--{qs + i}--")
+        last = m.end()
+    out.append(text[last:])
+    return "".join(out).replace("\x00", ""), want
+
+
 def clean_passage_text(lines: list[str], qs: int, qe: int) -> str:
     """Join passage lines; drop stray blank-number labels (P6)."""
     text = "\n".join(lines)
@@ -196,6 +219,8 @@ def clean_passage_text(lines: list[str], qs: int, qe: int) -> str:
         n = int(m.group(1))
         return "" if qs <= n <= qe else m.group(0)
     text = STRAY_NUM_RE.sub(strip_num, text)
+    if 131 <= qs <= 146:
+        text, _found = number_p6_blanks(text, qs, qe)
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r" +\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
@@ -239,6 +264,57 @@ def validate(final: dict) -> list[str]:
     if dup:
         errs.append(f"duplicate questions: {dup}")
     return errs
+
+
+BLANK_LABEL_RE = re.compile(r"^(\d{3})\.$")
+DASHRUN_RE = re.compile(r"[-_‐‑‒–—―]{2,}")
+
+
+def _merge_blank_labels(page_lines: list[dict]) -> list[dict]:
+    """P6 blanks print as dash-runs with the question number in small type
+    beside/under the blank. OCR splits the number into its own line — fold it
+    back into the text as a numbered marker `--NNN--` so downstream rendering
+    knows which blank belongs to which question."""
+    labels = []
+    texts = []
+    for ln in page_lines:
+        m = BLANK_LABEL_RE.match(ln["text"].strip())
+        if m and 131 <= int(m.group(1)) <= 146:
+            labels.append((ln, int(m.group(1))))
+        else:
+            texts.append(ln)
+    if not labels:
+        return page_lines
+    consumed = set()
+    for lab, no in labels:
+        lx = lab["box"][0]
+        ly = (lab["box"][1] + lab["box"][3]) / 2
+        best = None
+        for ln in texts:
+            if not DASHRUN_RE.search(ln["text"]):
+                continue
+            cy = (ln["box"][1] + ln["box"][3]) / 2
+            dy = abs(cy - ly)
+            if dy < 55 and (best is None or dy < best[0]):
+                best = (dy, ln)
+        if best is None:
+            continue
+        ln = best[1]
+        runs = list(DASHRUN_RE.finditer(ln["text"]))
+        if not runs:
+            continue
+        # pick the run closest to the label's x position (proportional estimate)
+        w = max(ln["box"][2] - ln["box"][0], 1)
+        def xoff(m):
+            frac = (m.start() + m.end()) / 2 / max(len(ln["text"]), 1)
+            return abs((ln["box"][0] + frac * w) - lx)
+        run = min(runs, key=xoff)
+        marker = f"--{no}--"
+        ln["text"] = ln["text"][:run.start()] + marker + ln["text"][run.end():]
+        consumed.add(id(lab))
+    # labels that found no host stay dropped (they are noise either way);
+    # `texts` preserves the original xy-cut column order
+    return texts
 
 
 def linearize_indra(cache_dir: Path, page_start: int, page_end: int) -> list[dict]:

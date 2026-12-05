@@ -37,6 +37,34 @@ def covers() -> dict[int, int]:
             json.loads((REPO / "data" / "extract" / "read_covers.json").read_text()).items()}
 
 
+# Manual question repairs: questions the geometric parse cannot recover
+# (dense column interleaving). Content verified against the print layout.
+MANUAL_QUESTIONS = {
+    (2, 168): {
+        "no": 168,
+        "prompt": "Who most likely is the intended audience of the advertisement?",
+        "options": {
+            "A": "Coordinators of after-school music programs",
+            "B": "Professional musicians",
+            "C": "Individuals with no music experience",
+            "D": "Music store owners",
+        },
+    },
+}
+
+
+# Manual repairs for cases OCR fundamentally cannot capture (e.g. a blank
+# line for a sentence-insertion question renders as pure whitespace).
+# (test, ref) -> list of (find, replace) applied to the passage body.
+MANUAL_PASSAGE_PATCHES = {
+    (3, "135-138"): [
+        ("company. --- , Winnie", "company. --135-- , Winnie"),
+        ("about her -.", "about her --136-- ."),
+        ("her -- day with us. .", "her --137-- day with us. --138--"),
+    ],
+}
+
+
 def extract_test_read(test: int) -> dict:
     cv = covers()
     start = cv[test]
@@ -45,6 +73,16 @@ def extract_test_read(test: int) -> dict:
     # pages exist up to cover of next test or end of book
     lines = linearize_indra(LINES, start, min(nxt, 10**9))
     fin = finalize(parse_test(None, start, nxt, lines))
+    for pa in fin["passages"]:
+        for find, repl in MANUAL_PASSAGE_PATCHES.get((test, pa["ref"]), []):
+            if find in pa.get("body", ""):
+                pa["body"] = pa["body"].replace(find, repl)
+            elif "--137--" in pa.get("body", ""):
+                pass  # already numbered; the --137-- replace below handles q138 only
+    for (tt, qno), q in MANUAL_QUESTIONS.items():
+        if tt == test and not any(x["no"] == qno for x in fin["questions"]):
+            fin["questions"].append(dict(q))
+            fin["questions"].sort(key=lambda x: x["no"])
     errs = validate(fin)
     for pa in fin["passages"]:
         pa["type"] = passage_type(pa.get("hint", ""))
