@@ -23,7 +23,7 @@ GROUPHDR_RE = re.compile(r"^(\d{2})\s*[-–]\s*([\d,.]{2,5})\s+\S")
 BARENUM_RE = re.compile(r"^(\d{1,2})$")
 OPT_RE = re.compile(r"^\(([A-D])\)\s*(.+)$")
 SPEAKER_RE = re.compile(r"^(W1|W2|W|M1|M2|M)(-[A-Z][a-z])?(?:\s+(.*))?$")
-ACCENTLINE_RE = re.compile(r"^[^a-z()]{0,4}[WM]-[A-Z][a-z](\s*/\s*[WM]-[A-Z][a-z])?\s*$")
+ACCENTLINE_RE = re.compile(r"^[^a-z()]{0,4}[WM]-[A-Z][a-z](?:\s*/\s*[WM]-[A-Z][a-z])*\s*$")
 
 # Small red question-reference numbers are much harder for OCR than the
 # surrounding transcript.  The same few digit substitutions recur in the line
@@ -287,6 +287,12 @@ def unfold_fused_speaker_line(text: str) -> str:
         rest = text[len(spk):]
         if not rest or rest[0].isspace():
             return text
+        # OCR often adds a stray currency-like glyph immediately after the
+        # speaker letter (`M$ Actually, ...`).  There is no spoken English
+        # token of that shape, so drop only the glyph and keep the words.
+        stray = re.match(r"^[$§£]\s+([^0-9].*)$", rest)
+        if stray:
+            return f"{spk} {stray.group(1)}"
         if re.match(r"(?:[$§£]\s?)?\d{1,3}(?=[\sA-Za-z’'])", rest):
             return f"{spk} {rest}"
         return text
@@ -366,6 +372,12 @@ def capture_conversation(lines, i, qrange) -> tuple[str, int]:
                 i += 1
                 continue
             break
+        # Page furniture sometimes falls between two OCR lines of the same
+        # conversation.  It is never spoken content, so skip it rather than
+        # appending it to the current speaker turn.
+        if ACCENTLINE_RE.match(t) or re.match(r"^TEST\s+\d", t):
+            i += 1
+            continue
         if len(out) > 40 or (out and (BARENUM_RE.match(t) or GROUPHDR_RE.match(t))):
             break
         sm = SPEAKER_RE.match(t)
