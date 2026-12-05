@@ -1426,7 +1426,10 @@ as int?,
 /// @nodoc
 mixin _$QuestionGroup {
 
- String get id; int get part; GroupStatus get status; String? get audioPath; List<String> get imagePaths; List<Passage> get passages; String? get transcript; List<Question> get questions; GroupSource? get source; int get difficulty;
+ String get id; int get part; GroupStatus get status; String? get audioPath; List<String> get imagePaths; List<Passage> get passages; String? get transcript; List<Question> get questions; GroupSource? get source; int get difficulty;/// Suggested audio recut range written from admin import review.
+/// Kept as a small map because this is an operations/handoff payload,
+/// not learner-facing content.
+ Map<String, dynamic>? get recut;
 /// Create a copy of QuestionGroup
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1440,20 +1443,20 @@ $QuestionGroupCopyWith<QuestionGroup> get copyWith => _$QuestionGroupCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as QuestionGroup;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionGroup&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.part, _this.part) || other.part == _this.part)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.audioPath, _this.audioPath) || other.audioPath == _this.audioPath)&&const DeepCollectionEquality().equals(other.imagePaths, _this.imagePaths)&&const DeepCollectionEquality().equals(other.passages, _this.passages)&&(identical(other.transcript, _this.transcript) || other.transcript == _this.transcript)&&const DeepCollectionEquality().equals(other.questions, _this.questions)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is QuestionGroup&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.part, _this.part) || other.part == _this.part)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.audioPath, _this.audioPath) || other.audioPath == _this.audioPath)&&const DeepCollectionEquality().equals(other.imagePaths, _this.imagePaths)&&const DeepCollectionEquality().equals(other.passages, _this.passages)&&(identical(other.transcript, _this.transcript) || other.transcript == _this.transcript)&&const DeepCollectionEquality().equals(other.questions, _this.questions)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.difficulty, _this.difficulty) || other.difficulty == _this.difficulty)&&const DeepCollectionEquality().equals(other.recut, _this.recut));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as QuestionGroup;
-  return Object.hash(runtimeType,_this.id,_this.part,_this.status,_this.audioPath,const DeepCollectionEquality().hash(_this.imagePaths),const DeepCollectionEquality().hash(_this.passages),_this.transcript,const DeepCollectionEquality().hash(_this.questions),_this.source,_this.difficulty);
+  return Object.hash(runtimeType,_this.id,_this.part,_this.status,_this.audioPath,const DeepCollectionEquality().hash(_this.imagePaths),const DeepCollectionEquality().hash(_this.passages),_this.transcript,const DeepCollectionEquality().hash(_this.questions),_this.source,_this.difficulty,const DeepCollectionEquality().hash(_this.recut));
 }
 
 @override
 String toString() {
   final _this = this as QuestionGroup;
-  return 'QuestionGroup(id: ${_this.id}, part: ${_this.part}, status: ${_this.status}, audioPath: ${_this.audioPath}, imagePaths: ${_this.imagePaths}, passages: ${_this.passages}, transcript: ${_this.transcript}, questions: ${_this.questions}, source: ${_this.source}, difficulty: ${_this.difficulty})';
+  return 'QuestionGroup(id: ${_this.id}, part: ${_this.part}, status: ${_this.status}, audioPath: ${_this.audioPath}, imagePaths: ${_this.imagePaths}, passages: ${_this.passages}, transcript: ${_this.transcript}, questions: ${_this.questions}, source: ${_this.source}, difficulty: ${_this.difficulty}, recut: ${_this.recut})';
 }
 
 
@@ -1464,7 +1467,7 @@ abstract mixin class $QuestionGroupCopyWith<$Res>  {
   factory $QuestionGroupCopyWith(QuestionGroup value, $Res Function(QuestionGroup) _then) = _$QuestionGroupCopyWithImpl;
 @useResult
 $Res call({
- String id, int part, GroupStatus status, String? audioPath, List<String> imagePaths, List<Passage> passages, String? transcript, List<Question> questions, GroupSource? source, int difficulty
+ String id, int part, GroupStatus status, String? audioPath, List<String> imagePaths, List<Passage> passages, String? transcript, List<Question> questions, GroupSource? source, int difficulty, Map<String, dynamic>? recut
 });
 
 
@@ -1481,7 +1484,7 @@ class _$QuestionGroupCopyWithImpl<$Res>
 
 /// Create a copy of QuestionGroup
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? part = null,Object? status = null,Object? audioPath = freezed,Object? imagePaths = null,Object? passages = null,Object? transcript = freezed,Object? questions = null,Object? source = freezed,Object? difficulty = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? part = null,Object? status = null,Object? audioPath = freezed,Object? imagePaths = null,Object? passages = null,Object? transcript = freezed,Object? questions = null,Object? source = freezed,Object? difficulty = null,Object? recut = freezed,}) {
   return _then(QuestionGroup(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,part: null == part ? _self.part : part // ignore: cast_nullable_to_non_nullable
@@ -1493,7 +1496,8 @@ as List<Passage>,transcript: freezed == transcript ? _self.transcript : transcri
 as String?,questions: null == questions ? _self.questions : questions // ignore: cast_nullable_to_non_nullable
 as List<Question>,source: freezed == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as GroupSource?,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
-as int,
+as int,recut: freezed == recut ? _self.recut : recut // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>?,
   ));
 }
 /// Create a copy of QuestionGroup
@@ -1590,10 +1594,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int part,  GroupStatus status,  String? audioPath,  List<String> imagePaths,  List<Passage> passages,  String? transcript,  List<Question> questions,  GroupSource? source,  int difficulty)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int part,  GroupStatus status,  String? audioPath,  List<String> imagePaths,  List<Passage> passages,  String? transcript,  List<Question> questions,  GroupSource? source,  int difficulty,  Map<String, dynamic>? recut)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _QuestionGroup() when $default != null:
-return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePaths,_that.passages,_that.transcript,_that.questions,_that.source,_that.difficulty);case _:
+return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePaths,_that.passages,_that.transcript,_that.questions,_that.source,_that.difficulty,_that.recut);case _:
   return orElse();
 
 }
@@ -1611,10 +1615,10 @@ return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePath
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int part,  GroupStatus status,  String? audioPath,  List<String> imagePaths,  List<Passage> passages,  String? transcript,  List<Question> questions,  GroupSource? source,  int difficulty)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int part,  GroupStatus status,  String? audioPath,  List<String> imagePaths,  List<Passage> passages,  String? transcript,  List<Question> questions,  GroupSource? source,  int difficulty,  Map<String, dynamic>? recut)  $default,) {final _that = this;
 switch (_that) {
 case _QuestionGroup():
-return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePaths,_that.passages,_that.transcript,_that.questions,_that.source,_that.difficulty);case _:
+return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePaths,_that.passages,_that.transcript,_that.questions,_that.source,_that.difficulty,_that.recut);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1631,10 +1635,10 @@ return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePath
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int part,  GroupStatus status,  String? audioPath,  List<String> imagePaths,  List<Passage> passages,  String? transcript,  List<Question> questions,  GroupSource? source,  int difficulty)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int part,  GroupStatus status,  String? audioPath,  List<String> imagePaths,  List<Passage> passages,  String? transcript,  List<Question> questions,  GroupSource? source,  int difficulty,  Map<String, dynamic>? recut)?  $default,) {final _that = this;
 switch (_that) {
 case _QuestionGroup() when $default != null:
-return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePaths,_that.passages,_that.transcript,_that.questions,_that.source,_that.difficulty);case _:
+return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePaths,_that.passages,_that.transcript,_that.questions,_that.source,_that.difficulty,_that.recut);case _:
   return null;
 
 }
@@ -1646,7 +1650,7 @@ return $default(_that.id,_that.part,_that.status,_that.audioPath,_that.imagePath
 @JsonSerializable()
 
 class _QuestionGroup extends QuestionGroup {
-  const _QuestionGroup({required this.id, required this.part, this.status = GroupStatus.draft, this.audioPath,  List<String> imagePaths = const [],  List<Passage> passages = const [], this.transcript,  List<Question> questions = const [], this.source, this.difficulty = 3}): _imagePaths = imagePaths,_passages = passages,_questions = questions,super._();
+  const _QuestionGroup({required this.id, required this.part, this.status = GroupStatus.draft, this.audioPath,  List<String> imagePaths = const [],  List<Passage> passages = const [], this.transcript,  List<Question> questions = const [], this.source, this.difficulty = 3,  Map<String, dynamic>? recut}): _imagePaths = imagePaths,_passages = passages,_questions = questions,_recut = recut,super._();
   factory _QuestionGroup.fromJson(Map<String, dynamic> json) => _$QuestionGroupFromJson(json);
 
 @override final  String id;
@@ -1677,6 +1681,21 @@ class _QuestionGroup extends QuestionGroup {
 
 @override final  GroupSource? source;
 @override@JsonKey() final  int difficulty;
+/// Suggested audio recut range written from admin import review.
+/// Kept as a small map because this is an operations/handoff payload,
+/// not learner-facing content.
+ final  Map<String, dynamic>? _recut;
+/// Suggested audio recut range written from admin import review.
+/// Kept as a small map because this is an operations/handoff payload,
+/// not learner-facing content.
+@override Map<String, dynamic>? get recut {
+  final value = _recut;
+  if (value == null) return null;
+  if (_recut is EqualUnmodifiableMapView) return _recut;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(value);
+}
+
 
 /// Create a copy of QuestionGroup
 /// with the given fields replaced by the non-null parameter values.
@@ -1691,18 +1710,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _QuestionGroup&&(identical(other.id, id) || other.id == id)&&(identical(other.part, part) || other.part == part)&&(identical(other.status, status) || other.status == status)&&(identical(other.audioPath, audioPath) || other.audioPath == audioPath)&&const DeepCollectionEquality().equals(other.imagePaths, _imagePaths)&&const DeepCollectionEquality().equals(other.passages, _passages)&&(identical(other.transcript, transcript) || other.transcript == transcript)&&const DeepCollectionEquality().equals(other.questions, _questions)&&(identical(other.source, source) || other.source == source)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _QuestionGroup&&(identical(other.id, id) || other.id == id)&&(identical(other.part, part) || other.part == part)&&(identical(other.status, status) || other.status == status)&&(identical(other.audioPath, audioPath) || other.audioPath == audioPath)&&const DeepCollectionEquality().equals(other.imagePaths, _imagePaths)&&const DeepCollectionEquality().equals(other.passages, _passages)&&(identical(other.transcript, transcript) || other.transcript == transcript)&&const DeepCollectionEquality().equals(other.questions, _questions)&&(identical(other.source, source) || other.source == source)&&(identical(other.difficulty, difficulty) || other.difficulty == difficulty)&&const DeepCollectionEquality().equals(other.recut, _recut));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,part,status,audioPath,const DeepCollectionEquality().hash(_imagePaths),const DeepCollectionEquality().hash(_passages),transcript,const DeepCollectionEquality().hash(_questions),source,difficulty);
+    return Object.hash(runtimeType,id,part,status,audioPath,const DeepCollectionEquality().hash(_imagePaths),const DeepCollectionEquality().hash(_passages),transcript,const DeepCollectionEquality().hash(_questions),source,difficulty,const DeepCollectionEquality().hash(_recut));
 }
 
 @override
 String toString() {
-    return 'QuestionGroup(id: $id, part: $part, status: $status, audioPath: $audioPath, imagePaths: $imagePaths, passages: $passages, transcript: $transcript, questions: $questions, source: $source, difficulty: $difficulty)';
+    return 'QuestionGroup(id: $id, part: $part, status: $status, audioPath: $audioPath, imagePaths: $imagePaths, passages: $passages, transcript: $transcript, questions: $questions, source: $source, difficulty: $difficulty, recut: $recut)';
 }
 
 
@@ -1713,7 +1732,7 @@ abstract mixin class _$QuestionGroupCopyWith<$Res> implements $QuestionGroupCopy
   factory _$QuestionGroupCopyWith(_QuestionGroup value, $Res Function(_QuestionGroup) _then) = __$QuestionGroupCopyWithImpl;
 @override @useResult
 $Res call({
- String id, int part, GroupStatus status, String? audioPath, List<String> imagePaths, List<Passage> passages, String? transcript, List<Question> questions, GroupSource? source, int difficulty
+ String id, int part, GroupStatus status, String? audioPath, List<String> imagePaths, List<Passage> passages, String? transcript, List<Question> questions, GroupSource? source, int difficulty, Map<String, dynamic>? recut
 });
 
 
@@ -1730,7 +1749,7 @@ class __$QuestionGroupCopyWithImpl<$Res>
 
 /// Create a copy of QuestionGroup
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? part = null,Object? status = null,Object? audioPath = freezed,Object? imagePaths = null,Object? passages = null,Object? transcript = freezed,Object? questions = null,Object? source = freezed,Object? difficulty = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? part = null,Object? status = null,Object? audioPath = freezed,Object? imagePaths = null,Object? passages = null,Object? transcript = freezed,Object? questions = null,Object? source = freezed,Object? difficulty = null,Object? recut = freezed,}) {
   return _then(_QuestionGroup(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,part: null == part ? _self.part : part // ignore: cast_nullable_to_non_nullable
@@ -1742,7 +1761,8 @@ as List<Passage>,transcript: freezed == transcript ? _self.transcript : transcri
 as String?,questions: null == questions ? _self._questions : questions // ignore: cast_nullable_to_non_nullable
 as List<Question>,source: freezed == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
 as GroupSource?,difficulty: null == difficulty ? _self.difficulty : difficulty // ignore: cast_nullable_to_non_nullable
-as int,
+as int,recut: freezed == recut ? _self._recut : recut // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>?,
   ));
 }
 

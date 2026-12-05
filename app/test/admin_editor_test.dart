@@ -33,16 +33,19 @@ void main() {
         qStart: 101,
         qEnd: 101,
       ),
+      recut: const {'start': 12.5, 'end': 18.0, 'note': 'clip bị cụt'},
     );
 
     final draft = GroupDraft.fromGroup(group);
     final rebuilt = draft.toGroup();
     expect(rebuilt.questions.single.options, hasLength(4));
     expect(rebuilt.questions.single.vocab.single.word, 'report');
+    expect(rebuilt.recut?['note'], 'clip bị cụt');
 
     // AdminRepository relies on this JSON round-trip because Firestore does
     // not recursively serialize nested freezed objects.
-    final plain = jsonDecode(jsonEncode(rebuilt.toJson())) as Map<String, dynamic>;
+    final plain =
+        jsonDecode(jsonEncode(rebuilt.toJson())) as Map<String, dynamic>;
     final q = (plain['questions'] as List).single as Map<String, dynamic>;
     expect((q['options'] as List).first['text'], 'publishes');
     expect((q['vocab'] as List).single['meaningVi'], 'báo cáo');

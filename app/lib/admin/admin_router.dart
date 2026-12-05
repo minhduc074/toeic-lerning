@@ -59,6 +59,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/review',
             builder: (_, state) => ImportReviewScreen(
+              key: ValueKey('review-${state.uri.query}'),
               initialTest: state.uri.queryParameters['test'],
               initialGroupId: state.uri.queryParameters['group'],
             ),
@@ -67,6 +68,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/editor',
             builder: (_, state) => EditorScreen(
+              key: ValueKey('editor-${state.uri.query}'),
               groupId: state.uri.queryParameters['id'],
               initialPart: int.tryParse(
                 state.uri.queryParameters['part'] ?? '',

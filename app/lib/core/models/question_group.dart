@@ -16,7 +16,8 @@ abstract class QuestionOption with _$QuestionOption {
   const factory QuestionOption({required String key, required String text}) =
       _QuestionOption;
 
-  factory QuestionOption.fromJson(Map<String, dynamic> json) => _$QuestionOptionFromJson(json);
+  factory QuestionOption.fromJson(Map<String, dynamic> json) =>
+      _$QuestionOptionFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -24,7 +25,8 @@ abstract class VocabItem with _$VocabItem {
   const factory VocabItem({required String word, required String meaningVi}) =
       _VocabItem;
 
-  factory VocabItem.fromJson(Map<String, dynamic> json) => _$VocabItemFromJson(json);
+  factory VocabItem.fromJson(Map<String, dynamic> json) =>
+      _$VocabItemFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -45,7 +47,8 @@ abstract class Question with _$Question {
   /// `groupId#questionNo` identifies an answered question in user progress.
   String get key => '#$no';
 
-  factory Question.fromJson(Map<String, dynamic> json) => _$QuestionFromJson(json);
+  factory Question.fromJson(Map<String, dynamic> json) =>
+      _$QuestionFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -56,7 +59,8 @@ abstract class Passage with _$Passage {
     required String body, // markdown-ish text
   }) = _Passage;
 
-  factory Passage.fromJson(Map<String, dynamic> json) => _$PassageFromJson(json);
+  factory Passage.fromJson(Map<String, dynamic> json) =>
+      _$PassageFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -68,7 +72,8 @@ abstract class GroupSource with _$GroupSource {
     int? qEnd,
   }) = _GroupSource;
 
-  factory GroupSource.fromJson(Map<String, dynamic> json) => _$GroupSourceFromJson(json);
+  factory GroupSource.fromJson(Map<String, dynamic> json) =>
+      _$GroupSourceFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -86,6 +91,10 @@ abstract class QuestionGroup with _$QuestionGroup {
     @Default([]) List<Question> questions,
     GroupSource? source,
     @Default(3) int difficulty, // 1..5
+    /// Suggested audio recut range written from admin import review.
+    /// Kept as a small map because this is an operations/handoff payload,
+    /// not learner-facing content.
+    Map<String, dynamic>? recut,
   }) = _QuestionGroup;
 
   int get questionCount => questions.length;
@@ -94,5 +103,6 @@ abstract class QuestionGroup with _$QuestionGroup {
   factory QuestionGroup.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
       QuestionGroup.fromJson({'id': doc.id, ...?doc.data()});
 
-  factory QuestionGroup.fromJson(Map<String, dynamic> json) => _$QuestionGroupFromJson(json);
+  factory QuestionGroup.fromJson(Map<String, dynamic> json) =>
+      _$QuestionGroupFromJson(json);
 }

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -147,6 +148,7 @@ class _CompactSelectors extends StatelessWidget {
     return Column(
       children: [
         DropdownButtonFormField<String>(
+          key: ValueKey('test-$selectedTest'),
           initialValue: selectedTest,
           decoration: const InputDecoration(
             labelText: 'Test',
@@ -160,6 +162,7 @@ class _CompactSelectors extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
+          key: ValueKey('group-${selectedGroup.id}'),
           initialValue: selectedGroup.id,
           decoration: const InputDecoration(
             labelText: 'Segment',
@@ -207,6 +210,7 @@ class _SegmentList extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.all(12),
           child: DropdownButtonFormField<String>(
+            key: ValueKey('test-$selectedTest'),
             initialValue: selectedTest,
             decoration: const InputDecoration(
               labelText: 'Test import',
@@ -343,7 +347,9 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
     return _run(
       () => ref
           .read(adminRepositoryProvider)
-          .saveGroup(widget.group.copyWith(status: GroupStatus.published)),
+          .saveGroup(
+            widget.group.copyWith(status: GroupStatus.published, recut: null),
+          ),
       'Đã approve + publish ${widget.group.id}',
     );
   }
@@ -533,6 +539,10 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
             ),
           ],
         ),
+        if (group.recut != null) ...[
+          const SizedBox(height: 12),
+          _RecutCard(recut: group.recut!),
+        ],
         if (warnings.isNotEmpty) ...[
           const SizedBox(height: 12),
           Card(
@@ -705,6 +715,62 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
           ),
         const SizedBox(height: 32),
       ],
+    );
+  }
+}
+
+class _RecutCard extends StatelessWidget {
+  const _RecutCard({required this.recut});
+
+  final Map<String, dynamic> recut;
+
+  String _seconds(Object? value) {
+    if (value is num) return value.toStringAsFixed(1);
+    return '?';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final requestedAt = recut['requestedAt'];
+    final when = requestedAt is Timestamp
+        ? requestedAt.toDate().toLocal().toString().split('.').first
+        : null;
+    final note = recut['note'] as String?;
+    return Card(
+      color: Theme.of(
+        context,
+      ).colorScheme.errorContainer.withValues(alpha: 0.35),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.content_cut,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Đã đánh dấu cần cắt lại',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            SelectableText(
+              'start ${_seconds(recut['start'])}s · end ${_seconds(recut['end'])}s'
+              '${when == null ? '' : ' · $when'}',
+            ),
+            if (note?.trim().isNotEmpty ?? false) ...[
+              const SizedBox(height: 4),
+              Text(note!),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

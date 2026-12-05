@@ -5,9 +5,12 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 
 ## Trạng thái
 
-- **M0–M2, M4, M5 xong** (2026-12-05). M3 pipeline đang chạy nền (extract T01–T03,
+- **M0–M2, M4, M5, M6 xong** (2026-12-05). M3 pipeline đang chạy nền (extract T01–T03,
   xem `data/pipeline.log`). Tiếp theo: kiểm tra P5–P7 khi reading data có trên
-  Firestore, rồi làm M6 Admin.
+  Firestore.
+- Admin M6: đã deploy https://<project>-admin.web.app; `<owner-email>`
+  có custom claim `admin`. Bank hiện có T01+T02 published (195 groups),
+  `meta/partIndex_1..7` đã backfill, waveform peaks T01–T03 đã upload.
 - App (M4+M5): luyện đủ 7 part — random không lặp (cycle reset), nguồn câu
   mới/trộn/câu sai, practice vs test (listening nghe 1 lần, reading đếm ngược
   theo pace thật 22/30/60 s mỗi câu), phím tắt web (1-4/A-D, Space, ←/→, Enter),
@@ -57,7 +60,7 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 
 
 ## Tools CLI (chạy từ tools/)
-- `.venv/Scripts/python.exe -m toeic_tools.cli ingest-audio --tests t01,t02` — re-encode clip de-mau → 64k mono + manifest vào `data/de-mau-build/` (gitignored)
+- `.venv/Scripts/python.exe -m toeic_tools.cli ingest-audio --tests t01,t02` — re-encode clip de-mau → 64k mono + manifest + `<clip>.peaks.json` waveform vào `data/de-mau-build/` (gitignored)
 - `.venv/Scripts/python.exe -m toeic_tools.cli upload-audio --tests t01,t02,t03` — upload lên Storage `audio/tXX/pY/qZZZ(-ZZZ).mp3`, idempotent (skip file trùng size)
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.
 - Đã upload: T01–T03 (162 clip, 61 MB). T04–T10 chờ extract xong mới upload.
@@ -84,6 +87,11 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 
 - App: `cd app && flutter run` · `flutter test` · `flutter build web` · `dart run build_runner build` (sau khi sửa freezed model)
 - Test web local có SPA rewrite: `firebase serve --only hosting:app --port 5055` (sau `flutter build web`)
-- Deploy: `firebase deploy --only hosting:app` (admin chưa có gì — M6)
+- Admin web: `flutter build web -t lib/main_admin.dart -o build/web_admin` rồi
+  `firebase serve --only hosting:admin --port 5056`; sau build có thể patch title
+  `build/web_admin/index.html` thành `TOEIC Admin` vì hai entrypoint đang dùng chung `web/index.html`.
+- Deploy: `firebase deploy --only hosting:app` · admin: `firebase deploy --only hosting:admin`
+- Admin claim: `cd tools && .venv/Scripts/python.exe -m toeic_tools.cli set-admin --email <email>`
+  (thêm `--revoke` để gỡ; user cần refresh ID token/đăng nhập lại)
 - Tools: `python -m toeic_tools <command> --test-id <id>` (từ `tools/`, venv `.venv/Scripts/python.exe`)
 - Pipeline nền: `.venv/Scripts/python.exe -m toeic_tools.pipeline` từ `tools/` — checkpoint theo trang, chạy lại an toàn

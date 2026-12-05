@@ -112,6 +112,7 @@ _QuestionGroup _$QuestionGroupFromJson(Map<String, dynamic> json) =>
           ? null
           : GroupSource.fromJson(json['source'] as Map<String, dynamic>),
       difficulty: (json['difficulty'] as num?)?.toInt() ?? 3,
+      recut: json['recut'] as Map<String, dynamic>?,
     );
 
 Map<String, dynamic> _$QuestionGroupToJson(_QuestionGroup instance) =>
@@ -126,6 +127,7 @@ Map<String, dynamic> _$QuestionGroupToJson(_QuestionGroup instance) =>
       'questions': instance.questions,
       'source': instance.source,
       'difficulty': instance.difficulty,
+      'recut': instance.recut,
     };
 
 const _$GroupStatusEnumMap = {

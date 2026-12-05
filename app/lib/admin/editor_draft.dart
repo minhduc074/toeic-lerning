@@ -33,13 +33,12 @@ class OptionDraft {
 }
 
 class QuestionDraft {
-  QuestionDraft({int no = 1, String answer = 'A'})
+  QuestionDraft({int no = 1, this.answer = 'A'})
     : no = TextEditingController(text: '$no'),
       prompt = TextEditingController(),
       explanation = TextEditingController(),
       explanationVi = TextEditingController(),
       tags = TextEditingController(),
-      answer = answer,
       options = [
         for (final key in const ['A', 'B', 'C', 'D']) OptionDraft(key),
       ],
@@ -183,6 +182,7 @@ class GroupDraft {
     required this.imagePaths,
     required this.passages,
     required this.questions,
+    this.recut,
   });
 
   factory GroupDraft.create({int part = 1}) {
@@ -221,6 +221,7 @@ class GroupDraft {
       imagePaths: [...g.imagePaths],
       passages: [for (final p in g.passages) PassageDraft.fromPassage(p)],
       questions: [for (final q in g.questions) QuestionDraft.fromQuestion(q)],
+      recut: g.recut == null ? null : Map<String, dynamic>.from(g.recut!),
     );
   }
 
@@ -238,6 +239,7 @@ class GroupDraft {
   final List<String> imagePaths;
   final List<PassageDraft> passages;
   final List<QuestionDraft> questions;
+  final Map<String, dynamic>? recut;
 
   void attach(VoidCallback listener) {
     for (final ctl in [id, audioPath, transcript, testId, qStart, qEnd]) {
@@ -277,6 +279,7 @@ class GroupDraft {
         qEnd: qe,
       ),
       difficulty: difficulty,
+      recut: recut == null ? null : Map<String, dynamic>.from(recut!),
     );
   }
 

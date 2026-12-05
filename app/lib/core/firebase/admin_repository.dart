@@ -108,7 +108,7 @@ class AdminRepository {
         ? 'q${firstNo.toString().padLeft(3, '0')}'
         : group.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-');
     final path =
-        '$kind/${_testFolder(group)}/p${group.part}/${qpart}-v$stamp.$cleanExt';
+        '$kind/${_testFolder(group)}/p${group.part}/$qpart-v$stamp.$cleanExt';
     await _storage
         .ref(path)
         .putData(
@@ -132,8 +132,13 @@ class AdminRepository {
 
   Map<String, dynamic> _serializedGroup(QuestionGroup group) {
     // Firestore does not recursively call toJson() on nested freezed objects;
-    // a JSON round-trip converts them to plain maps/lists first.
-    final data = jsonDecode(jsonEncode(group.toJson())) as Map<String, dynamic>;
+    // a JSON round-trip converts them to plain maps/lists first. `recut` is
+    // handled separately because its operational metadata can contain a
+    // Firestore Timestamp, which jsonEncode cannot serialize but Firestore can.
+    final jsonMap = Map<String, dynamic>.from(group.toJson());
+    final recut = jsonMap.remove('recut');
+    final data = jsonDecode(jsonEncode(jsonMap)) as Map<String, dynamic>;
+    if (recut is Map<String, dynamic>) data['recut'] = recut;
     data.remove('id');
     return data;
   }
@@ -166,6 +171,9 @@ class AdminRepository {
     final isPublished = group.status == GroupStatus.published;
 
     final data = _serializedGroup(group);
+    if (group.recut == null && before.data()?.containsKey('recut') == true) {
+      data['recut'] = FieldValue.delete();
+    }
     data['questionCount'] = group.questions.length;
     data['updatedAt'] = FieldValue.serverTimestamp();
     data['updatedBy'] = _uid;
