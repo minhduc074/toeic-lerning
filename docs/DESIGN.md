@@ -511,6 +511,7 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M6 Admin** | Import review (waveform), bank, editor, publish/archive + partIndex, reports; deploy site admin | Duyệt + publish 1 đề hoàn toàn bằng UI | Flutter web, CustomPainter |
 | **M7 Giải thích theo yêu cầu** | `explain` offline: transcript EN/VI cho P1–P4 + giải thích EN/VI cho P3–P7; `explanationStatus` + approve ở admin; UI reveal theo yêu cầu và toggle ngôn ngữ | T01 có transcript/giải thích reviewed; user chỉ thấy sau khi bấm; verify Android + Web | Prompt/validation song ngữ |
 | **M8 Mở rộng** | `generate`, Thống kê (fl_chart), Câu sai, dark mode, `recut` | — | Prompt engineering |
+| **M9 Tối ưu Firestore reads** | Fix 4 điểm amplification ở §16 — **nên làm trước khi import đủ 10 đề / có user thật** | Practice start ≤ ~15 reads; mở chọn đề ~1 read; re-import pass không đổi gì ≈ 0 writes | Firestore billing, query design |
 
 M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 
@@ -534,3 +535,49 @@ M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 - Tên model Ollama cụ thể: chốt ở M0 sau benchmark.
 - Repo Git: `origin` = https://github.com/minhduc074/toeic-lerning.git
 - MCP: Firebase MCP server cấu hình tại `.devin/mcp_config.json` (stdio `npx firebase-tools@latest mcp`; cần `firebase login` trước khi dùng).
+
+## 16. Tech debt: Firestore read amplification (điều tra 2026-12-05)
+
+**Bối cảnh:** ~13.4k reads + ~5.3k writes trong 1 ngày dev duy nhất (12-05), trong khi usage
+thật chỉ 19 câu trả lời / 6 sessions. Không phải bug loop — là chi phí cấu trúc × số lần
+dev-iteration. Free tier 50k reads/day: dev 1 ngày đã ăn ~27%. Khi bank đủ 10 đề
+(~1000 groups) các con số scan còn nhân thêm ~3 lần nữa → **fix trước khi import xong 10 đề**.
+
+### Chi phí hiện tại theo thao tác (bank T01–T03 = 309 groups)
+
+| Thao tác | Reads hiện tại | Reads đúng thiết kế |
+|---|---|---|
+| Bắt đầu phiên practice (5–10 câu) | scan cả part: P5=90, P2=75, P7=45, P3=39, P4=30, P1=18, P6=12 | ~2 + số group được chọn (§6) |
+| Mở màn chọn đề (`examCatalog`) | scan toàn bộ test-groups published = 309 | 1 (doc `meta/exams`) |
+| Làm đề full section | ~54 (listening) / ~49 (reading) — chấp nhận được, cần tải đủ đề | như cũ |
+| Load admin bank screen | stream toàn bộ collection = 309 / lần load app | query theo test/part đang xem |
+| `import-test2` mỗi pass / test | ~100 pre-reads + ~100 writes (kể cả không đổi) | ~1–2 reads, chỉ write doc thay đổi |
+| `import-test2 --prune` | list toàn bộ collection (~300) mỗi lần | như cũ (hiếm khi chạy) |
+| `explain-write` mỗi pass | read-modify-write mỗi group (~300) | skip group đã có hash khớp |
+| Listener amplification | tab admin đang mở lúc import → mỗi doc bị ghi = +1 read về listener | đóng tab / không stream cả collection |
+
+### Việc cần làm (M9)
+
+1. **Practice start đúng DESIGN §6** — implementation đang lệch design:
+   `GroupRepository.publishedGroups()` scan cả part (`session_controller.dart` dùng nó để pick).
+   Sửa: đọc `meta/partIndex_{part}` (1 read) + progress (1 read) → sample IDs theo thuật toán
+   §6 (fresh/mixed/wrong) → `groupsByIds` chỉ các group được chọn. Lưu ý: `source == wrong`
+   cần map wrongQuestionKeys → groupIds trước khi fetch, không cần scan.
+2. **`examCatalog` → `meta/exams`**: một doc tổng hợp (testId → parts có đủ data, số groups),
+   được cập nhật trong cùng batch khi publish/archive/import (giống cơ chế partIndex §9).
+   App đọc 1 doc thay vì scan 309→1000 groups.
+3. **`import-test2` skip-unchanged**: hash nội dung group (canonical JSON) lưu trong field
+   `contentHash` của doc; import so hash trước khi write. Tối ưu hơn: 1 meta doc/test chứa
+   map id→hash (1 read/test) thay vì pre-read từng group. Áp dụng cả `explain-write`.
+   (Lưu ý write_count cũng cao — 5.3k/ngày — vì rewrite toàn bộ dù không đổi.)
+4. **Admin bank không stream cả collection**: query theo filter test/part đang chọn
+   (hoặc paginate). Ít nhất: cảnh báo/khuyến khích đóng tab admin khi chạy import.
+   `recentSessions(limit: 500)` cũng nên siết limit/thêm order-by index khi sessions lớn dần.
+
+### Verify khi fix
+
+- Đếm reads bằng Cloud Monitoring API (metric `firestore.googleapis.com/document/read_count`,
+  align theo giờ — token firebase CLI dùng được, xem cách query trong shell history 12-05).
+- Target: practice start P5 ≤ 12 reads; mở chọn đề = 1–2 reads; re-import pass không đổi gì
+  ≈ 0 writes; admin reload ≤ 50 reads.
+
