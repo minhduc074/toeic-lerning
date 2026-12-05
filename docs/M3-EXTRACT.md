@@ -68,3 +68,19 @@ import          → ghi Firestore questionGroups (status draft) + upload ảnh P
 - Ảnh P1 crop vào data/de-mau-build/images/tXX/p1/qNNN.jpg — upload lên images/tXX/p1/ bằng storage_io.upload_tree.
 - Tốc độ vision: ~2 phút/panel key dày; trang câu hỏi có thể 1-3 phút. Full test ~1.5-2.5h. RTX 4060 chạy liên tục được.
 - M4 chưa bắt đầu: cần viết session setup, random algorithm (docs/DESIGN.md §6), player just_audio, màn P1-P4, result. Models freezed đã sẵn sàng (QuestionGroup.fromDoc).
+
+## Status update (2026-12-05 ~16:35)
+- **Pipeline driver** `tools/toeic_tools/pipeline.py` runs everything sequentially per test T01-T03:
+  reading keys -> extract-test -> upload images -> import listening -> import reading.
+- **Watchdog** `tools/watchdog.py` re-runs pipeline up to 3x after first completion
+  (self-healing; all steps checkpointed/idempotent). Logs: data/pipeline.log + data/watchdog.log.
+- Reading keys FIRST attempt died from VRAM contention (two vision models at once crash
+  ollama server — NEVER run concurrent GPU jobs). Watchdog re-runs will retry it.
+- `vision_json` now retries network-level failures (server disconnect) with backoff.
+- import-test now skips invalid groups per-group instead of interactive abort.
+- Web production deployed WITH M4: https://<project>.web.app (hosting target is `app`,
+  deploy: `firebase deploy --only hosting:app`).
+- Release APK builds fine: app-release.apk 53.6MB (debug signing, fine for self-study).
+- M4 verified on emulator: P1 loop + P2 loop both correct end-to-end.
+- 4b-instruct model pulled (qwen3-vl:4b-instruct) but UNTESTED — benchmark attempt crashed
+  the server due to concurrency. Could be tested AFTER pipeline finishes for speed comparison.

@@ -81,16 +81,32 @@ def chat_text(prompt: str, model: str = TEXT_MODEL, keep_alive: int = 0,
 
 def vision_json(image: Path, prompt: str, retries: int = 2,
                 model: str = VISION_MODEL, num_ctx: int = 8192) -> dict | list:
-    """chat_vision + extract_json with retries; error includes raw text."""
+    """chat_vision + extract_json with retries; error includes raw text.
+
+    Network-level failures (server busy or restarting) retry with backoff and
+    do not consume JSON retries, so a transient ollama hiccup does not kill a
+    multi-hour unattended run.
+    """
+    import time
+
+    import httpx
+
     last = ""
-    for attempt in range(retries + 1):
+    netfails = 0
+    jsonfails = 0
+    while True:
         try:
             last = chat_vision(image, prompt, model, num_ctx=num_ctx)
             return extract_json(last)
+        except (httpx.RemoteProtocolError, httpx.ConnectError, httpx.ReadTimeout) as e:
+            netfails += 1
+            if netfails > 8:
+                raise RuntimeError(f"vision_json: server unreachable after {netfails} tries: {e}")
+            time.sleep(min(30, 5 * netfails))
         except (ValueError, json.JSONDecodeError) as e:
-            if attempt == retries:
-                raise RuntimeError(f"vision_json failed after {retries + 1} tries: {e}\nraw: {last[:500]}")
-    raise AssertionError
+            jsonfails += 1
+            if jsonfails > retries:
+                raise RuntimeError(f"vision_json failed after {jsonfails} tries: {e}\nraw: {last[:500]}")
 
 
 def checkpoint_path(out_dir: Path, tag: str, page: int) -> Path:
