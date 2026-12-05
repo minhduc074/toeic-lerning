@@ -23,7 +23,7 @@ GROUPHDR_RE = re.compile(r"^(\d{2})\s*[-–]\s*([\d,.]{2,5})\s+\S")
 BARENUM_RE = re.compile(r"^(\d{1,2})$")
 OPT_RE = re.compile(r"^\(([A-D])\)\s*(.+)$")
 SPEAKER_RE = re.compile(r"^(W|M1|M2|M)(-[A-Z][a-z])?(?:\s+(.*))?$")
-ACCENTLINE_RE = re.compile(r"^[•\d\s]*[WM]-[A-Z][a-z](\s*/\s*[WM]-[A-Z][a-z])?\s*$")
+ACCENTLINE_RE = re.compile(r"^[^a-z()]{0,4}[WM]-[A-Z][a-z](\s*/\s*[WM]-[A-Z][a-z])?\s*$")
 
 
 def is_hangul(text: str) -> bool:
@@ -99,7 +99,7 @@ def parse_transcript_test(lines: list[dict]) -> dict:
 
 
 def is_video_marker(text: str) -> bool:
-    return text.lstrip().startswith("▶")
+    return bool(re.match(r"^[\s\[\]()]*▶", text))
 
 
 def next_has_option(lines, i) -> bool:

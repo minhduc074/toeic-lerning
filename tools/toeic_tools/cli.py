@@ -221,9 +221,16 @@ def import_test2_cmd(
     console.print(f"[green]imported {ok} groups for {test}[/]")
     if prune:
         new_keys = {k for k, _ in good}
-        url = f"{FS}/questionGroups?pageSize=1000&mask.fieldPaths=part"
-        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
-        docs = j.loads(urllib.request.urlopen(req).read()).get("documents", [])
+        docs = []
+        token = None
+        while True:
+            url = f"{FS}/questionGroups?pageSize=300" + (f"&pageToken={token}" if token else "")
+            req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
+            r = j.loads(urllib.request.urlopen(req).read())
+            docs += r.get("documents", [])
+            token = r.get("nextPageToken")
+            if not token:
+                break
         stale = [d["name"].split("/")[-1] for d in docs
                  if d["name"].split("/")[-1].startswith(f"{test}-p")
                  and d["name"].split("/")[-1] not in new_keys]
@@ -232,6 +239,45 @@ def import_test2_cmd(
                                          headers={"Authorization": f"Bearer {auth.access_token()}"})
             urllib.request.urlopen(req).read()
         console.print(f"[red]pruned {len(stale)} stale groups: {stale[:8]}[/]")
+
+
+@app.command("sync-partindex")
+def sync_partindex_cmd() -> None:
+    """Rebuild meta/partIndex_1..7 from all published questionGroups."""
+    import json as j
+    import urllib.request
+    from .merge_import import FS, fs_value
+    from .gauth import FirebaseCliAuth
+    auth = FirebaseCliAuth()
+    docs = []
+    token = None
+    while True:
+        url = f"{FS}/questionGroups?pageSize=300" + (f"&pageToken={token}" if token else "")
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
+        r = j.loads(urllib.request.urlopen(req).read())
+        docs += r.get("documents", [])
+        token = r.get("nextPageToken")
+        if not token:
+            break
+    parts: dict[int, list[str]] = {p: [] for p in range(1, 8)}
+    for d in docs:
+        f = d.get("fields", {})
+        if f.get("status", {}).get("stringValue") != "published":
+            continue
+        part = int(f.get("part", {}).get("integerValue", 0))
+        if part in parts:
+            parts[part].append(d["name"].split("/")[-1])
+    for part, ids in sorted(parts.items()):
+        ids.sort()
+        body = j.dumps({"fields": {
+            "groupIds": fs_value(ids),
+            "count": fs_value(len(ids)),
+        }}).encode()
+        req = urllib.request.Request(f"{FS}/meta/partIndex_{part}", data=body, method="PATCH",
+                                     headers={"Authorization": f"Bearer {auth.access_token()}",
+                                              "Content-Type": "application/json"})
+        urllib.request.urlopen(req).read()
+        console.print(f"partIndex_{part}: {len(ids)} groups")
 
 
 @app.command("set-admin")
