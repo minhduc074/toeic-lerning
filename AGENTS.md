@@ -43,6 +43,7 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 - `flutterfire`: `C:\Users\<user>\AppData\Local\Pub\Cache\bin\flutterfire.bat` (pub cache **không** nằm trên PATH).
 - Ollama 0.40 (`%LOCALAPPDATA%\Programs\Ollama`, đã có trên PATH). Models: `qwen3-vl:8b` (vision), `qwen3:8b` (text).
 - `tools/.venv`: deps theo `tools/requirements.txt`.
+- **FREE-ONLY**: bucket `<project>.firebasestorage.app` @ us-west1 (đủ free tier). Importer phải idempotent (skip file đã có), không upload `raw/` mặc định, cảnh báo khi bucket >4GB — chi tiết bảng quota ở DESIGN §5.2.
 - **faster-whisper CUDA**: ctranslate2 không tìm được cuBLAS/cuDNN qua PATH → đã copy `nvidia\{cublas,cudnn,cuda_nvrtc}\bin\*.dll` vào `tools/.venv/Lib/site-packages/ctranslate2/`. Làm lại sau khi recreate venv / reinstall ctranslate2. Đã verify `small.en` GPU (clip 19s → 2.8s).
 - Firebase: Firestore (default, nam5) + Storage rules đã deploy; hosting 2 site: `<project>.web.app` (app) + `<project>-admin.web.app` (admin).
 

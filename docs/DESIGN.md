@@ -147,6 +147,24 @@ images/{testId}/p{part}/q001.jpg
 - `cors.json` cho bucket (Flutter Web load ảnh cần CORS).
 - Ước tính dung lượng: ~70 MB/đề (clip + raw) → 20 đề ≈ 1.5 GB (trong no-cost 5 GB).
 
+**Chính sách FREE-ONLY (Blaze, Always Free):** bucket `<project>.firebasestorage.app` ở **us-west1** (đã kiểm tra 2026-12-05) → đủ điều kiện free tier. **Nếu sắp vượt hạn mức thì dừng/tối ưu, không chạy quá.**
+
+| Dịch vụ | Free quota (Blaze no-cost) | Ước tính dùng | Ghi chú |
+|---|---|---|---|
+| Storage — dung lượng | 5 GB | ~0.3 GB cho 10 đề (clip 64k + ảnh); **không upload `raw/` mặc định** | Quota gộp cho us-east1/west1/central1 |
+| Storage — Class A ops | 5.000 ops/tháng | ~600 upload lượt đầu; re-import **bắt buộc idempotent** (skip file đã có) | Class A = upload/delete/list |
+| Storage — Class B ops | 50.000 ops/tháng | reads — không đáng kể | |
+| Storage — egress | 100 GB/tháng (NA → mọi đích trừ AU/CN) | ~25 MB/audio-session | Stream audio về VN nằm trong quota này |
+| Firestore | 1 GiB, 50k read + 20k write/ngày, 10 GiB egress/tháng | ~2.000 doc vài MB; ~40 read + ~10 write/session | Dư rất xa |
+| Hosting | 10 GB, 360 MB/ngày | ~15 MB × 2 site | |
+| Auth | Không giới hạn (Google/Email) | 1 user | |
+
+**Rào chắn:**
+1. Budget alert $1 trong console (bước tay, bắt buộc) — cơ chế chặn cuối cùng.
+2. `import` in dung lượng sẽ upload trước khi chạy; cảnh báo nếu tổng bucket > 4 GB; mặc định `--keep-raw-local` (không upload audio gốc); bỏ qua file đã tồn tại (idempotent).
+3. Lệnh `usage` (M3): in dung lượng bucket + số doc Firestore để theo dõi định kỳ.
+4. Khi gần quota: nén ảnh về JPEG/WebP q80 ≤1200px, hạ bitrate audio 48 kbps, xoá media của group `archived`/`draft`, xoá `raw/` trên Storage nếu đã up.
+
 ## 6. Thuật toán chọn câu random
 
 ```
@@ -425,7 +443,7 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M0 Setup** | Firebase project (Blaze, bucket US, budget alert, Auth Google); cài CLI; venv; Ollama + model; test Whisper GPU + LLM với mẫu nhỏ; `flutter create --platforms android,web` + `flutterfire configure` | App trống chạy Android + Chrome; Whisper CUDA OK; Ollama trả JSON đúng schema | Firebase console, môi trường GPU |
 | **M1 Core** | Models (freezed), repositories, theme/tokens, router, Google login (Android + Web), rules + emulator, Hosting deploy bản trống | Login → Home rỗng trên Android, Chrome, Safari iPhone | Riverpod, go_router, rules |
 | **M2 Audio ingest** | `ingest-audio` (đề cắt sẵn) + báo cáo; `split` chỉ là stub/later | 1 đề → 54 file chuẩn hoá + manifest | ffmpeg, pipeline xử lý batch |
-| **M3 PDF + import** | `extract-pdf` (đề L/R + transcript), `merge`, `validate`, `import`, `set-admin` | Đề E26-T01 đầy đủ (P1–P7) lên Firestore dev | LLM vision local, structured output, firebase-admin |
+| **M3 PDF + import** | `extract-pdf` (đề L/R + transcript), `merge`, `validate`, `import`, `set-admin`, `usage` (báo cáo quota), set CORS | Đề E26-T01 đầy đủ (P1–P7) lên Firestore dev | LLM vision local, structured output, firebase-admin |
 | **M4 App: Listening** | Home, session setup, random + progress, player, P1–P4, Result | Luyện P1–P4 dữ liệu thật trên Android + iPhone web | Audio, state, transaction |
 | **M5 App: Reading** | P5/P6/P7, split view desktop, Test mode, resume, PWA | Đủ 7 part trên Android + Web | Responsive, PWA |
 | **M6 Admin** | Import review (waveform), bank, editor, publish/archive + partIndex, reports; deploy site admin | Duyệt + publish 1 đề hoàn toàn bằng UI | Flutter web, CustomPainter |
@@ -441,6 +459,7 @@ M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 - **Whisper nhận sai số câu** ("fourteen" vs "forty") → đối chiếu thứ tự + tổng số, cảnh báo thay vì đoán. Với đề mẫu đã cắt sẵn thì tên file là mốc tin cậy, Whisper chỉ dùng để lấy text.
 - **PDF scan nặng** (~1.5 MB/trang, 10 đề/cuốn) → trích vision sẽ chậm; có checkpoint resume, chạy từng đề một.
 - **Safari iOS**: autoplay, popup login, storage eviction → đã có cách xử lý ở §8.4; test trên máy thật mỗi mốc.
+- **Chi phí**: user yêu cầu free-only — đã xác minh bucket us-west1 đủ điều kiện free tier + chính sách/rào chắn ở §5.2. Rủi ro còn lại: Class A ops nếu re-import nhiều lần (đã chặn bằng idempotent), egress nếu nhiều user (app tự học → không vấn đề).
 - Nội dung chỉ dùng cá nhân để tự học, không phát hành công khai.
 
 ## 15. Còn mở
