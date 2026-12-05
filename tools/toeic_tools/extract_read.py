@@ -33,7 +33,7 @@ Rules:
 - For P6, the passage body contains numbered blanks like '(131)'; matching questions offer word/phrase options OR sentence-insertion - set blank=true for P6 questions.
 - Exact English text; numbers as ints; output JSON only."""
 
-QUESTIONS_FALLBACK_PROMPT = """Extract all numbered questions on this page with their 4 options
+QUESTIONS_FALLBACK_PROMPT = """This page contains only multiple-choice questions; their reading passage is printed on a different page. Extract all numbered questions on this page with their 4 options
 into JSON: {"questions": [{"no": 172, "prompt": "...", "options": {"A": "..", "B": "..", "C": "..", "D": ".."}}]}.
 Questions may be in two columns; extract every one. Exact English text; numbers as ints; JSON only."""
 
@@ -41,9 +41,21 @@ Questions may be in two columns; extract every one. Exact English text; numbers 
 def extract_read_page(img):
     """Combined prompt first; if zero questions come back, retry with a
     questions-only prompt - the combined prompt makes the model bail out on
-    sparse question-only pages (large empty areas, no passage in sight)."""
-    data = vision_json(img, READ_PROMPT)
-    if isinstance(data, dict) and not data.get("questions"):
+    sparse question-only pages (large empty areas, no passage in sight).
+    The model is stochastic even at temperature 0, so empty results retry."""
+    data = {}
+    for _ in range(3):
+        try:
+            data = vision_json(img, READ_PROMPT)
+        except Exception:
+            continue
+        if isinstance(data, dict) and (data.get("questions") or data.get("passages")):
+            break
+    if not isinstance(data, dict):
+        return {"passages": [], "questions": []}
+    for _ in range(3):
+        if data.get("questions"):
+            break
         try:
             qd = vision_json(img, QUESTIONS_FALLBACK_PROMPT)
             if isinstance(qd, dict) and qd.get("questions"):
@@ -78,29 +90,33 @@ def probe_reading_keys(pdf: Path, out_dir: Path, tail: int = 30) -> dict[int, di
 
 
 def probe_read_covers(pdf: Path, out_dir: Path, max_test: int = 10) -> dict[int, int]:
-    """Find cover page per test ('RC 기출 TEST NN'). Same approach as listening."""
-    from .extract_listen import probe_covers, COVER_PROMPT
+    """Deterministic cover detection via ink ratio: covers are near-blank
+    decorative pages (< 0.02 ink). Consecutive low-ink pages group together
+    (cover + inside-title); first of each group is the cover. Group ordinal
+    = test number. Validated against vision probes: T1@0, T2@29, keys@299."""
+    from .extract_listen import page_ink_ratios
     cache = out_dir / "read_covers.json"
     if cache.exists():
         return {int(k): v for k, v in json.loads(cache.read_text()).items()}
     doc = pymupdf.open(str(pdf))
-    covers: dict[int, int] = {}
-    prompt = COVER_PROMPT.replace("'LC'", "'RC'")
-    for test in range(1, max_test + 1):
-        approx = round((test - 1) * doc.page_count / 10)
-        found = None
-        for p in range(max(0, approx - 3), min(doc.page_count, approx + 5)):
-            img = render_page(doc, p, out_dir / "probe" / f"rea_p{p:03d}.png", dpi=80)
-            r = run_cached(out_dir / "probe" / f"rcover_p{p:03d}.json",
-                           lambda img=img: vision_json(img, prompt))
-            if r.get("cover") and int(r.get("test") or 0) == test:
-                found = p
-                break
-        if found is None:
-            raise RuntimeError(f"reading cover for test {test} not found near {approx}")
-        covers[test] = found
+    ratios = page_ink_ratios(doc)
     doc.close()
+    lows = [p for p, x in enumerate(ratios) if x < 0.02]
+    groups: list[list[int]] = []
+    cur = [lows[0]]
+    for p in lows[1:]:
+        if p - cur[-1] <= 1:
+            cur.append(p)
+        else:
+            groups.append(cur)
+            cur = [p]
+    groups.append(cur)
+    firsts = [g[0] for g in groups]
+    if len(firsts) < max_test + 1:
+        raise RuntimeError(f"expected at least {max_test + 1} blank groups, got {firsts}")
+    covers = {t: firsts[t - 1] for t in range(1, max_test + 1)}
     cache.write_text(json.dumps(covers), encoding="utf-8")
+    print(f"read covers by ink: {covers}")
     return covers
 
 

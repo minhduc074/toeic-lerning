@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/firebase/providers.dart';
 import '../../core/models/app_user.dart';
+import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/theme/app_theme.dart';
+import '../exam/exam_setup.dart';
 import '../practice/session_controller.dart';
 import '../practice/session_store.dart';
 import '../practice/setup_sheet.dart';
@@ -37,10 +39,13 @@ const _parts = [
 ];
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key, this.setupPart});
+  const HomeScreen({super.key, this.setupPart, this.setupExam});
 
   /// Open the session setup for this part on arrival ("Phiên mới" on Result).
   final int? setupPart;
+
+  /// Open the exam picker on arrival ("Đề mới" on an exam Result).
+  final ExamSection? setupExam;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -54,6 +59,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (part != null && part >= 1 && part <= 7) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) showSessionSetup(context, part);
+      });
+    }
+    final exam = widget.setupExam;
+    if (exam != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showExamSetup(context, exam);
       });
     }
   }
@@ -129,6 +140,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
               _TodayCard(today: today),
               const SizedBox(height: 20),
+              _SectionHeader(
+                'LÀM THEO ĐỀ',
+                Theme.of(context).colorScheme.primary,
+              ),
+              const _ExamCards(),
+              const SizedBox(height: 20),
               _SectionHeader('LISTENING', tokens.listening),
               _PartGrid(parts: _parts.where((p) => p.isListening).toList()),
               const SizedBox(height: 20),
@@ -186,6 +203,14 @@ class _ResumeCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ctrl = ref.read(sessionControllerProvider.notifier);
     final answered = pending.answers.length;
+    final what = pending.section == null
+        ? 'Part ${pending.part}'
+        : 'Đề ${examTestShortLabel(pending.testId)} ${pending.section!.label}';
+    final modeLabel = pending.section != null
+        ? 'Làm theo đề'
+        : pending.mode == SessionMode.test
+        ? 'Thi thử'
+        : 'Luyện tập';
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
@@ -198,8 +223,7 @@ class _ResumeCard extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Phiên dang dở: Part ${pending.part} · '
-                    '${pending.mode == SessionMode.test ? 'Thi thử' : 'Luyện tập'} · '
+                    'Phiên dang dở: $what · $modeLabel · '
                     '${pending.groupIndex + 1}/${pending.groupIds.length} · '
                     '$answered câu đã trả lời',
                     style: Theme.of(context).textTheme.titleSmall,
@@ -231,6 +255,93 @@ class _ResumeCard extends ConsumerWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExamCards extends StatelessWidget {
+  const _ExamCards();
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 560;
+        const listening = _ExamCard(section: ExamSection.listening);
+        const reading = _ExamCard(section: ExamSection.reading);
+        if (wide) {
+          return const Row(
+            children: [
+              Expanded(child: listening),
+              SizedBox(width: 12),
+              Expanded(child: reading),
+            ],
+          );
+        }
+        return const Column(
+          children: [listening, SizedBox(height: 12), reading],
+        );
+      },
+    );
+  }
+}
+
+class _ExamCard extends StatelessWidget {
+  const _ExamCard({required this.section});
+
+  final ExamSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final text = Theme.of(context).textTheme;
+    final accent = section == ExamSection.listening
+        ? tokens.listening
+        : tokens.reading;
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => showExamSetup(context, section),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: accent.withValues(alpha: 0.14),
+                child: Icon(
+                  section == ExamSection.listening
+                      ? Icons.headphones_outlined
+                      : Icons.menu_book_outlined,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Làm đề ${section.label}',
+                      style: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      section.homeSubtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right, color: accent),
+            ],
+          ),
         ),
       ),
     );

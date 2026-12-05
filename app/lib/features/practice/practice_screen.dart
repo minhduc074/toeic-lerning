@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase/providers.dart';
+import '../../core/models/exam.dart';
 import '../../core/models/question_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
@@ -62,11 +63,12 @@ class PracticeScreen extends ConsumerWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final part = s.part; // may differ from the URL after a resume
     final group = s.currentGroup!;
+    final part = group.part; // mixed-part exam sessions follow the group
     final accent = part <= 4
         ? context.tokens.listening
         : context.tokens.reading;
+    final examPrefix = s.isExam ? '${examTestShortLabel(s.testId)} · ' : '';
     return _Shortcuts(
       group: group,
       review: review,
@@ -79,10 +81,17 @@ class PracticeScreen extends ConsumerWidget {
                 review ? context.pop() : _confirmQuit(context, ref),
           ),
           title: Text(
-            '${review ? 'Xem lại · ' : ''}Part $part · '
+            '${review ? 'Xem lại · ' : ''}$examPrefix'
+            'P$part · '
             '${part <= 2 || part == 5 ? 'Câu' : 'Bộ'} ${s.groupIndex + 1}/${s.groups.length}',
           ),
           actions: [
+            if (!review && s.section == ExamSection.reading)
+              IconButton(
+                tooltip: 'Bảng câu hỏi',
+                icon: const Icon(Icons.grid_view_outlined),
+                onPressed: () => showQuestionMap(context, ref),
+              ),
             if (!review)
               _ElapsedClock(
                 startedAt: s.startedAt!,
@@ -97,9 +106,10 @@ class PracticeScreen extends ConsumerWidget {
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(4),
             child: LinearProgressIndicator(
-              value:
-                  (s.groupIndex + (s.groupAnswered(group) ? 1 : 0)) /
-                  s.groups.length,
+              value: s.isExam
+                  ? s.answers.length / s.totalQuestions
+                  : (s.groupIndex + (s.groupAnswered(group) ? 1 : 0)) /
+                        s.groups.length,
               color: accent,
               backgroundColor: accent.withValues(alpha: 0.15),
             ),
@@ -217,25 +227,29 @@ class _Shortcuts extends ConsumerWidget {
 bool canAdvance(PracticeState s, QuestionGroup group) =>
     s.isTest || s.groupAnswered(group);
 
-Future<void> onNext(
+int unansweredCount(PracticeState s) => s.groups
+    .expand((g) => g.questions.where((q) => s.answerOf(g.id, q.no) == null))
+    .length;
+
+/// Submit the whole session and reveal the result. Full exams always ask for
+/// confirmation; ordinary sessions only warn when answers are still missing.
+Future<void> submitSession(
   BuildContext context,
   WidgetRef ref,
   PracticeState s,
 ) async {
   final ctrl = ref.read(sessionControllerProvider.notifier);
-  if (!s.isLastGroup) {
-    ctrl.next();
-    return;
-  }
-  final unanswered = s.groups
-      .expand((g) => g.questions.where((q) => s.answerOf(g.id, q.no) == null))
-      .length;
-  if (unanswered > 0) {
+  final unanswered = unansweredCount(s);
+  if (s.isExam || unanswered > 0) {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Nộp bài?'),
-        content: Text('Còn $unanswered câu chưa trả lời, sẽ tính là sai.'),
+        content: Text(
+          unanswered > 0
+              ? 'Còn $unanswered câu chưa trả lời, sẽ tính là sai.'
+              : 'Bạn đã trả lời hết các câu. Sau khi nộp sẽ không sửa được nữa.',
+        ),
         actions: [
           TextButton(
             onPressed: () => ctx.pop(false),
@@ -250,7 +264,134 @@ Future<void> onNext(
     );
     if (ok != true) return;
   }
-  ctrl.next();
+  await ctrl.finish();
+}
+
+Future<void> onNext(
+  BuildContext context,
+  WidgetRef ref,
+  PracticeState s,
+) async {
+  final ctrl = ref.read(sessionControllerProvider.notifier);
+  if (!s.isLastGroup) {
+    ctrl.next();
+    return;
+  }
+  await submitSession(context, ref, s);
+}
+
+/// Question-number map for full reading exams: jump directly to the group
+/// containing any question and see which questions are still unanswered.
+Future<void> showQuestionMap(BuildContext context, WidgetRef ref) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => Consumer(
+      builder: (context, ref, _) {
+        final s = ref.watch(sessionControllerProvider)!;
+        final ctrl = ref.read(sessionControllerProvider.notifier);
+        final entries = [
+          for (final (groupIndex, g) in s.groups.indexed)
+            for (final q in g.questions)
+              (groupIndex: groupIndex, qno: q.no, groupId: g.id),
+        ];
+        final answered = s.answers.length;
+        final scheme = Theme.of(context).colorScheme;
+
+        return SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.72,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Bảng câu hỏi',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$answered/${s.totalQuestions} câu đã trả lời — chạm một số để nhảy tới.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final entry in entries)
+                          _QuestionMapChip(
+                            qno: entry.qno,
+                            answered:
+                                s.answerOf(entry.groupId, entry.qno) != null,
+                            current: entry.groupIndex == s.groupIndex,
+                            color: scheme.primary,
+                            onTap: () {
+                              ctrl.goTo(entry.groupIndex);
+                              Navigator.of(context).pop();
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _QuestionMapChip extends StatelessWidget {
+  const _QuestionMapChip({
+    required this.qno,
+    required this.answered,
+    required this.current,
+    required this.color,
+    required this.onTap,
+  });
+
+  final int qno;
+  final bool answered;
+  final bool current;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final border = current
+        ? color
+        : answered
+        ? scheme.primary
+        : scheme.outlineVariant;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Container(
+        width: 48,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: answered ? scheme.primaryContainer : Colors.transparent,
+          border: Border.all(color: border, width: current ? 2 : 1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          '$qno',
+          style: TextStyle(
+            fontWeight: current || answered ? FontWeight.w700 : null,
+            color: answered ? scheme.onPrimaryContainer : null,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _NavBar extends ConsumerWidget {
@@ -263,8 +404,11 @@ class _NavBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionControllerProvider)!;
     final ctrl = ref.read(sessionControllerProvider.notifier);
-    // Listening test mode follows the real exam: no going back.
-    final canBack = s.groupIndex > 0 && (review || (s.isTest && s.part >= 5));
+    // Listening test mode follows the real exam: no going back. Reading
+    // exams (and ordinary reading tests) may revisit and change answers.
+    final readingTest =
+        s.isTest && (s.section == ExamSection.reading || group.part >= 5);
+    final canBack = s.groupIndex > 0 && (review || readingTest);
 
     final Widget primary;
     if (review) {
@@ -296,13 +440,23 @@ class _NavBar extends ConsumerWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            if (review || (s.isTest && s.part >= 5)) ...[
+            if (review || readingTest) ...[
               IconButton.outlined(
                 tooltip: 'Trước',
                 icon: const Icon(Icons.arrow_back),
                 onPressed: canBack ? () => ctrl.goTo(s.groupIndex - 1) : null,
               ),
               const SizedBox(width: 12),
+            ],
+            if (!review && s.isExam && !s.isLastGroup) ...[
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                onPressed: () => submitSession(context, ref, s),
+                child: const Text('Nộp'),
+              ),
+              const SizedBox(width: 8),
             ],
             Expanded(child: primary),
           ],
@@ -315,12 +469,15 @@ class _NavBar extends ConsumerWidget {
 /// Test-mode time budget for reading, paced like the real exam
 /// (75 min / 100 questions: P5 ≈ 22 s, P6 ≈ 30 s, P7 ≈ 60 s per question).
 /// Listening has none: the audio sets the pace.
-int? readingBudgetSec(PracticeState s) => switch (s.part) {
-  5 => s.totalQuestions * 22,
-  6 => s.totalQuestions * 30,
-  7 => s.totalQuestions * 60,
-  _ => null,
-};
+int? readingBudgetSec(PracticeState s) {
+  if (s.section == ExamSection.reading) return ExamSection.reading.budgetSec;
+  return switch (s.part) {
+    5 => s.totalQuestions * 22,
+    6 => s.totalQuestions * 30,
+    7 => s.totalQuestions * 60,
+    _ => null,
+  };
+}
 
 /// mm:ss since [startedAt], or remaining of [budgetSec] (red when over).
 class _ElapsedClock extends StatefulWidget {

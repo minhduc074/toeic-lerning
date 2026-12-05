@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
 
 /// In-progress session snapshot kept on the device, so leaving the app or
@@ -19,6 +20,8 @@ class PendingSession {
     required this.sessionId,
     required this.elapsedSec,
     required this.resetSeen,
+    this.section,
+    this.testId,
   });
 
   final String uid;
@@ -31,6 +34,8 @@ class PendingSession {
   final String sessionId;
   final int elapsedSec;
   final bool resetSeen;
+  final ExamSection? section;
+  final String? testId;
 
   Map<String, Object?> toJson() => {
     'uid': uid,
@@ -43,6 +48,8 @@ class PendingSession {
     'sessionId': sessionId,
     'elapsedSec': elapsedSec,
     'resetSeen': resetSeen,
+    'section': section?.name,
+    'testId': testId,
   };
 
   factory PendingSession.fromJson(Map<String, dynamic> j) => PendingSession(
@@ -56,6 +63,10 @@ class PendingSession {
     sessionId: j['sessionId'] as String,
     elapsedSec: j['elapsedSec'] as int,
     resetSeen: j['resetSeen'] as bool,
+    section: j['section'] == null
+        ? null
+        : ExamSection.values.byName(j['section'] as String),
+    testId: j['testId'] as String?,
   );
 }
 

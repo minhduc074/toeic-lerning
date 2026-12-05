@@ -106,6 +106,7 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
               'Ngẫu nhiên trong toàn bộ ngân hàng, kể cả đã làm.',
             SessionSource.wrong =>
               'Ôn các câu đã làm sai; làm đúng sẽ được gỡ khỏi danh sách.',
+            SessionSource.exam => 'Toàn bộ câu của một đề, theo đúng thứ tự.',
           }, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 16),
           Text('Chế độ', style: Theme.of(context).textTheme.labelLarge),

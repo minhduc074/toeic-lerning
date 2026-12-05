@@ -24,18 +24,21 @@ class ProgressRepository {
   ///
   /// Random-without-repeat: newly seen groups are unioned into seenGroupIds;
   /// when the caller resets a cycle it passes [resetSeen] so seen is replaced.
-  /// Wrong keys: add [wrongQuestionKeys], drop [correctQuestionKeys]
-  /// (a question answered right again leaves the review list).
+  /// Wrong keys are tracked per part: add wrong answers, drop questions that
+  /// were answered right again. Full exam sessions contain several parts, so
+  /// [outcomes] carries the groups/keys/counters for each represented part.
   Future<void> saveSession({
     required String uid,
     required PracticeSession session,
-    required Set<String> wrongQuestionKeys,
-    required Set<String> correctQuestionKeys,
+    required Map<int, PartOutcome> outcomes,
     required bool resetSeen,
     DateTime? now,
   }) async {
-    final part = session.part;
-    final progressRef = _progressDoc(uid, part);
+    final partIds = outcomes.keys.toList()..sort();
+    if (partIds.isEmpty) return;
+    final progressRefs = {
+      for (final part in partIds) part: _progressDoc(uid, part),
+    };
     final sessionRef = _sessions(uid).doc(session.id);
     final userRef = _db.collection('users').doc(uid);
     final today = dayKey(now ?? DateTime.now());
@@ -44,41 +47,64 @@ class ProgressRepository {
     );
 
     await _db.runTransaction((tx) async {
-      final progSnap = await tx.get(progressRef);
+      // Firestore transactions require all reads to happen before any write.
+      final progressSnaps = <int, DocumentSnapshot<Map<String, dynamic>>>{};
+      for (final part in partIds) {
+        progressSnaps[part] = await tx.get(progressRefs[part]!);
+      }
       final userSnap = await tx.get(userRef);
-      final prog = PartProgress.fromDoc(progSnap);
       final stats = UserStats.fromJson(
         (userSnap.data()?['stats'] as Map?)?.cast<String, dynamic>() ??
             const {},
       );
 
-      final newlySeen = session.groupIds.toSet();
-      final seen = resetSeen ? newlySeen : {...prog.seenGroupIds, ...newlySeen};
-      final wrong = {...prog.wrongQuestionKeys, ...wrongQuestionKeys}
-        ..removeAll(correctQuestionKeys);
+      final wrongCounts = <int, int>{};
+      for (final part in partIds) {
+        final outcome = outcomes[part]!;
+        final prog = PartProgress.fromDoc(progressSnaps[part]!);
+        final newlySeen = outcome.groupIds.toSet();
+        final resetThisCycle = resetSeen && partIds.length == 1;
+        final seen = resetThisCycle
+            ? newlySeen
+            : {...prog.seenGroupIds, ...newlySeen};
+        final wrong = {...prog.wrongQuestionKeys, ...outcome.wrongQuestionKeys}
+          ..removeAll(outcome.correctQuestionKeys);
+        wrongCounts[part] = wrong.length;
 
-      tx.set(progressRef, {
-        'seenGroupIds': seen.toList()..sort(),
-        'wrongQuestionKeys': wrong.toList()..sort(),
-        'cycle': resetSeen ? prog.cycle + 1 : prog.cycle,
-      });
+        tx.set(progressRefs[part]!, {
+          'seenGroupIds': seen.toList()..sort(),
+          'wrongQuestionKeys': wrong.toList()..sort(),
+          'cycle': resetThisCycle ? prog.cycle + 1 : prog.cycle,
+        });
+      }
 
-      tx.set(sessionRef, {
-        'part': part,
+      final sessionData = <String, Object?>{
+        'part': session.part,
+        'parts': partIds,
         'mode': session.mode.name,
         'source': session.source == SessionSource.fresh
             ? 'new'
             : session.source.name,
+        'section': session.section,
+        'testId': session.testId,
         'groupIds': session.groupIds,
         'answers': session.answers,
         'correct': session.correct,
         'total': session.total,
         'durationSec': session.durationSec,
+        'partResults': {
+          for (final part in partIds)
+            '$part': {
+              'correct': outcomes[part]!.correct,
+              'total': outcomes[part]!.total,
+            },
+        },
         'startedAt': session.startedAt == null
             ? null
             : Timestamp.fromDate(session.startedAt!),
         'finishedAt': FieldValue.serverTimestamp(),
-      });
+      }..removeWhere((_, value) => value == null);
+      tx.set(sessionRef, sessionData);
 
       final streak = switch (stats.lastActiveDate) {
         final d when d == today => stats.streak,
@@ -89,16 +115,30 @@ class ProgressRepository {
           ? stats.today!
           : DayStats(date: today);
 
-      // merge keeps the rest of the user doc (profile, settings, other parts)
+      // Write the complete byPart map from the transaction snapshot. Besides
+      // avoiding nested-merge ambiguity, this handles multi-part exam sessions
+      // without needing several increment operations in one document write.
+      final byPart = {
+        for (final entry in stats.byPart.entries)
+          entry.key: {
+            'answered': entry.value.answered,
+            'correct': entry.value.correct,
+            'wrong': entry.value.wrong,
+          },
+      };
+      for (final part in partIds) {
+        final prior = stats.byPart['$part'] ?? const PartStats();
+        byPart['$part'] = {
+          'answered': prior.answered + outcomes[part]!.total,
+          'correct': prior.correct + outcomes[part]!.correct,
+          'wrong': wrongCounts[part]!,
+        };
+      }
+
+      // merge keeps the rest of the user doc (profile, settings)
       tx.set(userRef, {
         'stats': {
-          'byPart': {
-            '$part': {
-              'answered': FieldValue.increment(session.total),
-              'correct': FieldValue.increment(session.correct),
-              'wrong': wrong.length,
-            },
-          },
+          'byPart': byPart,
           'streak': streak,
           'lastActiveDate': today,
           'today': {

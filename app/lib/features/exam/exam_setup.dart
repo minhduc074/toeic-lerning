@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/firebase/providers.dart';
+import '../../core/models/exam.dart';
+import '../../core/theme/app_theme.dart';
+import '../practice/session_controller.dart';
+
+/// Exams available in the published bank, cached for the app session.
+final examCatalogProvider = FutureProvider<List<ExamTestInfo>>((ref) async {
+  final uid = ref.watch(authStateProvider.select((a) => a.value?.uid));
+  if (uid == null) return const [];
+  return ref.watch(groupRepositoryProvider).examCatalog();
+});
+
+/// Bottom sheet to pick one exam and do its full listening/reading section.
+Future<void> showExamSetup(BuildContext context, ExamSection section) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: _ExamSetupSheet(section: section),
+    ),
+  );
+}
+
+class _ExamSetupSheet extends ConsumerWidget {
+  const _ExamSetupSheet({required this.section});
+
+  final ExamSection section;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final catalog = ref.watch(examCatalogProvider);
+    final tokens = context.tokens;
+    final accent = section == ExamSection.listening
+        ? tokens.listening
+        : tokens.reading;
+
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    section == ExamSection.listening
+                        ? Icons.headphones_outlined
+                        : Icons.menu_book_outlined,
+                    color: accent,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Chọn đề ${section.label}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tải lại danh sách đề',
+                    onPressed: () => ref.invalidate(examCatalogProvider),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                section.behaviorDescription,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              catalog.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (error, _) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Column(
+                    children: [
+                      Text('Không tải được danh sách đề: $error'),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Thử lại'),
+                        onPressed: () => ref.invalidate(examCatalogProvider),
+                      ),
+                    ],
+                  ),
+                ),
+                data: (tests) {
+                  final available = [
+                    for (final test in tests)
+                      if (!test.statusFor(section).isEmpty) test,
+                  ];
+                  if (available.isEmpty) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Text(
+                        'Chưa có đề nào cho phần này. Dữ liệu đang được nhập.',
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                  }
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final test in available)
+                        _ExamTile(
+                          test: test,
+                          section: section,
+                          accent: accent,
+                          onTap: () => _start(context, ref, test),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _start(
+    BuildContext context,
+    WidgetRef ref,
+    ExamTestInfo test,
+  ) async {
+    final status = test.statusFor(section);
+    if (!status.isComplete(section)) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Đề chưa đủ dữ liệu'),
+          content: Text(
+            '${test.title} mới có ${status.questionCount}/'
+            '${section.expectedQuestions} câu ở phần ${section.label}. '
+            'Bạn sẽ làm các câu hiện có và điểm vẫn tính trên số câu đó.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => ctx.pop(false),
+              child: const Text('Để sau'),
+            ),
+            FilledButton(
+              onPressed: () => ctx.pop(true),
+              child: const Text('Vẫn làm'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+    }
+
+    final router = GoRouter.of(context);
+    ref
+        .read(sessionControllerProvider.notifier)
+        .startExam(testId: test.testId, section: section);
+    Navigator.of(context).pop();
+    router.push('/practice/${section.parts.first}');
+  }
+}
+
+class _ExamTile extends StatelessWidget {
+  const _ExamTile({
+    required this.test,
+    required this.section,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final ExamTestInfo test;
+  final ExamSection section;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = test.statusFor(section);
+    final complete = status.isComplete(section);
+    final tokens = context.tokens;
+    final subtitle = complete
+        ? 'Đủ ${status.questionCount} câu · ${status.groupCount} bộ'
+        : 'Mới có ${status.questionCount}/${section.expectedQuestions} câu · '
+              'đang nhập dữ liệu';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: accent.withValues(alpha: 0.14),
+          child: Text(
+            test.shortLabel,
+            style: TextStyle(
+              color: accent,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+        ),
+        title: Text(
+          test.title,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(subtitle),
+        trailing: Icon(
+          complete ? Icons.check_circle : Icons.warning_amber_outlined,
+          color: complete ? tokens.correct : tokens.reading,
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+}

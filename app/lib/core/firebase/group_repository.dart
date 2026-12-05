@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
+import '../models/exam.dart';
 import '../models/question_group.dart';
 
 /// Reads `questionGroups` and resolves Storage download URLs.
@@ -22,6 +23,41 @@ class GroupRepository {
     final groups = snap.docs.map(QuestionGroup.fromDoc).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     return groups;
+  }
+
+  /// Published groups of one exam section, in real question order.
+  Future<List<QuestionGroup>> publishedExamGroups(
+    String testId,
+    ExamSection section,
+  ) async {
+    final snap = await _db
+        .collection('questionGroups')
+        .where('status', isEqualTo: 'published')
+        .where('source.testId', isEqualTo: testId)
+        .where('part', whereIn: section.parts)
+        .get();
+    final groups = snap.docs.map(QuestionGroup.fromDoc).toList()
+      ..sort(_compareExamGroups);
+    return groups;
+  }
+
+  /// Scan published test-sourced groups once and summarize each available
+  /// exam. The bank is small (ten fixed exams), and the provider keeps this
+  /// catalog alive for the app session.
+  Future<List<ExamTestInfo>> examCatalog() async {
+    final snap = await _db
+        .collection('questionGroups')
+        .where('status', isEqualTo: 'published')
+        .get();
+    return buildExamCatalog(snap.docs.map(QuestionGroup.fromDoc));
+  }
+
+  static int _firstQuestionNo(QuestionGroup g) =>
+      g.questions.fold(999, (best, q) => q.no < best ? q.no : best);
+
+  static int _compareExamGroups(QuestionGroup a, QuestionGroup b) {
+    final byQuestion = _firstQuestionNo(a).compareTo(_firstQuestionNo(b));
+    return byQuestion != 0 ? byQuestion : a.id.compareTo(b.id);
   }
 
   /// Groups by id, in the given order (missing ids are dropped).

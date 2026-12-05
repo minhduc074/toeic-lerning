@@ -11,7 +11,25 @@ part 'practice_session.g.dart';
 
 enum SessionMode { practice, test }
 
-enum SessionSource { fresh, mixed, wrong }
+enum SessionSource { fresh, mixed, wrong, exam }
+
+/// Per-part outcome of a finished session. Normal sessions have one entry;
+/// full exam sessions have one entry per part in the section.
+class PartOutcome {
+  const PartOutcome({
+    required this.groupIds,
+    required this.correct,
+    required this.total,
+    required this.wrongQuestionKeys,
+    required this.correctQuestionKeys,
+  });
+
+  final List<String> groupIds;
+  final int correct;
+  final int total;
+  final Set<String> wrongQuestionKeys;
+  final Set<String> correctQuestionKeys;
+}
 
 @Freezed(fromJson: true, toJson: true)
 abstract class PracticeSession with _$PracticeSession {
@@ -20,6 +38,14 @@ abstract class PracticeSession with _$PracticeSession {
     required int part,
     required SessionMode mode,
     required SessionSource source,
+
+    /// For full-exam sessions: `listening`/`reading` and the source exam id
+    /// (e.g. `E26-T01`). Null for ordinary part practice.
+    String? section,
+    String? testId,
+
+    /// Parts actually represented in [groupIds] (normally just `[part]`).
+    @Default([]) List<int> parts,
     @Default([]) List<String> groupIds,
 
     /// `groupId#questionNo` → chosen option key.
@@ -31,11 +57,11 @@ abstract class PracticeSession with _$PracticeSession {
     @TimestampConverter() DateTime? finishedAt,
   }) = _PracticeSession;
 
-  factory PracticeSession.fromDoc(
-          DocumentSnapshot<Map<String, dynamic>> doc) =>
+  factory PracticeSession.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
       PracticeSession.fromJson({'id': doc.id, ...?doc.data()});
 
-  factory PracticeSession.fromJson(Map<String, dynamic> json) => _$PracticeSessionFromJson(json);
+  factory PracticeSession.fromJson(Map<String, dynamic> json) =>
+      _$PracticeSessionFromJson(json);
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -48,9 +74,9 @@ abstract class PartProgress with _$PartProgress {
     @Default(0) int cycle,
   }) = _PartProgress;
 
-  factory PartProgress.fromDoc(
-          DocumentSnapshot<Map<String, dynamic>> doc) =>
+  factory PartProgress.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
       PartProgress.fromJson(doc.data() ?? const {});
 
-  factory PartProgress.fromJson(Map<String, dynamic> json) => _$PartProgressFromJson(json);
+  factory PartProgress.fromJson(Map<String, dynamic> json) =>
+      _$PartProgressFromJson(json);
 }

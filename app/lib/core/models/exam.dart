@@ -1,0 +1,148 @@
+import 'question_group.dart';
+
+/// A full exam section (listening = parts 1–4, reading = parts 5–7).
+enum ExamSection { listening, reading }
+
+extension ExamSectionX on ExamSection {
+  List<int> get parts => switch (this) {
+    ExamSection.listening => const [1, 2, 3, 4],
+    ExamSection.reading => const [5, 6, 7],
+  };
+
+  String get label => switch (this) {
+    ExamSection.listening => 'Listening',
+    ExamSection.reading => 'Reading',
+  };
+
+  String get homeSubtitle => switch (this) {
+    ExamSection.listening => '100 câu · nghe 1 lần · nộp bài mới xem đáp án',
+    ExamSection.reading => '100 câu · 75 phút · nộp bài mới xem đáp án',
+  };
+
+  String get behaviorDescription => switch (this) {
+    ExamSection.listening =>
+      'Audio nghe 1 lần, không quay lại câu trước. Đáp án chỉ hiện sau khi nộp bài.',
+    ExamSection.reading =>
+      'Làm trong 75 phút, được quay lại sửa đáp án. Đáp án chỉ hiện sau khi nộp bài.',
+  };
+
+  int get expectedQuestions => 100;
+
+  /// Real-test budget for a complete reading section. Listening is paced by
+  /// the audio, so it has no independent countdown.
+  int? get budgetSec => this == ExamSection.reading ? 75 * 60 : null;
+}
+
+ExamSection? examSectionForPart(int part) {
+  if (part >= 1 && part <= 4) return ExamSection.listening;
+  if (part >= 5 && part <= 7) return ExamSection.reading;
+  return null;
+}
+
+class ExamSectionStatus {
+  const ExamSectionStatus({
+    required this.groupCount,
+    required this.questionCount,
+    required this.partCount,
+  });
+
+  static const empty = ExamSectionStatus(
+    groupCount: 0,
+    questionCount: 0,
+    partCount: 0,
+  );
+
+  final int groupCount;
+  final int questionCount;
+  final int partCount;
+
+  bool get isEmpty => questionCount == 0;
+
+  bool isComplete(ExamSection section) =>
+      questionCount >= section.expectedQuestions &&
+      partCount >= section.parts.length;
+}
+
+class ExamTestInfo {
+  const ExamTestInfo({required this.testId, required this.sections});
+
+  final String testId;
+  final Map<ExamSection, ExamSectionStatus> sections;
+
+  String get title => examTestTitle(testId);
+  String get shortLabel => examTestShortLabel(testId);
+
+  ExamSectionStatus statusFor(ExamSection section) =>
+      sections[section] ?? ExamSectionStatus.empty;
+}
+
+String examTestTitle(String testId) {
+  final normalized = testId.toUpperCase();
+  final ets = RegExp(r'^E26-T(\d+)$').firstMatch(normalized);
+  if (ets != null) {
+    final n = int.parse(ets.group(1)!);
+    return 'ETS 2026 · Test ${n.toString().padLeft(2, '0')}';
+  }
+  final generic = RegExp(r'(?:^|-)T?(\d+)$').firstMatch(normalized);
+  if (generic != null) {
+    final n = int.parse(generic.group(1)!);
+    return 'Test ${n.toString().padLeft(2, '0')}';
+  }
+  return testId;
+}
+
+String examTestShortLabel(String? testId) {
+  if (testId == null) return '';
+  final normalized = testId.toUpperCase();
+  final m = RegExp(r'(?:^|-)T?(\d+)$').firstMatch(normalized);
+  return m == null
+      ? testId
+      : 'T${int.parse(m.group(1)!).toString().padLeft(2, '0')}';
+}
+
+ExamSectionStatus _summarize(Iterable<QuestionGroup> groups) {
+  final qnos = <int>{};
+  final parts = <int>{};
+  var count = 0;
+  for (final g in groups) {
+    count++;
+    parts.add(g.part);
+    qnos.addAll(g.questions.map((q) => q.no));
+  }
+  return ExamSectionStatus(
+    groupCount: count,
+    questionCount: qnos.length,
+    partCount: parts.length,
+  );
+}
+
+/// Builds the exam picker catalog from published bank groups. Groups without
+/// `source.testId` (generated questions, malformed imports) are not exams.
+List<ExamTestInfo> buildExamCatalog(Iterable<QuestionGroup> groups) {
+  final byTest = <String, Map<ExamSection, List<QuestionGroup>>>{};
+  for (final g in groups) {
+    final source = g.source;
+    final testId = source?.testId?.trim();
+    final section = examSectionForPart(g.part);
+    if (source?.kind != SourceKind.test ||
+        testId == null ||
+        testId.isEmpty ||
+        section == null) {
+      continue;
+    }
+    byTest.putIfAbsent(testId, () => {}).putIfAbsent(section, () => []).add(g);
+  }
+
+  final ids = byTest.keys.toList()..sort();
+  return [
+    for (final id in ids)
+      ExamTestInfo(
+        testId: id,
+        sections: {
+          for (final section in ExamSection.values)
+            if (byTest[id]![section] case final groups?)
+              if (groups.isNotEmpty) section: _summarize(groups),
+        },
+      ),
+  ];
+}

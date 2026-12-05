@@ -7,6 +7,7 @@ import '../../features/home/home_screen.dart';
 import '../../features/practice/practice_screen.dart';
 import '../../features/practice/result_screen.dart';
 import '../firebase/providers.dart';
+import '../models/exam.dart';
 
 /// One router for the app lifetime; auth changes only re-run [redirect]
 /// (re-creating the router would drop the current URL, e.g. on web reload).
@@ -27,8 +28,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!loggedIn && !onLogin) {
         return state.uri.toString() == '/'
             ? '/login'
-            : Uri(path: '/login', queryParameters: {'from': '${state.uri}'})
-                .toString();
+            : Uri(
+                path: '/login',
+                queryParameters: {'from': '${state.uri}'},
+              ).toString();
       }
       if (loggedIn && onLogin) return state.uri.queryParameters['from'] ?? '/';
       return null;
@@ -39,6 +42,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/',
         builder: (_, state) => HomeScreen(
           setupPart: int.tryParse(state.uri.queryParameters['setup'] ?? ''),
+          setupExam: switch (state.uri.queryParameters['exam']) {
+            'listening' => ExamSection.listening,
+            'reading' => ExamSection.reading,
+            _ => null,
+          },
         ),
       ),
       GoRoute(

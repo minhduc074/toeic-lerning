@@ -84,3 +84,24 @@ import          → ghi Firestore questionGroups (status draft) + upload ảnh P
 - M4 verified on emulator: P1 loop + P2 loop both correct end-to-end.
 - 4b-instruct model pulled (qwen3-vl:4b-instruct) but UNTESTED — benchmark attempt crashed
   the server due to concurrency. Could be tested AFTER pipeline finishes for speed comparison.
+
+
+## Status update 2 (2026-12-05 ~18:30) — model switch + deterministic covers
+- **Model switched to qwen3-vl:4b-instruct**: ~25x faster than 8b (10-20s vs 8-10min/page),
+  identical quality on verified samples. 8b is a thinking model - chain-of-thought dominated cost.
+- **Prompt bug fixed**: "ignore directions boxes" made model return empty arrays for any page
+  with a directions box. New prompt never mentions directions.
+- **Sparse question-only pages** (P7 double-passage questions on separate pages): combined
+  passages+questions prompt makes model bail -> QUESTIONS_FALLBACK_PROMPT second pass +
+  retry-on-empty x3 in extract_read_page.
+- **Cover detection is now deterministic** (no vision): cover pages are near-blank decorative
+  title pages. page_ink_ratios() at dpi 40; listening covers ink < 0.015 (stride 14: T1@0 T2@14
+  T3@28...), reading covers = first of consecutive low-ink groups (< 0.02): T1@0 T2@29 ... keys@299.
+- Reading answer keys: ALL 10 tests x 100 answers extracted to data/extract/answers_reading.json.
+- t01 listening IMPORTED 54/54 groups. t01 reading: 85/100 questions as of now, fallback
+  recovering sparse pages.
+- CUDA OOM happened once from concurrent benchmark testing - NEVER run extra vision jobs
+  while pipeline runs (same model concurrency is OK but VRAM spikes with 16k ctx; now 8192).
+- KNOWN REMAINING ISSUES: (1) passage ref extraction sometimes null for multi-passage sets -
+  merge may fail to group some P7 doubles; consider inferring refs from question ranges.
+  (2) t02+ extraction unverified at this commit point.

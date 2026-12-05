@@ -1,0 +1,66 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:toeic_app/core/models/exam.dart';
+import 'package:toeic_app/core/models/question_group.dart';
+import 'package:toeic_app/features/practice/session_controller.dart';
+
+QuestionGroup examGroup(
+  String id,
+  int part,
+  List<int> qnos, {
+  String testId = 'E26-T01',
+}) => QuestionGroup(
+  id: id,
+  part: part,
+  questions: [for (final no in qnos) Question(no: no, answer: 'A')],
+  source: GroupSource(
+    kind: SourceKind.test,
+    testId: testId,
+    qStart: qnos.first,
+    qEnd: qnos.last,
+  ),
+);
+
+void main() {
+  test('exam catalog groups test-sourced questions by section', () {
+    final catalog = buildExamCatalog([
+      examGroup('t01-p1-q001', 1, [1]),
+      examGroup('t01-p3-q032-034', 3, [32, 33, 34]),
+      examGroup('t01-p5-q101', 5, [101]),
+      examGroup('t01-p7-q147-148', 7, [147, 148]),
+      examGroup('t02-p5-q101', 5, [101], testId: 'E26-T02'),
+      const QuestionGroup(id: 'gen-1', part: 5, questions: []),
+    ]);
+
+    expect(catalog, hasLength(2));
+    final t01 = catalog.firstWhere((t) => t.testId == 'E26-T01');
+    expect(t01.title, 'ETS 2026 · Test 01');
+    expect(t01.shortLabel, 'T01');
+    expect(t01.statusFor(ExamSection.listening).questionCount, 4);
+    expect(t01.statusFor(ExamSection.listening).partCount, 2);
+    expect(t01.statusFor(ExamSection.reading).questionCount, 3);
+    expect(
+      t01.statusFor(ExamSection.reading).isComplete(ExamSection.reading),
+      isFalse,
+    );
+  });
+
+  test('outcomesByPart scores mixed-part sessions independently', () {
+    final groups = [
+      examGroup('t01-p1-q001', 1, [1, 2]),
+      examGroup('t01-p5-q101', 5, [101]),
+    ];
+    final outcomes = outcomesByPart(groups, {
+      't01-p1-q001#1': 'A',
+      't01-p1-q001#2': 'B',
+      // q101 intentionally unanswered: counts as wrong.
+    });
+
+    expect(outcomes.keys, [1, 5]);
+    expect(outcomes[1]!.correct, 1);
+    expect(outcomes[1]!.total, 2);
+    expect(outcomes[1]!.wrongQuestionKeys, {'t01-p1-q001#2'});
+    expect(outcomes[1]!.correctQuestionKeys, {'t01-p1-q001#1'});
+    expect(outcomes[5]!.correct, 0);
+    expect(outcomes[5]!.wrongQuestionKeys, {'t01-p5-q101#101'});
+  });
+}

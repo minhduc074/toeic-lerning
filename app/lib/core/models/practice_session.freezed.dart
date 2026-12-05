@@ -16,7 +16,10 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PracticeSession {
 
- String get id; int get part; SessionMode get mode; SessionSource get source; List<String> get groupIds;/// `groupId#questionNo` → chosen option key.
+ String get id; int get part; SessionMode get mode; SessionSource get source;/// For full-exam sessions: `listening`/`reading` and the source exam id
+/// (e.g. `E26-T01`). Null for ordinary part practice.
+ String? get section; String? get testId;/// Parts actually represented in [groupIds] (normally just `[part]`).
+ List<int> get parts; List<String> get groupIds;/// `groupId#questionNo` → chosen option key.
  Map<String, String> get answers; int get correct; int get total; int get durationSec;@TimestampConverter() DateTime? get startedAt;@TimestampConverter() DateTime? get finishedAt;
 /// Create a copy of PracticeSession
 /// with the given fields replaced by the non-null parameter values.
@@ -31,20 +34,20 @@ $PracticeSessionCopyWith<PracticeSession> get copyWith => _$PracticeSessionCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as PracticeSession;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PracticeSession&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.part, _this.part) || other.part == _this.part)&&(identical(other.mode, _this.mode) || other.mode == _this.mode)&&(identical(other.source, _this.source) || other.source == _this.source)&&const DeepCollectionEquality().equals(other.groupIds, _this.groupIds)&&const DeepCollectionEquality().equals(other.answers, _this.answers)&&(identical(other.correct, _this.correct) || other.correct == _this.correct)&&(identical(other.total, _this.total) || other.total == _this.total)&&(identical(other.durationSec, _this.durationSec) || other.durationSec == _this.durationSec)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.finishedAt, _this.finishedAt) || other.finishedAt == _this.finishedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PracticeSession&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.part, _this.part) || other.part == _this.part)&&(identical(other.mode, _this.mode) || other.mode == _this.mode)&&(identical(other.source, _this.source) || other.source == _this.source)&&(identical(other.section, _this.section) || other.section == _this.section)&&(identical(other.testId, _this.testId) || other.testId == _this.testId)&&const DeepCollectionEquality().equals(other.parts, _this.parts)&&const DeepCollectionEquality().equals(other.groupIds, _this.groupIds)&&const DeepCollectionEquality().equals(other.answers, _this.answers)&&(identical(other.correct, _this.correct) || other.correct == _this.correct)&&(identical(other.total, _this.total) || other.total == _this.total)&&(identical(other.durationSec, _this.durationSec) || other.durationSec == _this.durationSec)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.finishedAt, _this.finishedAt) || other.finishedAt == _this.finishedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PracticeSession;
-  return Object.hash(runtimeType,_this.id,_this.part,_this.mode,_this.source,const DeepCollectionEquality().hash(_this.groupIds),const DeepCollectionEquality().hash(_this.answers),_this.correct,_this.total,_this.durationSec,_this.startedAt,_this.finishedAt);
+  return Object.hash(runtimeType,_this.id,_this.part,_this.mode,_this.source,_this.section,_this.testId,const DeepCollectionEquality().hash(_this.parts),const DeepCollectionEquality().hash(_this.groupIds),const DeepCollectionEquality().hash(_this.answers),_this.correct,_this.total,_this.durationSec,_this.startedAt,_this.finishedAt);
 }
 
 @override
 String toString() {
   final _this = this as PracticeSession;
-  return 'PracticeSession(id: ${_this.id}, part: ${_this.part}, mode: ${_this.mode}, source: ${_this.source}, groupIds: ${_this.groupIds}, answers: ${_this.answers}, correct: ${_this.correct}, total: ${_this.total}, durationSec: ${_this.durationSec}, startedAt: ${_this.startedAt}, finishedAt: ${_this.finishedAt})';
+  return 'PracticeSession(id: ${_this.id}, part: ${_this.part}, mode: ${_this.mode}, source: ${_this.source}, section: ${_this.section}, testId: ${_this.testId}, parts: ${_this.parts}, groupIds: ${_this.groupIds}, answers: ${_this.answers}, correct: ${_this.correct}, total: ${_this.total}, durationSec: ${_this.durationSec}, startedAt: ${_this.startedAt}, finishedAt: ${_this.finishedAt})';
 }
 
 
@@ -55,7 +58,7 @@ abstract mixin class $PracticeSessionCopyWith<$Res>  {
   factory $PracticeSessionCopyWith(PracticeSession value, $Res Function(PracticeSession) _then) = _$PracticeSessionCopyWithImpl;
 @useResult
 $Res call({
- String id, int part, SessionMode mode, SessionSource source, List<String> groupIds, Map<String, String> answers, int correct, int total, int durationSec,@TimestampConverter() DateTime? startedAt,@TimestampConverter() DateTime? finishedAt
+ String id, int part, SessionMode mode, SessionSource source, String? section, String? testId, List<int> parts, List<String> groupIds, Map<String, String> answers, int correct, int total, int durationSec,@TimestampConverter() DateTime? startedAt,@TimestampConverter() DateTime? finishedAt
 });
 
 
@@ -72,13 +75,16 @@ class _$PracticeSessionCopyWithImpl<$Res>
 
 /// Create a copy of PracticeSession
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? part = null,Object? mode = null,Object? source = null,Object? groupIds = null,Object? answers = null,Object? correct = null,Object? total = null,Object? durationSec = null,Object? startedAt = freezed,Object? finishedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? part = null,Object? mode = null,Object? source = null,Object? section = freezed,Object? testId = freezed,Object? parts = null,Object? groupIds = null,Object? answers = null,Object? correct = null,Object? total = null,Object? durationSec = null,Object? startedAt = freezed,Object? finishedAt = freezed,}) {
   return _then(PracticeSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,part: null == part ? _self.part : part // ignore: cast_nullable_to_non_nullable
 as int,mode: null == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
 as SessionMode,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
-as SessionSource,groupIds: null == groupIds ? _self.groupIds : groupIds // ignore: cast_nullable_to_non_nullable
+as SessionSource,section: freezed == section ? _self.section : section // ignore: cast_nullable_to_non_nullable
+as String?,testId: freezed == testId ? _self.testId : testId // ignore: cast_nullable_to_non_nullable
+as String?,parts: null == parts ? _self.parts : parts // ignore: cast_nullable_to_non_nullable
+as List<int>,groupIds: null == groupIds ? _self.groupIds : groupIds // ignore: cast_nullable_to_non_nullable
 as List<String>,answers: null == answers ? _self.answers : answers // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,correct: null == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
 as int,total: null == total ? _self.total : total // ignore: cast_nullable_to_non_nullable
@@ -170,10 +176,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int part,  SessionMode mode,  SessionSource source,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int part,  SessionMode mode,  SessionSource source,  String? section,  String? testId,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PracticeSession() when $default != null:
-return $default(_that.id,_that.part,_that.mode,_that.source,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
+return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.testId,_that.parts,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
   return orElse();
 
 }
@@ -191,10 +197,10 @@ return $default(_that.id,_that.part,_that.mode,_that.source,_that.groupIds,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int part,  SessionMode mode,  SessionSource source,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int part,  SessionMode mode,  SessionSource source,  String? section,  String? testId,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)  $default,) {final _that = this;
 switch (_that) {
 case _PracticeSession():
-return $default(_that.id,_that.part,_that.mode,_that.source,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
+return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.testId,_that.parts,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -211,10 +217,10 @@ return $default(_that.id,_that.part,_that.mode,_that.source,_that.groupIds,_that
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int part,  SessionMode mode,  SessionSource source,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int part,  SessionMode mode,  SessionSource source,  String? section,  String? testId,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _PracticeSession() when $default != null:
-return $default(_that.id,_that.part,_that.mode,_that.source,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
+return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.testId,_that.parts,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
   return null;
 
 }
@@ -226,13 +232,26 @@ return $default(_that.id,_that.part,_that.mode,_that.source,_that.groupIds,_that
 @JsonSerializable()
 
 class _PracticeSession implements PracticeSession {
-  const _PracticeSession({required this.id, required this.part, required this.mode, required this.source,  List<String> groupIds = const [],  Map<String, String> answers = const {}, this.correct = 0, this.total = 0, this.durationSec = 0, @TimestampConverter() this.startedAt, @TimestampConverter() this.finishedAt}): _groupIds = groupIds,_answers = answers;
+  const _PracticeSession({required this.id, required this.part, required this.mode, required this.source, this.section, this.testId,  List<int> parts = const [],  List<String> groupIds = const [],  Map<String, String> answers = const {}, this.correct = 0, this.total = 0, this.durationSec = 0, @TimestampConverter() this.startedAt, @TimestampConverter() this.finishedAt}): _parts = parts,_groupIds = groupIds,_answers = answers;
   factory _PracticeSession.fromJson(Map<String, dynamic> json) => _$PracticeSessionFromJson(json);
 
 @override final  String id;
 @override final  int part;
 @override final  SessionMode mode;
 @override final  SessionSource source;
+/// For full-exam sessions: `listening`/`reading` and the source exam id
+/// (e.g. `E26-T01`). Null for ordinary part practice.
+@override final  String? section;
+@override final  String? testId;
+/// Parts actually represented in [groupIds] (normally just `[part]`).
+ final  List<int> _parts;
+/// Parts actually represented in [groupIds] (normally just `[part]`).
+@override@JsonKey() List<int> get parts {
+  if (_parts is EqualUnmodifiableListView) return _parts;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_parts);
+}
+
  final  List<String> _groupIds;
 @override@JsonKey() List<String> get groupIds {
   if (_groupIds is EqualUnmodifiableListView) return _groupIds;
@@ -268,18 +287,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PracticeSession&&(identical(other.id, id) || other.id == id)&&(identical(other.part, part) || other.part == part)&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.source, source) || other.source == source)&&const DeepCollectionEquality().equals(other.groupIds, _groupIds)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.correct, correct) || other.correct == correct)&&(identical(other.total, total) || other.total == total)&&(identical(other.durationSec, durationSec) || other.durationSec == durationSec)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.finishedAt, finishedAt) || other.finishedAt == finishedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PracticeSession&&(identical(other.id, id) || other.id == id)&&(identical(other.part, part) || other.part == part)&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.source, source) || other.source == source)&&(identical(other.section, section) || other.section == section)&&(identical(other.testId, testId) || other.testId == testId)&&const DeepCollectionEquality().equals(other.parts, _parts)&&const DeepCollectionEquality().equals(other.groupIds, _groupIds)&&const DeepCollectionEquality().equals(other.answers, _answers)&&(identical(other.correct, correct) || other.correct == correct)&&(identical(other.total, total) || other.total == total)&&(identical(other.durationSec, durationSec) || other.durationSec == durationSec)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.finishedAt, finishedAt) || other.finishedAt == finishedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,part,mode,source,const DeepCollectionEquality().hash(_groupIds),const DeepCollectionEquality().hash(_answers),correct,total,durationSec,startedAt,finishedAt);
+    return Object.hash(runtimeType,id,part,mode,source,section,testId,const DeepCollectionEquality().hash(_parts),const DeepCollectionEquality().hash(_groupIds),const DeepCollectionEquality().hash(_answers),correct,total,durationSec,startedAt,finishedAt);
 }
 
 @override
 String toString() {
-    return 'PracticeSession(id: $id, part: $part, mode: $mode, source: $source, groupIds: $groupIds, answers: $answers, correct: $correct, total: $total, durationSec: $durationSec, startedAt: $startedAt, finishedAt: $finishedAt)';
+    return 'PracticeSession(id: $id, part: $part, mode: $mode, source: $source, section: $section, testId: $testId, parts: $parts, groupIds: $groupIds, answers: $answers, correct: $correct, total: $total, durationSec: $durationSec, startedAt: $startedAt, finishedAt: $finishedAt)';
 }
 
 
@@ -290,7 +309,7 @@ abstract mixin class _$PracticeSessionCopyWith<$Res> implements $PracticeSession
   factory _$PracticeSessionCopyWith(_PracticeSession value, $Res Function(_PracticeSession) _then) = __$PracticeSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String id, int part, SessionMode mode, SessionSource source, List<String> groupIds, Map<String, String> answers, int correct, int total, int durationSec,@TimestampConverter() DateTime? startedAt,@TimestampConverter() DateTime? finishedAt
+ String id, int part, SessionMode mode, SessionSource source, String? section, String? testId, List<int> parts, List<String> groupIds, Map<String, String> answers, int correct, int total, int durationSec,@TimestampConverter() DateTime? startedAt,@TimestampConverter() DateTime? finishedAt
 });
 
 
@@ -307,13 +326,16 @@ class __$PracticeSessionCopyWithImpl<$Res>
 
 /// Create a copy of PracticeSession
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? part = null,Object? mode = null,Object? source = null,Object? groupIds = null,Object? answers = null,Object? correct = null,Object? total = null,Object? durationSec = null,Object? startedAt = freezed,Object? finishedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? part = null,Object? mode = null,Object? source = null,Object? section = freezed,Object? testId = freezed,Object? parts = null,Object? groupIds = null,Object? answers = null,Object? correct = null,Object? total = null,Object? durationSec = null,Object? startedAt = freezed,Object? finishedAt = freezed,}) {
   return _then(_PracticeSession(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,part: null == part ? _self.part : part // ignore: cast_nullable_to_non_nullable
 as int,mode: null == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
 as SessionMode,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
-as SessionSource,groupIds: null == groupIds ? _self._groupIds : groupIds // ignore: cast_nullable_to_non_nullable
+as SessionSource,section: freezed == section ? _self.section : section // ignore: cast_nullable_to_non_nullable
+as String?,testId: freezed == testId ? _self.testId : testId // ignore: cast_nullable_to_non_nullable
+as String?,parts: null == parts ? _self._parts : parts // ignore: cast_nullable_to_non_nullable
+as List<int>,groupIds: null == groupIds ? _self._groupIds : groupIds // ignore: cast_nullable_to_non_nullable
 as List<String>,answers: null == answers ? _self._answers : answers // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,correct: null == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
 as int,total: null == total ? _self.total : total // ignore: cast_nullable_to_non_nullable

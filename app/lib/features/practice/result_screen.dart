@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/theme/app_theme.dart';
 import 'session_controller.dart';
@@ -32,12 +33,23 @@ class ResultScreen extends ConsumerWidget {
     final correct = s.correctCount;
     final pct = total == 0 ? 0 : (correct * 100 / total).round();
     final wrongGroups = s.wrongGroups;
+    final outcomes = outcomesByPart(s.groups, s.answers);
+    final outcomeParts = outcomes.keys.toList()..sort();
+    final wrongQuestionCount = outcomes.values.fold(
+      0,
+      (sum, outcome) => sum + outcome.wrongQuestionKeys.length,
+    );
+    final title = s.isExam
+        ? 'Kết quả ${s.section!.label} · ${examTestShortLabel(s.testId)}'
+        : 'Kết quả Part ${s.part}';
+    final modeLabel = s.isExam
+        ? 'Làm theo đề'
+        : s.mode == SessionMode.test
+        ? 'Thi thử'
+        : 'Luyện tập';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Kết quả Part ${s.part}'),
-        automaticallyImplyLeading: false,
-      ),
+      appBar: AppBar(title: Text(title), automaticallyImplyLeading: false),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -59,7 +71,7 @@ class ResultScreen extends ConsumerWidget {
                       Text(
                         '$correct/$total câu đúng · '
                         '${s.durationSec ~/ 60}p${s.durationSec % 60}s · '
-                        '${s.mode == SessionMode.test ? 'Thi thử' : 'Luyện tập'}',
+                        '$modeLabel',
                         style: text.bodyLarge,
                       ),
                       if (s.saveFailed)
@@ -72,6 +84,23 @@ class ResultScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
+                      if (s.isExam) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (final part in outcomeParts)
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                label: Text(
+                                  'P$part: ${outcomes[part]!.correct}/${outcomes[part]!.total}',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -108,10 +137,7 @@ class ResultScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.replay),
-                  label: Text(
-                    'Làm lại câu sai (${wrongGroups.length} '
-                    '${s.part <= 2 || s.part == 5 ? 'câu' : 'bộ'})',
-                  ),
+                  label: Text('Làm lại câu sai ($wrongQuestionCount câu)'),
                   onPressed: () {
                     ctrl.start(
                       part: s.part,
@@ -130,8 +156,11 @@ class ResultScreen extends ConsumerWidget {
                 label: const Text('Phiên mới'),
                 onPressed: () {
                   final part = s.part;
+                  final exam = s.section;
                   ctrl.reset();
-                  context.go('/?setup=$part');
+                  context.go(
+                    exam == null ? '/?setup=$part' : '/?exam=${exam.name}',
+                  );
                 },
               ),
               const SizedBox(height: 8),

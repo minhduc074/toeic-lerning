@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase/providers.dart';
+import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
 import 'session_store.dart';
@@ -26,6 +27,8 @@ class PracticeState {
     this.durationSec = 0,
     this.resetSeen = false,
     this.saveFailed = false,
+    this.section,
+    this.testId,
   });
 
   final PracticePhase phase;
@@ -44,8 +47,13 @@ class PracticeState {
   final bool resetSeen; // this session starts a new cycle over the bank
   final bool saveFailed;
 
+  /// Non-null for a full exam section (`source == SessionSource.exam`).
+  final ExamSection? section;
+  final String? testId;
+
   bool get finished => phase == PracticePhase.finished;
   bool get isTest => mode == SessionMode.test;
+  bool get isExam => section != null;
 
   QuestionGroup? get currentGroup =>
       groupIndex < groups.length ? groups[groupIndex] : null;
@@ -79,12 +87,15 @@ class PracticeState {
     int? durationSec,
     bool? resetSeen,
     bool? saveFailed,
+    int? count,
+    ExamSection? section,
+    String? testId,
   }) => PracticeState(
     phase: phase ?? this.phase,
     part: part,
     mode: mode,
     source: source,
-    count: count,
+    count: count ?? this.count,
     groups: groups ?? this.groups,
     groupIndex: groupIndex ?? this.groupIndex,
     answers: answers ?? this.answers,
@@ -95,6 +106,8 @@ class PracticeState {
     durationSec: durationSec ?? this.durationSec,
     resetSeen: resetSeen ?? this.resetSeen,
     saveFailed: saveFailed ?? this.saveFailed,
+    section: section ?? this.section,
+    testId: testId ?? this.testId,
   );
 }
 
@@ -128,6 +141,10 @@ class PracticeState {
       );
     case SessionSource.mixed:
       return (picked: shuffled(all).take(count).toList(), resetSeen: false);
+    case SessionSource.exam:
+      // Exam sessions are loaded explicitly by test id in startExam; this
+      // branch only keeps the picker total if called accidentally.
+      return (picked: shuffled(all).take(count).toList(), resetSeen: false);
     case SessionSource.fresh:
       final unseen = shuffled(
         all.where((g) => !progress.seenGroupIds.contains(g.id)),
@@ -143,6 +160,44 @@ class PracticeState {
         resetSeen: true,
       );
   }
+}
+
+/// Scores [groups] against [answers], grouped by the part of each group.
+/// Unanswered questions count as wrong, matching test-mode semantics.
+Map<int, PartOutcome> outcomesByPart(
+  List<QuestionGroup> groups,
+  Map<String, String> answers,
+) {
+  final groupIds = <int, List<String>>{};
+  final correct = <int, int>{};
+  final total = <int, int>{};
+  final wrongKeys = <int, Set<String>>{};
+  final correctKeys = <int, Set<String>>{};
+
+  for (final g in groups) {
+    groupIds.putIfAbsent(g.part, () => []).add(g.id);
+    for (final q in g.questions) {
+      final key = SessionController.answerKey(g.id, q.no);
+      total[g.part] = (total[g.part] ?? 0) + 1;
+      if (answers[key] == q.answer) {
+        correct[g.part] = (correct[g.part] ?? 0) + 1;
+        correctKeys.putIfAbsent(g.part, () => {}).add(key);
+      } else {
+        wrongKeys.putIfAbsent(g.part, () => {}).add(key);
+      }
+    }
+  }
+
+  return {
+    for (final part in groupIds.keys)
+      part: PartOutcome(
+        groupIds: groupIds[part]!,
+        correct: correct[part] ?? 0,
+        total: total[part] ?? 0,
+        wrongQuestionKeys: wrongKeys[part] ?? const {},
+        correctQuestionKeys: correctKeys[part] ?? const {},
+      ),
+  };
 }
 
 class SessionController extends Notifier<PracticeState?> {
@@ -220,6 +275,52 @@ class SessionController extends Notifier<PracticeState?> {
     }
   }
 
+  /// Start a full exam section for one source test. Answers stay hidden until
+  /// the whole section is submitted, regardless of how many groups it has.
+  Future<void> startExam({
+    required String testId,
+    required ExamSection section,
+  }) async {
+    state = PracticeState(
+      phase: PracticePhase.loading,
+      part: section.parts.first,
+      mode: SessionMode.test,
+      source: SessionSource.exam,
+      count: 0,
+      section: section,
+      testId: testId,
+    );
+    try {
+      final picked = await ref
+          .read(groupRepositoryProvider)
+          .publishedExamGroups(testId, section);
+      if (picked.isEmpty) {
+        _fail(
+          'Chưa có dữ liệu ${section.label} cho ${examTestTitle(testId)}. '
+          'Dữ liệu đang được nhập — quay lại sau nhé.',
+        );
+        return;
+      }
+
+      state = state!.copyWith(
+        phase: PracticePhase.ready,
+        groups: picked,
+        count: picked.length,
+        answers: const {},
+        groupIndex: 0,
+        sessionId:
+            '${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(1 << 16)}',
+        startedAt: DateTime.now(),
+        resetSeen: false,
+      );
+      _prefetch(1);
+      await _persist();
+      ref.invalidate(pendingSessionProvider);
+    } catch (e) {
+      _fail('Lỗi tải đề: $e');
+    }
+  }
+
   void _fail(String msg) =>
       state = state?.copyWith(phase: PracticePhase.error, error: msg);
 
@@ -266,6 +367,8 @@ class SessionController extends Notifier<PracticeState?> {
         sessionId: s.sessionId,
         elapsedSec: DateTime.now().difference(s.startedAt!).inSeconds,
         resetSeen: s.resetSeen,
+        section: s.section,
+        testId: s.testId,
       ),
     );
   }
@@ -287,6 +390,8 @@ class SessionController extends Notifier<PracticeState?> {
       mode: p.mode,
       source: p.source,
       count: p.groupIds.length,
+      section: p.section,
+      testId: p.testId,
     );
     try {
       final groups = await ref
@@ -329,20 +434,10 @@ class SessionController extends Notifier<PracticeState?> {
     final s = state;
     if (s == null || s.phase != PracticePhase.ready) return;
 
-    var correct = 0, total = 0;
-    final wrongKeys = <String>{}, correctKeys = <String>{};
-    for (final g in s.groups) {
-      for (final q in g.questions) {
-        total++;
-        final key = answerKey(g.id, q.no);
-        if (s.answers[key] == q.answer) {
-          correct++;
-          correctKeys.add(key);
-        } else {
-          wrongKeys.add(key);
-        }
-      }
-    }
+    final outcomes = outcomesByPart(s.groups, s.answers);
+    final correct = outcomes.values.fold(0, (sum, o) => sum + o.correct);
+    final total = outcomes.values.fold(0, (sum, o) => sum + o.total);
+    final partIds = outcomes.keys.toList()..sort();
     final duration = DateTime.now().difference(s.startedAt!).inSeconds;
 
     state = s.copyWith(
@@ -363,6 +458,9 @@ class SessionController extends Notifier<PracticeState?> {
               part: s.part,
               mode: s.mode,
               source: s.source,
+              section: s.section?.name,
+              testId: s.testId,
+              parts: partIds,
               groupIds: [for (final g in s.groups) g.id],
               answers: s.answers,
               correct: correct,
@@ -370,8 +468,7 @@ class SessionController extends Notifier<PracticeState?> {
               durationSec: duration,
               startedAt: s.startedAt,
             ),
-            wrongQuestionKeys: wrongKeys,
-            correctQuestionKeys: correctKeys,
+            outcomes: outcomes,
             resetSeen: s.resetSeen,
           );
     } catch (_) {

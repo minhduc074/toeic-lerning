@@ -39,29 +39,36 @@ still extract the text. If the page has NO printed questions (directions-only or
 return {"questions": []}. Always respond with valid JSON, never empty. JSON only."""
 
 
+def page_ink_ratios(doc, dpi: int = 40) -> list[float]:
+    """Ink (dark pixel) ratio per page at low dpi - fast, deterministic."""
+    import io
+
+    from PIL import Image
+    ratios = []
+    for p in range(doc.page_count):
+        pix = doc[p].get_pixmap(dpi=dpi)
+        img = Image.open(io.BytesIO(pix.tobytes("png"))).convert("L")
+        px = list(img.getdata())
+        ratios.append(sum(1 for x in px if x < 200) / len(px))
+    return ratios
+
+
 def probe_covers(pdf: Path, out_dir: Path, step_hint: int = 14, max_test: int = 10) -> dict[int, int]:
-    """Vision-check pages to find cover page index per test. Cached."""
+    """Detect covers deterministically: cover pages are near-blank decorative
+    title pages (ink ratio < 0.015) while every content page has > 0.017.
+    Covers appear in test order, so ordinal position = test number."""
     cache = out_dir / "listen_covers.json"
     if cache.exists():
         return {int(k): v for k, v in json.loads(cache.read_text()).items()}
     doc = pymupdf.open(str(pdf))
-    covers: dict[int, int] = {}
-    # cover pages are roughly every 14-15 pages; probe expected neighborhoods
-    for test in range(1, max_test + 1):
-        approx = round((test - 1) * doc.page_count / 10)
-        found = None
-        for p in range(max(0, approx - 3), min(doc.page_count, approx + 5)):
-            img = render_page(doc, p, out_dir / "probe" / f"lis_p{p:03d}.png", dpi=80)
-            r = run_cached(out_dir / "probe" / f"cover_p{p:03d}.json",
-                           lambda img=img: vision_json(img, COVER_PROMPT))
-            if r.get("cover") and int(r.get("test") or 0) == test:
-                found = p
-                break
-        if found is None:
-            raise RuntimeError(f"cover for test {test} not found near page {approx}")
-        covers[test] = found
+    ratios = page_ink_ratios(doc)
+    blanks = [p for p, r in enumerate(ratios) if r < 0.015]
     doc.close()
+    if len(blanks) < max_test:
+        raise RuntimeError(f"only {len(blanks)} blank cover-like pages found: {blanks}")
+    covers = {t: blanks[t - 1] for t in range(1, max_test + 1)}
     cache.write_text(json.dumps(covers), encoding="utf-8")
+    print(f"covers by ink: {covers}")
     return covers
 
 

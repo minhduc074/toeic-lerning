@@ -12,6 +12,13 @@ _PracticeSession _$PracticeSessionFromJson(Map<String, dynamic> json) =>
       part: (json['part'] as num).toInt(),
       mode: $enumDecode(_$SessionModeEnumMap, json['mode']),
       source: $enumDecode(_$SessionSourceEnumMap, json['source']),
+      section: json['section'] as String?,
+      testId: json['testId'] as String?,
+      parts:
+          (json['parts'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          const [],
       groupIds:
           (json['groupIds'] as List<dynamic>?)
               ?.map((e) => e as String)
@@ -35,6 +42,9 @@ Map<String, dynamic> _$PracticeSessionToJson(_PracticeSession instance) =>
       'part': instance.part,
       'mode': _$SessionModeEnumMap[instance.mode]!,
       'source': _$SessionSourceEnumMap[instance.source]!,
+      'section': instance.section,
+      'testId': instance.testId,
+      'parts': instance.parts,
       'groupIds': instance.groupIds,
       'answers': instance.answers,
       'correct': instance.correct,
@@ -53,6 +63,7 @@ const _$SessionSourceEnumMap = {
   SessionSource.fresh: 'fresh',
   SessionSource.mixed: 'mixed',
   SessionSource.wrong: 'wrong',
+  SessionSource.exam: 'exam',
 };
 
 _PartProgress _$PartProgressFromJson(Map<String, dynamic> json) =>
