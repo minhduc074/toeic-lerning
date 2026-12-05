@@ -25,6 +25,7 @@
 | ASR | `faster-whisper` `large-v3` float16 trên RTX 4060 (8 GB) | Word timestamps chính xác |
 | LLM | **Local qua Ollama**: model vision (Qwen-VL ~7–8B Q4) + model text (~7–8B Q4) | Miễn phí, chạy offline |
 | State / routing | Riverpod, go_router | |
+| Models | **Plain Dart** (fromJson/toJson viết tay) | freezed bị vướng toolchain: codegen mới cần Dart ≥3.11–3.12 trong khi máy đang 3.10; xem xét lại sau khi upgrade Flutter |
 | Audio | just_audio (+ audio_session trên Android) | Chạy cả Android và Web |
 
 ## 2. Kiến trúc

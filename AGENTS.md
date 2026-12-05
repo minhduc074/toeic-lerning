@@ -12,7 +12,7 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 - `app/`: 1 project Flutter, 2 entrypoint
   - `lib/main.dart`: app người học — Android + Web (web dành cho người dùng iPhone, Safari/PWA)
   - `lib/main_admin.dart`: admin — chỉ Web
-  - Riverpod, go_router, freezed, just_audio
+  - Riverpod, go_router, **plain Dart models** (bỏ freezed — codegen mới cần Dart ≥3.11), just_audio
 - Firebase: Auth (Google, custom claim `admin`), Firestore, Storage (gói Blaze, bucket US), Hosting 2 site. **Không dùng Cloud Functions ở MVP.**
 - `tools/toeic_tools/`: CLI Python (split, extract-pdf, merge, validate, import, generate, explain, recut, set-admin)
   - faster-whisper `large-v3` trên CUDA (RTX 4060 8 GB)
