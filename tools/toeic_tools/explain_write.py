@@ -97,7 +97,7 @@ def apply_explain(key: str, data: dict, auth: FirebaseCliAuth,
                 if src.get(f) and src[f] != q.get(f):
                     q[f] = src[f]
                     changed = True
-            if src.get("vocab"):
+            if src.get("vocab") and src["vocab"] != q.get("vocab"):
                 q["vocab"] = src["vocab"]
                 changed = True
         new_questions.append(q)
