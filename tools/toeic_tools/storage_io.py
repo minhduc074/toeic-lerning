@@ -1,0 +1,70 @@
+"""Upload files to Firebase Storage via the JSON REST API.
+
+Uses FirebaseCliAuth (firebase login session) instead of a service account.
+Idempotent: lists existing objects once and skips re-upload unless --force.
+Reports quota-relevant stats (class A ops ~= number of uploads performed).
+"""
+
+from __future__ import annotations
+
+import json
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from .gauth import FirebaseCliAuth
+
+BUCKET = "<project>.firebasestorage.app"
+API = "https://storage.googleapis.com"
+
+
+def list_objects(auth: FirebaseCliAuth, prefix: str, bucket: str = BUCKET) -> dict[str, int]:
+    """Return {object_name: size} for all objects under prefix."""
+    out: dict[str, int] = {}
+    page_token = ""
+    while True:
+        q = urllib.parse.urlencode({"prefix": prefix, "maxResults": 1000,
+                                    **({"pageToken": page_token} if page_token else {})})
+        req = urllib.request.Request(
+            f"{API}/storage/v1/b/{bucket}/o?{q}",
+            headers={"Authorization": f"Bearer {auth.access_token()}"})
+        resp = json.loads(urllib.request.urlopen(req).read())
+        for item in resp.get("items", []):
+            out[item["name"]] = int(item.get("size", 0))
+        page_token = resp.get("nextPageToken", "")
+        if not page_token:
+            return out
+
+
+def upload_file(auth: FirebaseCliAuth, local: Path, object_name: str,
+                content_type: str = "audio/mpeg", bucket: str = BUCKET) -> None:
+    data = local.read_bytes()
+    name = urllib.parse.quote(object_name, safe="")
+    req = urllib.request.Request(
+        f"{API}/upload/storage/v1/b/{bucket}/o?uploadType=media&name={name}",
+        data=data, method="POST",
+        headers={"Authorization": f"Bearer {auth.access_token()}",
+                 "Content-Type": content_type})
+    urllib.request.urlopen(req).read()
+
+
+def upload_tree(local_root: Path, prefix: str, force: bool = False,
+                bucket: str = BUCKET) -> tuple[int, int, int]:
+    """Upload every file under local_root into `<prefix>/<relative path>`.
+
+    Returns (uploaded, skipped, total_bytes_uploaded).
+    """
+    auth = FirebaseCliAuth()
+    existing = list_objects(auth, prefix, bucket)
+    uploaded = skipped = total_bytes = 0
+    for f in sorted(p for p in local_root.rglob("*") if p.is_file()):
+        rel = f.relative_to(local_root).as_posix()
+        obj = f"{prefix.rstrip('/')}/{rel}"
+        if not force and obj in existing and existing[obj] == f.stat().st_size:
+            skipped += 1
+            continue
+        ct = "audio/mpeg" if f.suffix == ".mp3" else "application/octet-stream"
+        upload_file(auth, f, obj, ct, bucket)
+        uploaded += 1
+        total_bytes += f.stat().st_size
+    return uploaded, skipped, total_bytes

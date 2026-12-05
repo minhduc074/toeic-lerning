@@ -42,6 +42,13 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
   nếu không gặp lỗi "Could not close incremental caches ... class-fq-name-to-source.tab".
 - Emulator `merge_dev35` (Android 15, Play Store) chạy được: `flutter run -d emulator-5554`.
 
+
+## Tools CLI (chạy từ tools/)
+- `.venv/Scripts/python.exe -m toeic_tools.cli ingest-audio --tests t01,t02` — re-encode clip de-mau → 64k mono + manifest vào `data/de-mau-build/` (gitignored)
+- `.venv/Scripts/python.exe -m toeic_tools.cli upload-audio --tests t01,t02,t03` — upload lên Storage `audio/tXX/pY/qZZZ(-ZZZ).mp3`, idempotent (skip file trùng size)
+- Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.
+- Đã upload: T01–T03 (162 clip, 61 MB). T04–T10 chờ extract xong mới upload.
+
 ## Môi trường (đã cài ở M0)
 
 - Flutter 3.50.2 / Dart 3.14.2, Android SDK, JDK 21, Python 3.10, Node 24, ffmpeg 9.1, git.
