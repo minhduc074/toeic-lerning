@@ -1,0 +1,68 @@
+# M3 extract-pdf — thiết kế chi tiết + tiến độ
+
+> File này là nguồn truth cho pipeline trích xuất. Cập nhật khi làm xong mỗi bước.
+
+## Cấu trúc PDF đã xác minh (bằng mắt, qua data/inspect/*.png)
+
+### Chung
+- Sách Hàn Quốc, ETS 2026, 10 đề. Trang scan 612x792pt, không text layer.
+- Mỗi đề trong mỗi PDF bắt đầu bằng trang bìa: chữ lớn "LC/RC 기출 TEST NN".
+- Tab lề phải ghi "TEST n", số trang in dưới đáy dạng "TEST 1  21" (listening) hoặc số trang thuần (transcript/reading bắt đầu từ 20).
+- **Đánh số câu hỏi: listening 1-100, reading 101-200** (P5 bắt đầu câu 101).
+
+### LISTENING ETS 2026.pdf (144 trang, ~14.4 trang/đề)
+- p+0: bìa "LC 기출 TEST NN"
+- p+1: hướng dẫn + ảnh VÍ DỤ (bỏ qua)
+- p+2..p+4: **P1 photos** — 2 ảnh lớn mỗi trang, đánh số "1.".."6." ở góc trên trái ảnh. Ảnh chiếm phần lớn trang.
+- tiếp theo: P2 directions + số câu 7-31 (không nội dung — audio only)
+- P3/P4: câu hỏi in + 4 options (A)-(D) mỗi câu, 3 câu/bộ chung audio. P3 q32-70, P4 q71-100.
+
+### TRANSCRIPT.pdf (296 trang)
+- **Trang 1-3 (0-indexed: p1,p2 + có thể p3): BẢNG ĐÁP ÁN LISTENING cả 10 đề** — panel "기출 TEST n", grid `N (X)` 5 cột, 100 câu/đề. p1 = TEST 1-4, p2 = TEST 5-8, TEST 9-10 chưa xác minh (có thể p3 hoặc cùng trang).
+- Trang transcript body: mỗi câu hỏi in lại EN Q+options, **đáp án đúng tô màu đỏ/hồng**, kèm dịch Hàn + 해설 (giải thích) + 어휘 (từ vựng) + khung script có superscript số câu (vd ⁸⁹I've scheduled...). Phức tạp, trộn Hàn-Anh.
+- **QUYẾT ĐỊNH: MVP bỏ qua trích transcript body.** Lấy đáp án từ bảng key (sạch, rẻ). Transcript/explain bổ sung sau (M7 hoặc dùng LLM sinh).
+
+### READING ETS 2026.pdf (304 trang, ~30 trang/đề)
+- Bìa "RC 기출 TEST NN", rồi READING TEST directions + PART 5 directions.
+- P5 (101-130): **2 cột, 4 câu/cột = 8 câu/trang**, format `NNN. câu hỏi ------` + (A)-(D) xuống dòng. ~4 trang.
+- P6 (131-146): 4 đoạn × 4 câu, đoạn văn có chỗ trống đánh số.
+- P7 (147-200): đoạn đọc single/multi + câu hỏi.
+- **CHƯA XÁC MINH: vị trí đáp án reading** — có thể cuối mỗi đề trong READING pdf, hoặc không có (nếu không có thì phải parse trang giải thích hoặc dùng LLM suy luận — KHÔNG ưu tiên). Cần kiểm tra các trang cuối pdf (p290-303).
+
+## Thiết kế pipeline
+
+```
+extract-keys    → vision đọc 2-3 trang bảng đáp án → answers_listening.json (10 đề × 100 câu)
+extract-listen  → per test: P1 bbox ảnh (3 trang) + P3/P4 questions (~9-10 trang) → listening_tXX.json + crops images/tXX/p1/q00N.jpg
+extract-read    → per test: P5/P6/P7 (~29 trang) → reading_tXX.json
+merge-validate  → ghép answers + questions thành questionGroups docs, validate schema → build/firestore/tXX/*.json
+import          → ghi Firestore questionGroups (status draft) + upload ảnh P1
+```
+
+### Nguyên tắc
+- **Checkpoint per page**: mỗi trang trích xong ghi `data/extract/<test>/<pdf>_pNNN.json` — resume được, không bao giờ trích lại trang đã có.
+- Vision prompt yêu cầu JSON thuần, retry 2 lần (config.toml llm.max_retries).
+- Bbox ảnh P1: vision trả tọa độ PIXEL trên ảnh render 150dpi → crop từ bản 300dpi (scale x2).
+- Validate pydantic strict: số câu đủ, option đủ A-D, answer ∈ ABCD, q_no đúng dải part.
+- Chạy tuần tự từng trang (8GB VRAM, 1 model). Ước ~30-60s/trang warm.
+
+## Tiến độ
+- [x] Khảo sát cấu trúc PDF (file này)
+- [~] extract-keys: code xong, đang test. LƯU Ý: trang key quá dày cho 1 call → crop quadrant (2x2), mỗi panel 1 đề. Ground truth TEST1: q1=B q2=D q50=C q100=A (đối chiếu ảnh data/inspect/tra_p001.png)
+- [ ] Xác minh vị trí đáp án reading
+- [ ] extract-listen T01
+- [ ] extract-read T01
+- [ ] merge + validate + import T01
+- [ ] T02, T03
+
+## Quyết định dở dang / mở
+- Transcript body + giải thích Hàn→Việt: để sau (M7 explain bằng LLM).
+- P2: không cần trích gì ngoài đáp án (audio-only). Câu hỏi P2 trong app chỉ là audio.
+
+## Notes cho session tiếp theo (context compaction)
+- Code đã viết: toeic_tools/ollama_client.py (vision_json+checkpoint), extract_keys.py, extract_listen.py, extract_read.py, merge_import.py, cli.py commands extract-keys/extract-test.
+- CHƯA TEST gì ngoài extract-keys. Các module listen/read/merge chưa chạy lần nào — expect bugs.
+- vision ~30-60s+/trang output dài; ước 1.5-2.5h/đề cho full extract. Chạy nền được.
+- Chưa xác minh: đáp án reading nằm đâu (probe_reading_keys quét 30 trang cuối — chưa chạy).
+- Sau khi extract xong T01: merge_import.build_groups + validate + firestore_write (REST PATCH, qua gauth).
+- Ảnh P1 crop vào data/de-mau-build/images/tXX/p1/qNNN.jpg — cần upload lên images/tXX/p1/ (storage_io.upload_tree).

@@ -69,5 +69,56 @@ def upload_audio_cmd(
     console.print("note: each upload is a class A operation "
                   "(free quota 5k/day on Blaze)")
 
+
+
+@app.command("extract-keys")
+def extract_keys_cmd(
+    out_dir: Path = typer.Option(REPO / "data" / "extract"),
+) -> None:
+    """Extract listening answer keys for all 10 tests (2-3 vision calls)."""
+    from .extract_keys import extract_answer_keys
+    keys = extract_answer_keys(REPO / "de-mau" / "LISTENING" / "TRANSCRIPT.pdf", out_dir)
+    import json as j
+    (out_dir / "answers_listening.json").write_text(
+        j.dumps({str(k): v for k, v in sorted(keys.items())}, indent=1), encoding="utf-8")
+    for t in sorted(keys):
+        console.print(f"test {t}: {len(keys[t])} answers")
+
+
+@app.command("extract-test")
+def extract_test_cmd(
+    test: str = typer.Argument(..., help="e.g. t01"),
+    out_dir: Path = typer.Option(REPO / "data" / "extract"),
+) -> None:
+    """Extract one test: listening questions + P1 photos + reading."""
+    import json as j
+    from .extract_listen import probe_covers, extract_p1_photos, extract_questions_range
+    from .extract_read import probe_read_covers, extract_reading_test
+    n = int(test[1:])
+    lis_pdf = REPO / "de-mau" / "LISTENING" / "LISTENING ETS 2026.pdf"
+    rea_pdf = REPO / "de-mau" / "READING" / "READING ETS 2026.pdf"
+    covers = probe_covers(lis_pdf, out_dir)
+    nxt = covers.get(n + 1, 10**9)
+    end = min(nxt, pymupdf_page_count(lis_pdf))
+    console.print(f"[cyan]listening covers: test {n} at page {covers[n]}, end {end}")
+    photos = extract_p1_photos(lis_pdf, n, covers[n], end, out_dir, REPO / "data" / "de-mau-build" / "images")
+    console.print(f"p1 photos: {len(photos)}")
+    qs = extract_questions_range(lis_pdf, n, covers[n], end, out_dir)
+    console.print(f"listening questions extracted: {len(qs)}")
+    (out_dir / f"listen_q_t{n:02d}.json").write_text(j.dumps(qs, ensure_ascii=False, indent=1), encoding="utf-8")
+    rcovers = probe_read_covers(rea_pdf, out_dir)
+    rend = rcovers.get(n + 1, 10**9)
+    rd = extract_reading_test(rea_pdf, n, rcovers[n], min(rend, pymupdf_page_count(rea_pdf)), out_dir)
+    console.print(f"reading: {len(rd['questions'])} questions, {len(rd['passages'])} passages")
+    (out_dir / f"read_t{n:02d}.json").write_text(j.dumps(rd, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def pymupdf_page_count(p: Path) -> int:
+    import pymupdf
+    d = pymupdf.open(str(p))
+    c = d.page_count
+    d.close()
+    return c
+
 if __name__ == "__main__":
     app()
