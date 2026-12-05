@@ -150,21 +150,26 @@ def import_test_cmd(
     groups = build_groups(test, answers, questions, [], read_data, read_answers)
     wanted = {int(p) for p in parts.split(",") if p.strip()}
     groups = [(k, g) for k, g in groups if g["part"] in wanted]
-    problems = validate_groups(groups)
-    if problems:
-        console.print(f"[red]{len(problems)} validation problems:[/]")
-        for p in problems[:10]:
-            console.print(f"  {p}")
-        if not typer.confirm("import anyway?"):
-            raise typer.Exit(1)
+    # validate per group: skip invalid ones instead of aborting everything
+    good, bad = [], []
+    for key, g in groups:
+        probs = validate_groups([(key, g)])
+        if probs:
+            bad.append((key, probs))
+        else:
+            good.append((key, g))
+    if bad:
+        console.print(f"[yellow]skipping {len(bad)} invalid groups:[/]")
+        for key, probs in bad[:8]:
+            console.print(f"  {key}: {probs[0]}")
     auth = FirebaseCliAuth()
     ok = 0
-    for key, g in groups:
+    for key, g in good:
         if publish:
             g["status"] = "published"
         firestore_write(f"questionGroups/{key}", g, auth)
         ok += 1
-    console.print(f"[green]imported {ok} groups for {test} parts {sorted(wanted)}[/]")
+    console.print(f"[green]imported {ok}/{len(groups)} groups for {test} parts {sorted(wanted)}[/]")
 
 if __name__ == "__main__":
     app()

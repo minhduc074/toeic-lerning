@@ -7,6 +7,7 @@ import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
+import 'passage_widgets.dart';
 import 'session_controller.dart';
 
 /// Unified listening practice screen (P1–P4). Reading parts land in M5.
@@ -93,22 +94,48 @@ class _GroupBody extends ConsumerWidget {
     final s = ref.watch(sessionControllerProvider)!;
     final testMode = s.mode == SessionMode.test;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (group.imagePaths.isNotEmpty) _GroupImage(path: group.imagePaths.first),
-        if (group.hasAudio)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: _AudioLoader(
-                storagePath: group.audioPath!, limitOnePlay: testMode),
-          ),
-        for (final q in group.questions) ...[
-          _QuestionTile(group: group, question: q),
-          const SizedBox(height: 16),
-        ],
+    final media = <Widget>[
+      if (group.imagePaths.isNotEmpty) _GroupImage(path: group.imagePaths.first),
+      if (group.hasAudio)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: _AudioLoader(
+              storagePath: group.audioPath!, limitOnePlay: testMode),
+        ),
+      for (final p in group.passages)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: PassageCard(passage: p),
+        ),
+    ];
+    final questionTiles = <Widget>[
+      for (final q in group.questions) ...[
+        _QuestionTile(group: group, question: q),
+        const SizedBox(height: 16),
       ],
-    );
+    ];
+
+    // Wide layout: passages fixed on the left, questions scroll on the right.
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth >= 840 && group.passages.isNotEmpty) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: ListView(padding: const EdgeInsets.all(16), children: media),
+            ),
+            Expanded(
+              child: ListView(
+                  padding: const EdgeInsets.all(16), children: questionTiles),
+            ),
+          ],
+        );
+      }
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [...media, ...questionTiles],
+      );
+    });
   }
 }
 
