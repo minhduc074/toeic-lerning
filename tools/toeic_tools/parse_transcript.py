@@ -22,8 +22,30 @@ HANGUL_RE = re.compile(r"[가-힯ㄱ-ㆎ]")
 GROUPHDR_RE = re.compile(r"^(\d{2})\s*[-–]\s*([\d,.]{2,5})\s+\S")
 BARENUM_RE = re.compile(r"^(\d{1,2})$")
 OPT_RE = re.compile(r"^\(([A-D])\)\s*(.+)$")
-SPEAKER_RE = re.compile(r"^(W|M1|M2|M)(-[A-Z][a-z])?(?:\s+(.*))?$")
+SPEAKER_RE = re.compile(r"^(W1|W2|W|M1|M2|M)(-[A-Z][a-z])?(?:\s+(.*))?$")
 ACCENTLINE_RE = re.compile(r"^[^a-z()]{0,4}[WM]-[A-Z][a-z](\s*/\s*[WM]-[A-Z][a-z])?\s*$")
+
+# Small red question-reference numbers are much harder for OCR than the
+# surrounding transcript.  The same few digit substitutions recur in the line
+# cache (8/6, 9/5, 9/0, ...), so fused references are allowed one of those
+# substitutions -- but never an arbitrary rewrite of a real-world number.
+_OCR_DIGIT_PAIRS = {
+    frozenset(pair) for pair in (
+        "06", "08", "09", "29", "35", "58", "59", "68", "69", "89",
+    )
+}
+_REF_LIST_RE = re.compile(r"(?<![\w$])((\d{1,3})([.,])\s*(\d{1,3}))(?=[A-Za-z’'])")
+_OCR_I_APOS_RE = re.compile(r"(?<![\w.])(\d{3,4})(?=['’](?:ll|re|ve|d|m)\b)", re.IGNORECASE)
+_OCR_I_SPACE_RE = re.compile(r"(?<![\w.])(\d{3,4})(?=\s+[a-z])")
+_SEPARATED_OCR_I_RE = re.compile(r"(?<![\w.])(\d{2,3})\s+1(?=\s+[a-z])")
+_BRACE7_QREF_RE = re.compile(r"(?<!\w)\{(\d)(?=[A-Za-z])")
+_FUSED_NUM_RE = re.compile(r"(?<![\w])(\d{1,4})(?=[A-Za-z’'])")
+_STANDALONE_NUM_RE = re.compile(r"(?<![\w.,:$%/-])(\d{2,3})(?=\s|$)")
+_DECIMAL_SPACE_RE = re.compile(r"(?<![\w])(\$?\d+\.\d{1,2})(?=[a-z])")
+_ORDINAL_SUFFIXES = {"st", "nd", "rd", "th"}
+# Deliberately exclude in/am/pm here: those are common English words, and
+# treating them as units would preserve real superscript noise.
+_UNIT_SUFFIXES = {"kg", "km", "cm", "mm", "ml", "lb", "oz", "ft"}
 
 
 def is_hangul(text: str) -> bool:
@@ -43,18 +65,232 @@ def linearize(lines_dir: Path, start: int, end: int) -> list[dict]:
     return out
 
 
+def _qstrings(qnums) -> list[str]:
+    return sorted((str(n) for n in qnums), key=len, reverse=True)
+
+
+def _fuzzy_qnum_match(token: str, qnum: str) -> bool:
+    """True when token is qnum with one plausible superscript-OCR error."""
+    if len(token) != len(qnum):
+        return False
+    if len(token) == 2 and token == qnum[::-1]:
+        return True
+    mismatches = [(a, b) for a, b in zip(token, qnum) if a != b]
+    return (len(mismatches) == 1
+            and frozenset(mismatches[0]) in _OCR_DIGIT_PAIRS)
+
+
+def _best_qnum(token: str, qstrings: list[str]) -> tuple[str, int]:
+    """Return (matching question number, strength): 2 exact, 1 OCR-fuzzy."""
+    if token in qstrings:
+        return token, 2
+    for q in qstrings:
+        if _fuzzy_qnum_match(token, q):
+            return q, 1
+    return "", 0
+
+
+def _qnum_strength(token: str, qstrings: list[str]) -> int:
+    return _best_qnum(token, qstrings)[1]
+
+
+def _split_ocred_i(digits: str, qstrings: list[str]) -> str:
+    """Split `<qref>1` where OCR read pronoun I as digit 1.
+
+    Examples: 401'll => 40 + I'll; 551 can => 55 + I can.  The returned
+    prefix may itself be fuzzy because the superscript digits are small.
+    """
+    if len(digits) >= 3 and digits.endswith("1"):
+        prefix = digits[:-1]
+        if _qnum_strength(prefix, qstrings):
+            return prefix
+    return ""
+
+
+def _cluster_has_reference(digits: str, qstrings: list[str]) -> bool:
+    """Whether a longer digit cluster plausibly contains a question reference.
+
+    OCR sometimes splits or adds a digit in the tiny red superscript (for
+    example 652 for printed 82).  This is only used for directly fused text,
+    never for standalone numbers.
+    """
+    if _qnum_strength(digits, qstrings):
+        return True
+    if len(digits) < 3:
+        return False
+    for width in (2, 3):
+        if len(digits) <= width:
+            continue
+        if (_qnum_strength(digits[:width], qstrings)
+                or _qnum_strength(digits[-width:], qstrings)):
+            return True
+    return False
+
+
+def _protected_numeric_suffix(text: str, pos: int) -> bool:
+    """True for digit+letter forms that are real notation, not fused prose."""
+    wm = re.match(r"[A-Za-z]+", text[pos:])
+    suffix = wm.group(0) if wm else ""
+    end = pos + len(suffix)
+    low = suffix.lower()
+    if low in _ORDINAL_SUFFIXES or low in _UNIT_SUFFIXES:
+        return True
+    if end < len(text) and text[end].isdigit():
+        return True  # alphanumeric code such as 62H5
+    # Apartment/model suffixes such as 35B are legitimate.  A and I are not
+    # protected: they are English words and occur in the OCR noise itself.
+    if (len(suffix) == 1 and suffix.isupper() and suffix not in {"A", "I"}
+            and (end == len(text) or not text[end].isalnum())):
+        return True
+    return False
+
+
+def _strip_reference_lists(text: str, qstrings: list[str]) -> str:
+    """Strip comma-separated reference lists such as printed `86,87the`.
+
+    OCR often renders the comma as a period, making the result look like a
+    decimal number (86.57the).  Both numeric parts must decode to question
+    numbers in this group, and at least one must be exact; consequently a
+    normal price/decimal is left alone unless it coincides very closely with
+    the group's reference numbers.
+    """
+    def repl(m: re.Match) -> str:
+        left, right = m.group(2), m.group(4)
+        qleft, sleft = _best_qnum(left, qstrings)
+        qright, sright = _best_qnum(right, qstrings)
+        if sleft and sright and (sleft == 2 or sright == 2) and qleft != qright:
+            return ""
+        return m.group(0)
+
+    return _REF_LIST_RE.sub(repl, text)
+
+
+def _restore_ocred_pronouns(text: str, qstrings: list[str]) -> str:
+    """Restore capital I that OCR merged into a question number as digit 1."""
+    def repl_attached(m: re.Match) -> str:
+        return "I" if _split_ocred_i(m.group(1), qstrings) else m.group(0)
+
+    def repl_separated(m: re.Match) -> str:
+        # Example: printed `61 I offer` OCR'd as `61 1 offer`.
+        return "I" if _qnum_strength(m.group(1), qstrings) else m.group(0)
+
+    text = _OCR_I_APOS_RE.sub(repl_attached, text)
+    text = _OCR_I_SPACE_RE.sub(repl_attached, text)
+    return _SEPARATED_OCR_I_RE.sub(repl_separated, text)
+
+
+def _strip_symbolic_start_reference(text: str, qstrings: list[str]) -> str:
+    """Handle OCR reading a turn-initial superscript as $/§/£ + digits.
+
+    This deliberately applies only at the start of a speaker turn.  Ordinary
+    currency amounts elsewhere are never stripped.
+    """
+    m = re.match(r"^([$§£])(\s?)(\d{1,3})(?=(\s|[A-Za-z’']))", text)
+    if not m:
+        return text
+    digits = m.group(3)
+    end = m.end(3)
+    fused = end < len(text) and (text[end].isalpha() or text[end] in "'’")
+    strength = _qnum_strength(digits, qstrings)
+    # A currency amount is not normally glued directly to the next word; at
+    # turn start that shape is overwhelmingly a mangled superscript.  With a
+    # space after the symbol ($ 61), require the digits to decode as a qref.
+    if (fused and 1 <= int(digits) <= 100) or (m.group(2) and strength):
+        return text[end:]
+    return text
+
+
+def _strip_fused_references(text: str, qstrings: list[str]) -> str:
+    """Strip qref digits glued directly to the following word/contraction."""
+    out: list[str] = []
+    last = 0
+    for m in _FUSED_NUM_RE.finditer(text):
+        digits = m.group(1)
+        start = m.start()
+        if start and text[start - 1] in ".,:/$%§£-":
+            continue
+        if _protected_numeric_suffix(text, m.end()):
+            continue
+
+        strip = bool(_qnum_strength(digits, qstrings))
+        if not strip and len(digits) == 1 and text[m.end():m.end() + 1] == "I":
+            # Occasionally one digit of a two-digit superscript disappears
+            # entirely (9I for printed 79I).  Only accept this for the pronoun
+            # I, where a bare digit followed by I is not plausible English.
+            strip = any(len(q) == 2 and q.endswith(digits) for q in qstrings)
+        if not strip and len(digits) >= 3 and _cluster_has_reference(digits, qstrings):
+            wm = re.match(r"[A-Za-z]+", text[m.end():])
+            suffix = wm.group(0) if wm else ""
+            # Longer clusters are uncertain; use them only for uppercase
+            # continuations and apostrophe contractions (652I'd, 257Unfortunately).
+            strip = not suffix or suffix[:1].isupper()
+        if not strip:
+            continue
+        out.append(text[last:start])
+        last = m.end()
+    if last == 0:
+        return text
+    out.append(text[last:])
+    return "".join(out)
+
+
+def _strip_standalone_exact_references(text: str, qstrings: list[str]) -> str:
+    """Legacy exact-qnum cleanup, extended to the start of a speaker turn.
+
+    The numeric token must be the complete token (not part of a decimal, time,
+    date, phone number, or currency amount).  Inexact standalone numbers are
+    deliberately left alone: without direct fusion they are too ambiguous.
+    """
+    def repl(m: re.Match) -> str:
+        return "" if m.group(1) in qstrings else m.group(0)
+
+    return _STANDALONE_NUM_RE.sub(repl, text)
+
+
 def clean_superscripts(text: str, qnums) -> str:
-    """Strip inline answer-marker superscript digits OCR glued into words."""
-    text = re.sub(r"[$§£]\s?\d{1,3}\s*", " ", text)
-    lo, hi = qnums.start, qnums.stop - 1
+    """Strip inline question-reference superscripts OCR glued into prose.
 
-    def ok(m):
-        n = int(m.group(1))
-        return "" if lo <= n <= hi else m.group(1)
+    The conservative order is important: first decode multi-number reference
+    lists and qref+`1` pronoun fusions, then remove directly fused reference
+    digits.  Fuzzy matches are accepted only when the digits are fused to
+    prose; standalone fuzzy numbers may be real quantities and are preserved.
+    """
+    qstrings = _qstrings(qnums)
 
-    text = re.sub(r"(?<![\d.])(\d{2})(?=[A-Za-z])", ok, text)
-    text = re.sub(r"(?<=\s)(\d{2})(?=\s)", ok, text)
+    def brace7(m: re.Match) -> str:
+        return "" if _qnum_strength("7" + m.group(1), qstrings) else m.group(0)
+
+    text = _BRACE7_QREF_RE.sub(brace7, text)
+    text = _strip_reference_lists(text, qstrings)
+    text = _restore_ocred_pronouns(text, qstrings)
+    text = _strip_symbolic_start_reference(text, qstrings)
+    text = _strip_fused_references(text, qstrings)
+    text = _strip_standalone_exact_references(text, qstrings)
+    # If a genuine decimal did survive but lost its following space, repair
+    # the spacing without deleting any of the number itself.
+    text = _DECIMAL_SPACE_RE.sub(r"\1 ", text)
     return re.sub(r"\s{2,}", " ", text).strip()
+
+
+def unfold_fused_speaker_line(text: str) -> str:
+    """Insert the missing space in `W257...` / `M1$99...` speaker lines.
+
+    In three-speaker conversations the printed labels include W1/W2.  OCR can
+    glue the following superscript question reference (or its currency-symbol
+    misread) directly to that label.  Treating the prefix as a speaker here
+    lets clean_superscripts judge the digits in the right context; ordinary
+    lines are unchanged.
+    """
+    for spk in ("W1", "W2", "M1", "M2", "W", "M"):
+        if not text.startswith(spk):
+            continue
+        rest = text[len(spk):]
+        if not rest or rest[0].isspace():
+            return text
+        if re.match(r"(?:[$§£]\s?)?\d{1,3}(?=[\sA-Za-z’'])", rest):
+            return f"{spk} {rest}"
+        return text
+    return text
 
 
 def parse_transcript_test(lines: list[dict]) -> dict:
@@ -121,7 +357,7 @@ def capture_conversation(lines, i, qrange) -> tuple[str, int]:
     n = len(lines)
     skipped = 0
     while i < n:
-        t = lines[i]["text"]
+        t = unfold_fused_speaker_line(lines[i]["text"])
         if is_hangul(t):
             if not out and skipped < 6 and not HANGUL_RE.search(t[:1]):
                 pass  # fall through to speaker check below (e.g. korean junk)
@@ -139,7 +375,7 @@ def capture_conversation(lines, i, qrange) -> tuple[str, int]:
                 break
             i += 1
             continue
-        if sm and sm.group(1) in ("W", "M", "M1", "M2") and len(t) < 200:
+        if sm and sm.group(1) in ("W", "W1", "W2", "M", "M1", "M2") and len(t) < 200:
             spk, rest = sm.group(1), (sm.group(3) or "").strip()
             if not rest:
                 pending = spk
@@ -167,7 +403,12 @@ def capture_conversation(lines, i, qrange) -> tuple[str, int]:
             merged[-1] += " " + ln.split(":", 1)[1].strip()
         else:
             merged.append(ln)
-    return "\n".join(merged), i
+    # Run once more after physical OCR lines have been joined.  In particular,
+    # a qref+misread-I token can be at the end of one OCR line while its verb
+    # starts the next (`331` / `tried` => q33 + `I tried`).  The cleaner still
+    # requires the following lowercase word, so this does not make numeric
+    # matching any broader than the same-line case.
+    return clean_superscripts("\n".join(merged), qrange), i
 
 
 def capture_p12(lines, i) -> tuple[dict | None, int]:
