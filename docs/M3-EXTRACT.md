@@ -60,9 +60,11 @@ import          → ghi Firestore questionGroups (status draft) + upload ảnh P
 - P2: không cần trích gì ngoài đáp án (audio-only). Câu hỏi P2 trong app chỉ là audio.
 
 ## Notes cho session tiếp theo (context compaction)
-- Code đã viết: toeic_tools/ollama_client.py (vision_json+checkpoint), extract_keys.py, extract_listen.py, extract_read.py, merge_import.py, cli.py commands extract-keys/extract-test.
-- CHƯA TEST gì ngoài extract-keys. Các module listen/read/merge chưa chạy lần nào — expect bugs.
-- vision ~30-60s+/trang output dài; ước 1.5-2.5h/đề cho full extract. Chạy nền được.
-- Chưa xác minh: đáp án reading nằm đâu (probe_reading_keys quét 30 trang cuối — chưa chạy).
-- Sau khi extract xong T01: merge_import.build_groups + validate + firestore_write (REST PATCH, qua gauth).
-- Ảnh P1 crop vào data/de-mau-build/images/tXX/p1/qNNN.jpg — cần upload lên images/tXX/p1/ (storage_io.upload_tree).
+- extract-keys ĐÃ VERIFY: TEST1-4 đủ 100/100 đáp án, khớp ground truth. Cache tại data/extract/keys/.
+- ĐANG CHẠY NỀN: extract-test t01 (shell log: data/extract_t01.log). Checkpoint per trang trong data/extract/listen/t01/ + read/t01/ + probe/. Nếu process chết cứ chạy lại `python -m toeic_tools.cli extract-test t01` từ tools/ — resume tự động.
+- merge_import.py + import chưa chạy lần nào — expect bugs. Sau khi extract xong: build_groups(test, answers, listen_qs, photos, read_data, read_answers) → validate_groups → firestore_write('questionGroups/<id>', fields).
+- answers_listening.json CHƯA được ghi (extract-keys test chạy trực tiếp không qua CLI). Cần chạy lại extract-keys qua CLI hoặc đọc cache keys_p001_*.json.
+- Chưa xác minh: đáp án reading nằm đâu (probe_reading_keys quét 30 trang cuối READING pdf — chưa chạy). Nếu không có, fallback: trang giải thích reading (nếu có trong pdf) hoặc hỏi user.
+- Ảnh P1 crop vào data/de-mau-build/images/tXX/p1/qNNN.jpg — upload lên images/tXX/p1/ bằng storage_io.upload_tree.
+- Tốc độ vision: ~2 phút/panel key dày; trang câu hỏi có thể 1-3 phút. Full test ~1.5-2.5h. RTX 4060 chạy liên tục được.
+- M4 chưa bắt đầu: cần viết session setup, random algorithm (docs/DESIGN.md §6), player just_audio, màn P1-P4, result. Models freezed đã sẵn sàng (QuestionGroup.fromDoc).
