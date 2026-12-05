@@ -17,19 +17,21 @@ import pymupdf
 from .extract_keys import render_page
 from .ollama_client import vision_json, run_cached
 
-READ_PROMPT = """This scanned TOEIC reading page contains questions numbered 101-200.
-Extract ALL content into JSON:
+READ_PROMPT = """This scanned page is from the reading section of a TOEIC test (questions numbered 101-200).
+Extract all reading passages and all numbered questions on the page into JSON:
 {
- "passages": [{"ref": "151-152" or null, "type": "e-mail|article|notice|advertisement|chat|letter|other",
+ "passages": [{"ref": "147-148" or null, "type": "e-mail|article|notice|advertisement|chat|letter|other",
    "title": "...", "body": "full passage text with blanks like '-------' or '(131)' kept inline"}],
- "questions": [{"no": 151, "prompt": "...", "options": {"A": "..", "B": "..", "C": "..", "D": ".."},
+ "questions": [{"no": 147, "prompt": "...", "options": {"A": "..", "B": "..", "C": "..", "D": ".."},
    "blank": false}]
 }
 Rules:
-- 'ref' is the question range in the header 'Questions 151-152 refer to the following ...' (null if none).
+- 'ref' is the question range in the header 'Questions 147-148 refer to the following ...' (null if none).
+- A page may contain multiple passages (e.g. an article AND an e-mail box); extract every one.
+- Questions may be arranged in two columns; extract them all.
 - P5 questions (101-130) are standalone sentences with a blank shown as dashes: keep the dashes in 'prompt'; no passage.
-- For P6, the passage body contains numbered blanks like '(131)'; matching questions offer word/phrase options OR sentence-insertion — set blank=true for P6 questions.
-- Exact English text; numbers as ints; JSON only; ignore directions boxes."""
+- For P6, the passage body contains numbered blanks like '(131)'; matching questions offer word/phrase options OR sentence-insertion - set blank=true for P6 questions.
+- Exact English text; numbers as ints; output JSON only."""
 
 ANSWER_KEY_PROBE = """Does this scanned page contain answer-key tables for a TOEIC READING test
 (numbers 101-200 each with a letter A-D, possibly in grids/panels, Korean titles)?

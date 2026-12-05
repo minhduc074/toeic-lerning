@@ -8,7 +8,7 @@ from pathlib import Path
 
 import ollama
 
-VISION_MODEL = "qwen3-vl:8b"
+VISION_MODEL = "qwen3-vl:4b-instruct"
 TEXT_MODEL = "qwen3:8b"
 
 
