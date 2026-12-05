@@ -20,7 +20,7 @@
 ### TRANSCRIPT.pdf (296 trang)
 - **Trang 1-3 (0-indexed: p1,p2 + có thể p3): BẢNG ĐÁP ÁN LISTENING cả 10 đề** — panel "기출 TEST n", grid `N (X)` 5 cột, 100 câu/đề. p1 = TEST 1-4, p2 = TEST 5-8, TEST 9-10 chưa xác minh (có thể p3 hoặc cùng trang).
 - Trang transcript body: mỗi câu hỏi in lại EN Q+options, **đáp án đúng tô màu đỏ/hồng**, kèm dịch Hàn + 해설 (giải thích) + 어휘 (từ vựng) + khung script có superscript số câu (vd ⁸⁹I've scheduled...). Phức tạp, trộn Hàn-Anh.
-- **QUYẾT ĐỊNH: MVP bỏ qua trích transcript body.** Lấy đáp án từ bảng key (sạch, rẻ). Transcript/explain bổ sung sau (M7 hoặc dùng LLM sinh).
+- **QUYẾT ĐỊNH: MVP bỏ qua trích transcript body.** Lấy đáp án từ bảng key (sạch, rẻ). Transcript/explain bổ sung ở M7 theo DESIGN §7.5/§8.5 — nguồn chính là Whisper trên clip + LLM dịch/giải thích song ngữ, không cần parse các trang trộn Hàn–Anh trong MVP.
 
 ### READING ETS 2026.pdf (304 trang, ~30 trang/đề)
 - Bìa "RC 기출 TEST NN", rồi READING TEST directions + PART 5 directions.
@@ -56,8 +56,8 @@ import          → ghi Firestore questionGroups (status draft) + upload ảnh P
 - [ ] T02, T03
 
 ## Quyết định dở dang / mở
-- Transcript body + giải thích Hàn→Việt: để sau (M7 explain bằng LLM).
-- P2: không cần trích gì ngoài đáp án (audio-only). Câu hỏi P2 trong app chỉ là audio.
+- Transcript body + giải thích Hàn→Việt: để sau; M7 dùng pipeline explain song ngữ đã thiết kế ở DESIGN §7.5/§8.5.
+- P2: MVP không cần trích gì ngoài đáp án (audio-only); transcript P2 ở M7 sinh từ audio bằng Whisper, không lấy từ PDF scan.
 
 ## Notes cho session tiếp theo (context compaction)
 - extract-keys ĐÃ VERIFY: TEST1-4 đủ 100/100 đáp án, khớp ground truth. Cache tại data/extract/keys/.

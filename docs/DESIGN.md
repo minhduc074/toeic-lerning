@@ -98,13 +98,17 @@ questionGroups/{groupId}                 # groupId = "<testId>_p<part>_q<start>"
   audioPath?: "audio/ets24_t01/p3/q032-034.mp3"
   imagePaths: ["images/ets24_t01/p3/q062-064.png"]
   passages: [{ type: "email"|"article"|"notice"|..., title?, body /*markdown*/ }]
-  transcript?: "W: Hi, I'm calling about..."
+  transcript?: "W: Hi, I'm calling about..."   # script EN (P1–P4)
+  transcriptVi?: "W: Chào, tôi gọi để..."       # bản dịch VI, cùng ngắt đoạn/speaker với transcript
+  explanationStatus?: "draft" | "reviewed"      # absent = chưa sinh; learner chỉ hiện khi reviewed
+  explanationModel?: "qwen3:8b"
+  explanationUpdatedAt
   questions: [                            # embed (≤5) → 1 read / group
     { no: 32,
       prompt: "What are the speakers discussing?",      # P1/P2: rỗng (chỉ nghe)
       options: [{ key: "A", text: "..." }, ...],        # P1/P2: text từ transcript, ẩn tới khi trả lời
       answer: "B",
-      explanation?: "...", explanationVi?: "...",
+      explanation?: "...", explanationVi?: "...",       # EN/VI; phạm vi theo part xem §8.5
       vocab?: [{ word, meaningVi }],
       tags: ["inference", "grammar:tense"] }
   ]
@@ -194,7 +198,7 @@ finishSession (transaction / batch):
 |---|---|---|
 | Số lượng | 5 / 10 / 20 / 30 câu | 3 / 5 / 10 bộ |
 
-- Mode: **Practice** (hiện đáp án + giải thích ngay sau mỗi câu/bộ) | **Test** (đếm giờ, chấm cuối; audio chỉ phát 1 lần, khoá tua).
+- Mode: **Practice** (hiện đáp án ngay sau mỗi câu/bộ; transcript/giải thích chỉ mở khi user bấm) | **Test** (đếm giờ, chấm cuối; audio chỉ phát 1 lần, khoá tua).
 - Nguồn: **Mới** | **Trộn** | **Câu sai**.
 - Ghi chú: đáp án nằm trong doc mà client đọc được — chấp nhận được cho app tự học.
 
@@ -212,7 +216,7 @@ python -m toeic_tools merge        --test-id t01
 python -m toeic_tools validate     --test-id t01
 python -m toeic_tools import       --test-id t01 --project <dev|prod> [--publish]
 python -m toeic_tools generate     --part 5 --count 50 [--tags grammar:tense] [--difficulty 3]
-python -m toeic_tools explain      --test-id t01 | --status draft     # bổ sung giải thích VI, vocab, tags
+python -m toeic_tools explain      --test-id t01 [--only-missing] [--write]  # transcript EN/VI + giải thích EN/VI
 python -m toeic_tools recut        --test-id t01 --segment q032-034 --start 812.1 --end 869.4
 python -m toeic_tools set-admin    --email you@gmail.com --project <dev|prod>
 ```
@@ -279,8 +283,31 @@ Thực tế với bộ `de-mau`: cả 3 PDF đều là **scan** → nhánh **vis
 ### 7.5 `generate` / `explain` (LLM local)
 
 - `generate`: prompt template theo part, bám format ETS (P5: ngữ pháp/từ vựng; P6: passage 4 chỗ trống, có 1 câu chèn câu; P7: email/notice/article/chat + 2–5 câu, có dạng double/triple passage). Sinh theo batch nhỏ, validate, khử trùng lặp (so prompt chuẩn hoá) → import `draft` (`source.kind = "generated"`).
-- `explain`: sinh `explanationVi`, `vocab`, `tags` cho các câu còn thiếu (model text).
-- Chất lượng model 7–8B có hạn → **bắt buộc duyệt ở admin** trước khi publish.
+- `explain`: pipeline **offline/batch**, không gọi LLM từ client. Output mặc định vào `data/explain/` để inspect; chỉ ghi Firestore khi có `--write`.
+  1. **Transcript listening (P1–P4)**: lấy EN từ transcript đã trích nếu có; với bộ ETS hiện tại dùng faster-whisper trên từng clip làm nguồn chính, đối chiếu số câu/tên file và độ dài audio để phát hiện lỗi. Sau đó model text dịch sang VI, giữ ngắt dòng tương ứng; nếu transcript nguồn có speaker labels (`W:`, `M:`) thì giữ nguyên, không tự suy đoán speaker khi Whisper không tách được.
+  2. **Giải thích**: P3/P4/P5/P6/P7 sinh `explanation` (EN) + `explanationVi` cho từng câu; input gồm transcript/passage, prompt, options và đáp án đúng. Có thể kèm `vocab`, `tags` như hiện tại. Multi-question group sinh 1 call/group để giữ context; P5 có thể batch 5–10 câu/call rồi tách ra cache từng group.
+  3. Validate structured output: đủ question number, EN/VI không rỗng, giải thích phải khớp `answer` (nhắc đúng option hoặc quote answer text, không mâu thuẫn), `transcriptVi` giữ số đoạn và speaker labels (nếu có) trong ngưỡng cho phép; fail → retry tối đa 2 lần rồi đánh dấu lỗi.
+  4. Chạy theo phase để tránh tranh VRAM: Whisper transcribe batch trước (skip clip đã có transcript cache), unload Whisper; sau đó mới chạy Ollama translate/explain. Không chạy hai phase song song.
+  5. Idempotent/cache theo hash(input + promptVersion + model). Mặc định `--only-missing`, không ghi đè text admin đã sửa; `--force` mới regenerate.
+  6. Khi `--write`: read-modify-write `questions` theo `no`, cập nhật `transcript`/`transcriptVi` + explanation fields và set `explanationStatus = "draft"`, `explanationModel`, `explanationUpdatedAt`. Không đổi `status` của group. Admin duyệt trong editor/bank rồi chuyển `reviewed`; learner app chỉ hiện nội dung `reviewed` (xem §8.5).
+
+Output local một group (`data/explain/<testId>/<groupId>.json`):
+
+```json
+{
+  "inputHash": "...",
+  "promptVersion": "explain.v1",
+  "model": "qwen3:8b",
+  "transcript": "W: ...\nM: ...",
+  "transcriptVi": "W: ...\nM: ...",
+  "questions": [
+    { "no": 32, "explanation": "...", "explanationVi": "...", "vocab": [], "tags": [] }
+  ]
+}
+```
+
+- Chất lượng model 7–8B có hạn → **bắt buộc duyệt ở admin** trước khi đánh dấu `reviewed`.
+- Backfill chỉ thêm text trong Firestore (ước < 15 MB cho 10 đề), không upload media mới; write volume nằm xa trong free quota nhưng vẫn chạy batch/idempotent như importer.
 
 ### 7.6 LLM local — cấu hình
 
@@ -354,19 +381,19 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 
 | Part | Hiển thị | Sau khi trả lời |
 |---|---|---|
-| P1 | Ảnh + player + 4 nút A–D (không có text) | Hiện text 4 phương án + transcript |
-| P2 | Player + 3 nút A–C | Hiện câu hỏi + 3 phương án |
-| P3/P4 | Player sticky + biểu đồ + 3 câu | Transcript, highlight câu chứa đáp án (nếu có) |
-| P5 | Câu có chỗ trống + 4 phương án | Điền đáp án vào chỗ trống, giải thích |
-| P6 | Passage có chỗ trống đánh số; bấm chỗ trống → nhảy tới câu | Giải thích từng chỗ trống |
-| P7 | Passage(s) + câu hỏi (desktop: split view) | Giải thích + vocab |
+| P1 | Ảnh + player + 4 nút A–D (không có text) | Hiện text 4 phương án; nút **Transcript EN/VI** |
+| P2 | Player + 3 nút A–C | Hiện câu hỏi + 3 phương án; nút **Transcript EN/VI** |
+| P3/P4 | Player sticky + biểu đồ + 3 câu | Nút **Transcript EN/VI** + **Giải thích EN/VI** từng câu |
+| P5 | Câu có chỗ trống + 4 phương án | Điền đáp án vào chỗ trống; nút **Giải thích EN/VI** |
+| P6 | Passage có chỗ trống đánh số; bấm chỗ trống → nhảy tới câu | Nút **Giải thích EN/VI** từng chỗ trống |
+| P7 | Passage(s) + câu hỏi (desktop: split view) | Nút **Giải thích EN/VI** + vocab |
 
 - **Result**: điểm, % đúng, thời gian, lưới câu ✓/✗, nút *Xem lại*, *Làm lại câu sai*, *Phiên mới*.
 - **Làm theo đề**: từ Home chọn full **Listening** (P1–P4) hoặc **Reading** (P5–P7) của một `source.testId`; nhóm theo đúng thứ tự câu. Đây là test mode: đáp án/giải thích chỉ hiện sau khi bấm **Nộp bài**; Reading 75 phút, được quay lại và có bảng câu hỏi để nhảy nhanh; Listening nghe 1 lần, không quay lại, cảnh báo khi qua bộ còn câu trống. Nếu đề đang nhập thiếu câu, picker hiện `x/100` và xác nhận trước khi làm bản thiếu. Session lưu `section/testId/parts/partResults`; progress + stats vẫn tách theo từng part.
 - **Thống kê**: % đúng theo part, theo thời gian, theo tag; lịch sử phiên.
 - **Câu sai**: danh sách theo part → luyện lại (`source = wrong`).
 - **Báo lỗi**: nút ⚑ → tạo `reports`.
-- **Phím tắt (web desktop)**: `1–4`/`A–D` chọn, `Space` play/pause, `←/→` tua 5 s, `Enter` tiếp, `F` đánh dấu.
+- **Phím tắt (web desktop)**: `1–4`/`A–D` chọn, `Space` play/pause, `←/→` tua 5 s, `Enter` tiếp, `F` đánh dấu, `T` mở transcript và `E` mở giải thích khi đã unlock.
 - **Audio**: tốc độ 0.75–1.25x (Practice); Test thì khoá. Android cache bằng `LockCachingAudioSource`; Web dựa vào HTTP cache.
 
 ### 8.4 Web cho iPhone (Safari / PWA)
@@ -380,6 +407,39 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 - **Firestore web**: bật persistent cache. Tiến độ chính nằm trên Firestore, nên Safari có xoá storage local cũng không mất dữ liệu.
 - **Test trên iPhone thật**: `flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080`, mở `http://<IP-máy>:8080` cùng Wi-Fi (Google login cần domain hợp lệ → test login trên bản deploy preview channel của Hosting).
 
+### 8.5 Giải thích theo yêu cầu (song ngữ)
+
+**Nguyên tắc:** nội dung học thêm không tự bật. App không gọi LLM runtime; transcript/giải thích được sinh offline (§7.5), lưu trong `questionGroups`, admin duyệt rồi client chỉ reveal khi user bấm.
+
+| Part | Nội dung user có thể mở |
+|---|---|
+| P1/P2 | Transcript EN + VI của audio. Không bắt buộc giải thích từng câu. |
+| P3/P4 | Transcript EN + VI của cả bộ audio + giải thích EN + VI cho từng câu. |
+| P5 | Giải thích EN + VI cho từng câu. |
+| P6/P7 | Giải thích EN + VI cho từng câu; vocab nếu có. |
+
+**Khi nào unlock:**
+
+- Practice: `Giải thích` của một câu unlock ngay sau khi user trả lời câu đó. `Transcript` là tài liệu của cả group; nếu group còn câu chưa trả lời, lần mở đầu tiên hiện xác nhận spoiler (“Transcript có thể gợi ý đáp án các câu còn lại”) rồi vẫn cho xem vì đây là mode tự học.
+- Test mode và làm theo đề: chỉ hiện trong review sau khi nộp bài.
+- Màn review/câu sai: luôn sẵn sàng.
+
+**UI:**
+
+- Sau khi unlock, transcript là một expansion card ở cuối group; giải thích là action `Giải thích` ngay dưới từng câu. Trạng thái đúng/sai vẫn hiện ngay, còn nội dung chỉ mở sau khi user bấm.
+- Panel có segmented control `VI | EN`, mặc định theo `users.settings.explanationLang`. Nếu thiếu ngôn ngữ đang chọn thì fallback sang ngôn ngữ còn lại và hiện ghi chú nhỏ (ví dụ “Chưa có bản tiếng Việt”).
+- P3/P4 dùng cùng schema giải thích EN/VI với reading để UI và settings thống nhất.
+- Client chỉ render nội dung khi `explanationStatus == "reviewed"`; bản `draft` do LLM sinh chỉ hiện trong admin. Vì đáp án vốn đã nằm trong doc client đọc được, đây là cổng chất lượng/UX, không phải security boundary.
+- Nếu part đáng lẽ có nhưng dữ liệu chưa được sinh/duyệt: nút ở trạng thái disabled hoặc empty state “Chưa có giải thích/transcript”; không cố gọi sinh trực tiếp và không chặn flow luyện tập.
+
+**Implementation slices cho M7:**
+
+1. Schema/model: thêm `transcriptVi`, `explanationStatus`, metadata generation vào model Flutter + pydantic; backward-compatible với doc cũ.
+2. Tool `explain`: transcription/translation/explanation prompts, validation, cache local, `--write` idempotent.
+3. Admin: filter thiếu/draft, editor song ngữ, approve từng group hoặc hàng loạt sau spot-check.
+4. Learner app: unlock rules, expansion UI, toggle VI/EN, fallback, phím tắt `T`/`E`.
+5. Backfill T01 rồi verify trên Web + Android. Nội dung explanation đã có trước rollout vẫn giữ trong Firestore nhưng chỉ hiện sau khi admin approve/backfill `explanationStatus = "reviewed"`.
+
 ## 9. Admin web (`main_admin.dart`)
 
 Vào được khi user có custom claim `admin: true` (set bằng `set-admin`).
@@ -388,8 +448,8 @@ Vào được khi user có custom claim `admin: true` (set bằng `set-admin`).
 |---|---|
 | Dashboard | Số group theo part × status, report mới, câu có tỉ lệ sai cao (từ sessions) |
 | Import review | Chọn `testId` → danh sách segment + cảnh báo; nghe clip + waveform (peaks), transcript, sửa đáp án, gắn/thay ảnh; *Approve* / *Cần cắt lại* (ghi mốc gợi ý → chạy `recut` local) |
-| Question bank | Lọc part/status/test/tag/độ khó/nguồn, tìm text, publish/archive hàng loạt (cập nhật `partIndex` cùng batch) |
-| Editor | Form động theo part: audio/ảnh, passages markdown, 1–5 câu, giải thích EN/VI, vocab; preview giống app người học |
+| Question bank | Lọc part/status/test/tag/độ khó/nguồn/explanationStatus hoặc thiếu transcript/giải thích, tìm text, publish/archive hàng loạt (cập nhật `partIndex` cùng batch), approve hàng loạt nội dung đã spot-check |
+| Editor | Form động theo part: audio/ảnh, passages markdown, 1–5 câu, transcript EN/VI, giải thích EN/VI, vocab; preview giống app người học; nút approve chuyển `explanationStatus = "reviewed"` |
 | Reports | Xử lý câu bị báo lỗi |
 
 ## 10. Design system
@@ -449,7 +509,8 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M4 App: Listening** | Home, session setup, random + progress, player, P1–P4, Result | Luyện P1–P4 dữ liệu thật trên Android + iPhone web | Audio, state, transaction |
 | **M5 App: Reading** | P5/P6/P7, split view desktop, Test mode, resume, PWA | Đủ 7 part trên Android + Web | Responsive, PWA |
 | **M6 Admin** | Import review (waveform), bank, editor, publish/archive + partIndex, reports; deploy site admin | Duyệt + publish 1 đề hoàn toàn bằng UI | Flutter web, CustomPainter |
-| **M7 Mở rộng** | `generate`, `explain`, Thống kê (fl_chart), Câu sai, dark mode, `recut` | — | Prompt engineering |
+| **M7 Giải thích theo yêu cầu** | `explain` offline: transcript EN/VI cho P1–P4 + giải thích EN/VI cho P3–P7; `explanationStatus` + approve ở admin; UI reveal theo yêu cầu và toggle ngôn ngữ | T01 có transcript/giải thích reviewed; user chỉ thấy sau khi bấm; verify Android + Web | Prompt/validation song ngữ |
+| **M8 Mở rộng** | `generate`, Thống kê (fl_chart), Câu sai, dark mode, `recut` | — | Prompt engineering |
 
 M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 
@@ -458,6 +519,7 @@ M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 - **cuDNN/CUDA trên Windows** cho faster-whisper hay lỗi thiếu DLL → xử lý xong ở M0 trước khi viết `split`.
 - **VRAM 8 GB**: không chạy đồng thời Whisper + LLM; LLM vision Q4 ~6 GB, context nhỏ.
 - **Độ chính xác LLM 7–8B** khi trích PDF scan/sinh câu hỏi có hạn → luôn qua bước `validate` + duyệt admin.
+- **LLM dịch/giải thích hallucinate** hoặc mâu thuẫn đáp án → prompt phải kèm đáp án đúng và context đầy đủ, validate bắt buộc nhắc đúng option/answer text, `explanationStatus` chặn nội dung chưa duyệt hiện trong app.
 - **Whisper nhận sai số câu** ("fourteen" vs "forty") → đối chiếu thứ tự + tổng số, cảnh báo thay vì đoán. Với đề mẫu đã cắt sẵn thì tên file là mốc tin cậy, Whisper chỉ dùng để lấy text.
 - **PDF scan nặng** (~1.5 MB/trang, 10 đề/cuốn) → trích vision sẽ chậm; có checkpoint resume, chạy từng đề một.
 - **Safari iOS**: autoplay, popup login, storage eviction → đã có cách xử lý ở §8.4; test trên máy thật mỗi mốc.
