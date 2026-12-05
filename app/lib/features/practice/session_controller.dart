@@ -291,9 +291,11 @@ class SessionController extends Notifier<PracticeState?> {
       testId: testId,
     );
     try {
-      final picked = await ref
-          .read(groupRepositoryProvider)
-          .publishedExamGroups(testId, section);
+      final picked = dedupeExamGroups(
+        await ref
+            .read(groupRepositoryProvider)
+            .publishedExamGroups(testId, section),
+      );
       if (picked.isEmpty) {
         _fail(
           'Chưa có dữ liệu ${section.label} cho ${examTestTitle(testId)}. '

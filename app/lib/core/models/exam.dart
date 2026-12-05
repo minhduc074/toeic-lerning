@@ -124,13 +124,14 @@ List<QuestionGroup> dedupeExamGroups(Iterable<QuestionGroup> groups) {
   int startOf(QuestionGroup g) =>
       g.questions.map((q) => q.no).fold(1 << 30, (a, b) => a < b ? a : b);
 
-  final ordered = groups.toList()..sort((a, b) {
-    final byStart = startOf(a).compareTo(startOf(b));
-    if (byStart != 0) return byStart;
-    final bySize = b.questions.length.compareTo(a.questions.length);
-    if (bySize != 0) return bySize;
-    return a.id.compareTo(b.id);
-  });
+  final ordered = groups.toList()
+    ..sort((a, b) {
+      final byStart = startOf(a).compareTo(startOf(b));
+      if (byStart != 0) return byStart;
+      final bySize = b.questions.length.compareTo(a.questions.length);
+      if (bySize != 0) return bySize;
+      return a.id.compareTo(b.id);
+    });
 
   final covered = <int>{};
   final result = <QuestionGroup>[];

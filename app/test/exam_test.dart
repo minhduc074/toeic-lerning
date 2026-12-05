@@ -44,6 +44,18 @@ void main() {
     );
   });
 
+  test('dedupeExamGroups prefers larger overlapping passage groups', () {
+    final groups = dedupeExamGroups([
+      examGroup('t01-p7-q151', 7, [151]),
+      examGroup('t01-p7-q151-152', 7, [151, 152]),
+      examGroup('t01-p7-q152', 7, [152]),
+      examGroup('t01-p7-q153', 7, [153]),
+    ]);
+
+    expect(groups.map((g) => g.id), ['t01-p7-q151-152', 't01-p7-q153']);
+    expect(groups.expand((g) => g.questions.map((q) => q.no)), [151, 152, 153]);
+  });
+
   test('outcomesByPart scores mixed-part sessions independently', () {
     final groups = [
       examGroup('t01-p1-q001', 1, [1, 2]),
