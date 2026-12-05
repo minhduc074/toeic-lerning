@@ -13,13 +13,14 @@ import urllib.request
 from pathlib import Path
 
 from .gauth import FirebaseCliAuth
+from .settings import bucket as _default_bucket
 
-BUCKET = "<project>.firebasestorage.app"
 API = "https://storage.googleapis.com"
 
 
-def list_objects(auth: FirebaseCliAuth, prefix: str, bucket: str = BUCKET) -> dict[str, int]:
+def list_objects(auth: FirebaseCliAuth, prefix: str, bucket: str | None = None) -> dict[str, int]:
     """Return {object_name: size} for all objects under prefix."""
+    bucket = bucket or _default_bucket()
     out: dict[str, int] = {}
     page_token = ""
     while True:
@@ -37,7 +38,8 @@ def list_objects(auth: FirebaseCliAuth, prefix: str, bucket: str = BUCKET) -> di
 
 
 def upload_file(auth: FirebaseCliAuth, local: Path, object_name: str,
-                content_type: str = "audio/mpeg", bucket: str = BUCKET) -> None:
+                content_type: str = "audio/mpeg", bucket: str | None = None) -> None:
+    bucket = bucket or _default_bucket()
     data = local.read_bytes()
     name = urllib.parse.quote(object_name, safe="")
     req = urllib.request.Request(
@@ -49,11 +51,12 @@ def upload_file(auth: FirebaseCliAuth, local: Path, object_name: str,
 
 
 def upload_tree(local_root: Path, prefix: str, force: bool = False,
-                bucket: str = BUCKET) -> tuple[int, int, int]:
+                bucket: str | None = None) -> tuple[int, int, int]:
     """Upload every file under local_root into `<prefix>/<relative path>`.
 
     Returns (uploaded, skipped, total_bytes_uploaded).
     """
+    bucket = bucket or _default_bucket()
     auth = FirebaseCliAuth()
     existing = list_objects(auth, prefix, bucket)
     uploaded = skipped = total_bytes = 0

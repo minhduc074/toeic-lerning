@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .gauth import FirebaseCliAuth
-from .merge_import import FS, fs_value
+from .merge_import import fs_base, fs_value
 
 
 def fs_decode(v):
@@ -39,7 +39,7 @@ def fs_decode(v):
 
 
 def read_group(key: str, auth: FirebaseCliAuth) -> dict:
-    req = urllib.request.Request(f"{FS}/questionGroups/{key}",
+    req = urllib.request.Request(f"{fs_base()}/questionGroups/{key}",
                                  headers={"Authorization": f"Bearer {auth.access_token()}"})
     d = json.loads(urllib.request.urlopen(req).read())
     return {k: fs_decode(v) for k, v in d.get("fields", {}).items()}
@@ -47,7 +47,7 @@ def read_group(key: str, auth: FirebaseCliAuth) -> dict:
 
 def write_group(key: str, fields: dict, auth: FirebaseCliAuth) -> None:
     body = json.dumps({"fields": {k: fs_value(v) for k, v in fields.items()}}).encode()
-    req = urllib.request.Request(f"{FS}/questionGroups/{key}", data=body, method="PATCH",
+    req = urllib.request.Request(f"{fs_base()}/questionGroups/{key}", data=body, method="PATCH",
                                  headers={"Authorization": f"Bearer {auth.access_token()}",
                                           "Content-Type": "application/json"})
     urllib.request.urlopen(req).read()

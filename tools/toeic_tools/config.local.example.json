@@ -1,0 +1,4 @@
+{
+  "project": "<your-firebase-project-id>",
+  "bucket": "<your-project-id>.firebasestorage.app"
+}

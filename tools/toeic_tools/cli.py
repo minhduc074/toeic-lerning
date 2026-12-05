@@ -182,7 +182,7 @@ def import_test2_cmd(
     """Import using the v2 indra-OCR extraction (data/extract2) incl. transcripts."""
     import json as j
     import urllib.request
-    from .merge_import import build_groups, validate_groups, firestore_write, firestore_write_preserving, FS
+    from .merge_import import build_groups, validate_groups, firestore_write, firestore_write_preserving, fs_base
     from .gauth import FirebaseCliAuth
     n = int(test[1:])
     ex2 = REPO / "data" / "extract2"
@@ -224,7 +224,7 @@ def import_test2_cmd(
         docs = []
         token = None
         while True:
-            url = f"{FS}/questionGroups?pageSize=300" + (f"&pageToken={token}" if token else "")
+            url = f"{fs_base()}/questionGroups?pageSize=300" + (f"&pageToken={token}" if token else "")
             req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
             r = j.loads(urllib.request.urlopen(req).read())
             docs += r.get("documents", [])
@@ -235,7 +235,7 @@ def import_test2_cmd(
                  if d["name"].split("/")[-1].startswith(f"{test}-p")
                  and d["name"].split("/")[-1] not in new_keys]
         for key in stale:
-            req = urllib.request.Request(f"{FS}/questionGroups/{key}", method="DELETE",
+            req = urllib.request.Request(f"{fs_base()}/questionGroups/{key}", method="DELETE",
                                          headers={"Authorization": f"Bearer {auth.access_token()}"})
             urllib.request.urlopen(req).read()
         console.print(f"[red]pruned {len(stale)} stale groups: {stale[:8]}[/]")
@@ -286,13 +286,13 @@ def sync_partindex_cmd() -> None:
     """Rebuild meta/partIndex_1..7 from all published questionGroups."""
     import json as j
     import urllib.request
-    from .merge_import import FS, fs_value
+    from .merge_import import fs_base, fs_value
     from .gauth import FirebaseCliAuth
     auth = FirebaseCliAuth()
     docs = []
     token = None
     while True:
-        url = f"{FS}/questionGroups?pageSize=300" + (f"&pageToken={token}" if token else "")
+        url = f"{fs_base()}/questionGroups?pageSize=300" + (f"&pageToken={token}" if token else "")
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
         r = j.loads(urllib.request.urlopen(req).read())
         docs += r.get("documents", [])
@@ -313,7 +313,7 @@ def sync_partindex_cmd() -> None:
             "groupIds": fs_value(ids),
             "count": fs_value(len(ids)),
         }}).encode()
-        req = urllib.request.Request(f"{FS}/meta/partIndex_{part}", data=body, method="PATCH",
+        req = urllib.request.Request(f"{fs_base()}/meta/partIndex_{part}", data=body, method="PATCH",
                                      headers={"Authorization": f"Bearer {auth.access_token()}",
                                               "Content-Type": "application/json"})
         urllib.request.urlopen(req).read()
@@ -323,12 +323,13 @@ def sync_partindex_cmd() -> None:
 @app.command("set-admin")
 def set_admin_cmd(
     email: str = typer.Option(..., help="Firebase Auth user email"),
-    project: str = typer.Option("<project>"),
+    project: str = typer.Option("", help="Firebase project id (default: config.local.json / TOEIC_PROJECT)"),
     revoke: bool = typer.Option(False, help="remove instead of granting admin"),
 ) -> None:
     """Grant/revoke the `admin` custom claim used by admin web and rules."""
     from .set_admin import set_admin
-    uid, claims = set_admin(email, project, revoke)
+    from .settings import project as default_project
+    uid, claims = set_admin(email, project or default_project(), revoke)
     action = "revoked" if revoke else "granted"
     console.print(f"[green]{action} admin for {email} (uid {uid})[/]")
     console.print(f"custom claims: {claims}")

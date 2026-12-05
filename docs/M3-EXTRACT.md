@@ -78,7 +78,7 @@ import          → ghi Firestore questionGroups (status draft) + upload ảnh P
   ollama server — NEVER run concurrent GPU jobs). Watchdog re-runs will retry it.
 - `vision_json` now retries network-level failures (server disconnect) with backoff.
 - import-test now skips invalid groups per-group instead of interactive abort.
-- Web production deployed WITH M4: https://<project>.web.app (hosting target is `app`,
+- Web production deployed WITH M4 (hosting target is `app`, URL xem `AGENTS.local.md`;
   deploy: `firebase deploy --only hosting:app`).
 - Release APK builds fine: app-release.apk 53.6MB (debug signing, fine for self-study).
 - M4 verified on emulator: P1 loop + P2 loop both correct end-to-end.

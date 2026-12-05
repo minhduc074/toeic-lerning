@@ -9,9 +9,12 @@ import urllib.parse
 from pathlib import Path
 
 from .gauth import FirebaseCliAuth
+from .settings import project as _project
 
-PROJECT = "<project>"
-FS = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents"
+
+def fs_base() -> str:
+    """Base REST URL of the project's Firestore (default) database."""
+    return f"https://firestore.googleapis.com/v1/projects/{_project()}/databases/(default)/documents"
 
 
 def part_of_listen(q: int) -> int:
@@ -53,7 +56,7 @@ def fs_value(v):
 def firestore_read(doc_path: str, auth: FirebaseCliAuth) -> dict | None:
     """Fetch one document decoded to plain python, or None if missing."""
     from .explain_write import fs_decode
-    url = f"{FS}/{doc_path}"
+    url = f"{fs_base()}/{doc_path}"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
     try:
         d = json.loads(urllib.request.urlopen(req).read())
@@ -89,7 +92,7 @@ def firestore_write_preserving(doc_path: str, fields: dict, auth: FirebaseCliAut
 
 def firestore_write(doc_path: str, fields: dict, auth: FirebaseCliAuth) -> None:
     """Create/replace a document via REST. doc_path e.g. 'questionGroups/t01-p1-q001'."""
-    url = f"{FS}/{doc_path}"
+    url = f"{fs_base()}/{doc_path}"
     body = json.dumps({"fields": {k: fs_value(v) for k, v in fields.items()}}).encode()
     req = urllib.request.Request(url, data=body, method="PATCH",
                                  headers={"Authorization": f"Bearer {auth.access_token()}",

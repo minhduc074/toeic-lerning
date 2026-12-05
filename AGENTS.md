@@ -3,12 +3,16 @@
 App luyện TOEIC theo Part (user chọn Part → random câu từ ngân hàng). Mục đích: tự học.
 Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 
+**Đọc thêm `AGENTS.local.md` (gitignored, chỉ có local) nếu tồn tại** — chứa URL production,
+project id, email owner và các thông tin vận hành nhạy cảm. Repo public: TUYỆT ĐỐI không
+commit các giá trị đó vào file tracked; trong tài liệu dùng placeholder `<project>`.
+
 ## Trạng thái
 
 - **M0–M2, M4, M5, M6 xong** (2026-12-05). M3 pipeline đang chạy nền (extract T01–T03,
   xem `data/pipeline.log`). Tiếp theo: kiểm tra P5–P7 khi reading data có trên
   Firestore.
-- Admin M6: đã deploy https://<project>-admin.web.app; `<owner-email>`
+- Admin M6: đã deploy (URL xem `AGENTS.local.md`); tài khoản owner
   có custom claim `admin`. Bank hiện có T01+T02 published (195 groups),
   `meta/partIndex_1..7` đã backfill, waveform peaks T01–T03 đã upload.
 - App (M4+M5): luyện đủ 7 part — random không lặp (cycle reset), nguồn câu
@@ -63,18 +67,19 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 - `.venv/Scripts/python.exe -m toeic_tools.cli ingest-audio --tests t01,t02` — re-encode clip de-mau → 64k mono + manifest + `<clip>.peaks.json` waveform vào `data/de-mau-build/` (gitignored)
 - `.venv/Scripts/python.exe -m toeic_tools.cli upload-audio --tests t01,t02,t03` — upload lên Storage `audio/tXX/pY/qZZZ(-ZZZ).mp3`, idempotent (skip file trùng size)
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.
+- Project id/bucket KHÔNG hardcode trong code — `toeic_tools/settings.py` đọc từ env `TOEIC_PROJECT`/`TOEIC_BUCKET` hoặc `tools/toeic_tools/config.local.json` (gitignored, mẫu ở `config.local.example.json`).
 - Đã upload: T01–T03 (162 clip, 61 MB). T04–T10 chờ extract xong mới upload.
 
 ## Môi trường (đã cài ở M0)
 
 - Flutter 3.50.2 / Dart 3.14.2, Android SDK, JDK 21, Python 3.10, Node 24, ffmpeg 9.1, git.
-- `firebase` CLI: đã cài + login `<owner-email>`. Project **<project>** (Blaze), `.firebaserc` default trỏ sẵn.
-- `flutterfire`: `C:\Users\<user>\AppData\Local\Pub\Cache\bin\flutterfire.bat` (pub cache **không** nằm trên PATH).
+- `firebase` CLI: đã cài + login tài khoản owner (xem `AGENTS.local.md`). Project Firebase (Blaze) — id không commit vào repo; `.firebaserc` default trỏ sẵn (file này gitignored).
+- `flutterfire`: `%LOCALAPPDATA%\Pub\Cache\bin\flutterfire.bat` (pub cache **không** nằm trên PATH).
 - Ollama 0.40 (`%LOCALAPPDATA%\Programs\Ollama`, đã có trên PATH). Models: `qwen3-vl:8b` (vision), `qwen3:8b` (text).
 - `tools/.venv`: deps theo `tools/requirements.txt`.
 - **FREE-ONLY**: bucket `<project>.firebasestorage.app` @ us-west1 (đủ free tier). Importer phải idempotent (skip file đã có), không upload `raw/` mặc định, cảnh báo khi bucket >4GB — chi tiết bảng quota ở DESIGN §5.2.
 - **faster-whisper CUDA**: ctranslate2 không tìm được cuBLAS/cuDNN qua PATH → đã copy `nvidia\{cublas,cudnn,cuda_nvrtc}\bin\*.dll` vào `tools/.venv/Lib/site-packages/ctranslate2/`. Làm lại sau khi recreate venv / reinstall ctranslate2. Đã verify `small.en` GPU (clip 19s → 2.8s).
-- Firebase: Firestore (default, nam5) + Storage rules đã deploy; hosting 2 site: `<project>.web.app` (app, **đã deploy bản M4+M5**) + `<project>-admin.web.app` (admin).
+- Firebase: Firestore (default, nam5) + Storage rules đã deploy; hosting 2 site: app (**đã deploy bản M4+M5**) + admin — URL cụ thể xem `AGENTS.local.md`.
 - **Storage CORS đã set** (`cors.json`, PATCH bucket qua `storage.googleapis.com/storage/v1/b/<bucket>` — cần thiết cho Image.network trên web).
 - **Hosting cache**: KHÔNG cache immutable — file Flutter web không hash trong tên
   (`main.dart.js` giữ nguyên tên qua các build) nên immutable làm browser kẹt bản cũ

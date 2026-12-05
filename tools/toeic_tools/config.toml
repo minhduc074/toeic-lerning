@@ -28,7 +28,9 @@ scan_dpi = 150            # DPI rendered for the vision model
 crop_dpi = 300            # DPI rendered for image crops
 
 [firebase]
-project = "<project>"
+# project id is NOT committed — lives in config.local.json (gitignored),
+# see config.local.example.json. Read at runtime by settings.py.
+# project = "<your-firebase-project-id>"
 audio_prefix = "audio"
 image_prefix = "images"
 raw_prefix = "raw"

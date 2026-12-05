@@ -152,7 +152,7 @@ images/{testId}/p{part}/q001.jpg
 - `cors.json` cho bucket (Flutter Web load ảnh cần CORS).
 - Ước tính dung lượng: ~70 MB/đề (clip + raw) → 20 đề ≈ 1.5 GB (trong no-cost 5 GB).
 
-**Chính sách FREE-ONLY (Blaze, Always Free):** bucket `<project>.firebasestorage.app` ở **us-west1** (đã kiểm tra 2026-12-05) → đủ điều kiện free tier. **Nếu sắp vượt hạn mức thì dừng/tối ưu, không chạy quá.**
+**Chính sách FREE-ONLY (Blaze, Always Free):** bucket `<project>.firebasestorage.app` ở **us-west1** (đã kiểm tra 2026-12-05) → đủ điều kiện free tier. **Nếu sắp vượt hạn mức thì dừng/tối ưu, không chạy quá.** (Project id/bucket thật không commit vào repo — xem `AGENTS.local.md` / `tools/toeic_tools/config.local.json`.)
 
 | Dịch vụ | Free quota (Blaze no-cost) | Ước tính dùng | Ghi chú |
 |---|---|---|---|

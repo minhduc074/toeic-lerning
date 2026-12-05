@@ -35,3 +35,9 @@ __pycache__/
 .devin/config.local.json
 .devin/mcp_config.local.json
 .venv-ocr/
+
+# Local-only secrets/config (KHONG commit)
+.firebaserc
+app/firebase.json
+tools/toeic_tools/config.local.json
+AGENTS.local.md
