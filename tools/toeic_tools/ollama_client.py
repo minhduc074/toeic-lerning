@@ -42,8 +42,19 @@ def extract_json(text: str) -> dict | list:
             elif c == end:
                 depth -= 1
                 if depth == 0:
-                    return json.loads(text[i:j + 1])
+                    chunk = text[i:j + 1]
+                    try:
+                        return json.loads(chunk)
+                    except json.JSONDecodeError:
+                        return json.loads(repair_json_text(chunk))
     raise ValueError(f"no JSON found in response: {text[:200]}")
+
+
+def repair_json_text(text: str) -> str:
+    """Fix common model JSON mistakes: leading zeros in numbers, trailing commas."""
+    text = re.sub(r":\s*0+(\d+)", lambda m: ": " + m.group(1), text)  # : 02 -> : 2
+    text = re.sub(r",\s*([}\]])", lambda m: m.group(1), text)         # trailing commas
+    return text
 
 
 def chat_vision(image: Path, prompt: str, model: str = VISION_MODEL,
