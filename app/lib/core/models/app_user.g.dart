@@ -41,12 +41,14 @@ const _$AppThemeModeEnumMap = {
 _PartStats _$PartStatsFromJson(Map<String, dynamic> json) => _PartStats(
   answered: (json['answered'] as num?)?.toInt() ?? 0,
   correct: (json['correct'] as num?)?.toInt() ?? 0,
+  wrong: (json['wrong'] as num?)?.toInt() ?? 0,
 );
 
 Map<String, dynamic> _$PartStatsToJson(_PartStats instance) =>
     <String, dynamic>{
       'answered': instance.answered,
       'correct': instance.correct,
+      'wrong': instance.wrong,
     };
 
 _AppUser _$AppUserFromJson(Map<String, dynamic> json) => _AppUser(
@@ -76,7 +78,28 @@ _UserStats _$UserStatsFromJson(Map<String, dynamic> json) => _UserStats(
       ) ??
       const {},
   streak: (json['streak'] as num?)?.toInt() ?? 0,
+  lastActiveDate: json['lastActiveDate'] as String?,
+  today: json['today'] == null
+      ? null
+      : DayStats.fromJson(json['today'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$UserStatsToJson(_UserStats instance) =>
-    <String, dynamic>{'byPart': instance.byPart, 'streak': instance.streak};
+    <String, dynamic>{
+      'byPart': instance.byPart,
+      'streak': instance.streak,
+      'lastActiveDate': instance.lastActiveDate,
+      'today': instance.today,
+    };
+
+_DayStats _$DayStatsFromJson(Map<String, dynamic> json) => _DayStats(
+  date: json['date'] as String,
+  answered: (json['answered'] as num?)?.toInt() ?? 0,
+  correct: (json['correct'] as num?)?.toInt() ?? 0,
+);
+
+Map<String, dynamic> _$DayStatsToJson(_DayStats instance) => <String, dynamic>{
+  'date': instance.date,
+  'answered': instance.answered,
+  'correct': instance.correct,
+};

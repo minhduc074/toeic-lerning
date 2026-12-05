@@ -6,13 +6,14 @@ import '../../core/firebase/providers.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
 
-enum PracticePhase { loading, ready, error }
+enum PracticePhase { loading, ready, finished, error }
 
 class PracticeState {
   const PracticeState({
     required this.phase,
     required this.part,
     required this.mode,
+    required this.source,
     required this.count,
     this.groups = const [],
     this.groupIndex = 0,
@@ -20,13 +21,16 @@ class PracticeState {
     this.error,
     this.sessionId = '',
     this.startedAt,
-    this.finished = false,
     this.correctCount = 0,
+    this.durationSec = 0,
+    this.resetSeen = false,
+    this.saveFailed = false,
   });
 
   final PracticePhase phase;
   final int part;
   final SessionMode mode;
+  final SessionSource source;
   final int count;
   final List<QuestionGroup> groups;
   final int groupIndex;
@@ -34,8 +38,13 @@ class PracticeState {
   final String? error;
   final String sessionId;
   final DateTime? startedAt;
-  final bool finished;
   final int correctCount;
+  final int durationSec;
+  final bool resetSeen; // this session starts a new cycle over the bank
+  final bool saveFailed;
+
+  bool get finished => phase == PracticePhase.finished;
+  bool get isTest => mode == SessionMode.test;
 
   QuestionGroup? get currentGroup =>
       groupIndex < groups.length ? groups[groupIndex] : null;
@@ -45,6 +54,18 @@ class PracticeState {
   int get totalQuestions =>
       groups.fold(0, (sum, g) => sum + g.questions.length);
 
+  String? answerOf(String groupId, int qno) =>
+      answers[SessionController.answerKey(groupId, qno)];
+
+  bool groupAnswered(QuestionGroup g) =>
+      g.questions.every((q) => answerOf(g.id, q.no) != null);
+
+  /// Groups (in session order) that have at least one wrong/unanswered question.
+  List<QuestionGroup> get wrongGroups => [
+    for (final g in groups)
+      if (g.questions.any((q) => answerOf(g.id, q.no) != q.answer)) g,
+  ];
+
   PracticeState copyWith({
     PracticePhase? phase,
     List<QuestionGroup>? groups,
@@ -53,23 +74,74 @@ class PracticeState {
     String? error,
     String? sessionId,
     DateTime? startedAt,
-    bool? finished,
     int? correctCount,
-  }) =>
-      PracticeState(
-        phase: phase ?? this.phase,
-        part: part,
-        mode: mode,
-        count: count,
-        groups: groups ?? this.groups,
-        groupIndex: groupIndex ?? this.groupIndex,
-        answers: answers ?? this.answers,
-        error: error,
-        sessionId: sessionId ?? this.sessionId,
-        startedAt: startedAt ?? this.startedAt,
-        finished: finished ?? this.finished,
-        correctCount: correctCount ?? this.correctCount,
+    int? durationSec,
+    bool? resetSeen,
+    bool? saveFailed,
+  }) => PracticeState(
+    phase: phase ?? this.phase,
+    part: part,
+    mode: mode,
+    source: source,
+    count: count,
+    groups: groups ?? this.groups,
+    groupIndex: groupIndex ?? this.groupIndex,
+    answers: answers ?? this.answers,
+    error: error,
+    sessionId: sessionId ?? this.sessionId,
+    startedAt: startedAt ?? this.startedAt,
+    correctCount: correctCount ?? this.correctCount,
+    durationSec: durationSec ?? this.durationSec,
+    resetSeen: resetSeen ?? this.resetSeen,
+    saveFailed: saveFailed ?? this.saveFailed,
+  );
+}
+
+/// Picks [count] groups from [all] for a session. See DESIGN §6.
+///
+/// - fresh: unseen first; if short, top up with seen ones and start a new
+///   cycle (`resetSeen`), so the bank is walked without repeats.
+/// - mixed: anything, uniformly.
+/// - wrong: groups that still hold a wrongly answered question.
+({List<QuestionGroup> picked, bool resetSeen}) pickGroups({
+  required List<QuestionGroup> all,
+  required PartProgress progress,
+  required int count,
+  required SessionSource source,
+  Random? random,
+}) {
+  final rnd = random ?? Random();
+  List<QuestionGroup> shuffled(Iterable<QuestionGroup> it) =>
+      [...it]..shuffle(rnd);
+
+  switch (source) {
+    case SessionSource.wrong:
+      final ids = {
+        for (final k in progress.wrongQuestionKeys) k.split('#').first,
+      };
+      return (
+        picked: shuffled(
+          all.where((g) => ids.contains(g.id)),
+        ).take(count).toList(),
+        resetSeen: false,
       );
+    case SessionSource.mixed:
+      return (picked: shuffled(all).take(count).toList(), resetSeen: false);
+    case SessionSource.fresh:
+      final unseen = shuffled(
+        all.where((g) => !progress.seenGroupIds.contains(g.id)),
+      );
+      if (unseen.length >= count) {
+        return (picked: unseen.take(count).toList(), resetSeen: false);
+      }
+      final seen = shuffled(
+        all.where((g) => progress.seenGroupIds.contains(g.id)),
+      );
+      return (
+        picked: [...unseen, ...seen].take(count).toList(),
+        resetSeen: true,
+      );
+  }
 }
 
 class SessionController extends Notifier<PracticeState?> {
@@ -78,70 +150,98 @@ class SessionController extends Notifier<PracticeState?> {
 
   static String answerKey(String groupId, int qno) => '$groupId#$qno';
 
-  /// Sample `count` published groups for [part] without repeating seen ones.
-  /// When the pool runs out, the cycle resets (all groups become eligible).
+  /// Start a session. [groups] skips sampling (e.g. "retry wrong" from Result).
   Future<void> start({
     required int part,
     required SessionMode mode,
     required int count,
+    SessionSource source = SessionSource.fresh,
+    List<QuestionGroup>? groups,
   }) async {
     state = PracticeState(
-        phase: PracticePhase.loading, part: part, mode: mode, count: count);
+      phase: PracticePhase.loading,
+      part: part,
+      mode: mode,
+      source: source,
+      count: count,
+    );
     try {
-      final uid = ref.read(authStateProvider).value!.uid;
-      final groupRepo = ref.read(groupRepositoryProvider);
-      final progressRepo = ref.read(progressRepositoryProvider);
-
-      final all = await groupRepo.publishedGroups(part);
-      if (all.isEmpty) {
-        state = state!.copyWith(
-            phase: PracticePhase.error,
-            error: 'Chưa có câu hỏi nào cho Part $part. '
-                'Dữ liệu đang được nhập — quay lại sau nhé.');
+      var picked = groups;
+      var resetSeen = false;
+      if (picked == null) {
+        final uid = ref.read(authStateProvider).value!.uid;
+        final all = await ref
+            .read(groupRepositoryProvider)
+            .publishedGroups(part);
+        if (all.isEmpty) {
+          _fail(
+            'Chưa có câu hỏi nào cho Part $part. '
+            'Dữ liệu đang được nhập — quay lại sau nhé.',
+          );
+          return;
+        }
+        final progress = await ref
+            .read(progressRepositoryProvider)
+            .get(uid, part);
+        final r = pickGroups(
+          all: all,
+          progress: progress,
+          count: count,
+          source: source,
+        );
+        picked = r.picked;
+        resetSeen = r.resetSeen;
+      }
+      if (picked.isEmpty) {
+        _fail(
+          source == SessionSource.wrong
+              ? 'Part $part không còn câu sai nào để ôn. Tuyệt!'
+              : 'Không tìm thấy câu hỏi phù hợp.',
+        );
         return;
       }
-      final progress = await progressRepo.get(uid, part);
-      final unseen =
-          all.where((g) => !progress.seenGroupIds.contains(g.id)).toList();
-
-      final reset = unseen.length < count;
-      final pool = reset ? all : unseen;
-      final shuffled = [...pool]..shuffle(Random());
-      final selected = shuffled.take(count).toList();
 
       state = state!.copyWith(
         phase: PracticePhase.ready,
-        groups: selected,
+        groups: picked,
         answers: const {},
         groupIndex: 0,
         sessionId:
             '${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(1 << 16)}',
         startedAt: DateTime.now(),
+        resetSeen: resetSeen,
       );
-      // remember whether this session triggered a cycle reset
-      _resetSeen = reset;
+      _prefetch(1);
     } catch (e) {
-      state = state?.copyWith(
-          phase: PracticePhase.error, error: 'Lỗi tải câu hỏi: $e');
+      _fail('Lỗi tải câu hỏi: $e');
     }
   }
 
-  bool _resetSeen = false;
+  void _fail(String msg) =>
+      state = state?.copyWith(phase: PracticePhase.error, error: msg);
+
+  void _prefetch(int index) {
+    final s = state;
+    if (s != null && index < s.groups.length) {
+      ref.read(groupRepositoryProvider).prefetch(s.groups[index]);
+    }
+  }
 
   void answer(String groupId, int qno, String letter) {
     final s = state;
     if (s == null || s.phase != PracticePhase.ready) return;
     final key = answerKey(groupId, qno);
-    if (s.answers.containsKey(key)) return; // one attempt per question
+    // practice: one attempt (feedback is immediate); test: can change until submit
+    if (!s.isTest && s.answers.containsKey(key)) return;
     state = s.copyWith(answers: {...s.answers, key: letter});
   }
 
-  bool isCorrect(QuestionGroup group, int qno) {
+  /// Jump to a group (review / test navigation).
+  void goTo(int index) {
     final s = state;
-    if (s == null) return false;
-    final chosen = s.answers[answerKey(group.id, qno)];
-    final q = group.questions.firstWhere((q) => q.no == qno);
-    return chosen != null && chosen == q.answer;
+    if (s == null || index < 0 || index >= s.groups.length) return;
+    state = s.copyWith(groupIndex: index);
+    _prefetch(index + 1);
   }
 
   /// Advance to the next group, or finish + persist when done.
@@ -149,59 +249,64 @@ class SessionController extends Notifier<PracticeState?> {
     final s = state;
     if (s == null) return;
     if (!s.isLastGroup) {
-      state = s.copyWith(groupIndex: s.groupIndex + 1);
+      goTo(s.groupIndex + 1);
       return;
     }
-    await finish();
+    if (!s.finished) await finish();
   }
 
   Future<void> finish() async {
     final s = state;
-    if (s == null || s.finished) return;
+    if (s == null || s.phase != PracticePhase.ready) return;
 
-    int correct = 0, total = 0;
-    final wrongKeys = <String>{};
+    var correct = 0, total = 0;
+    final wrongKeys = <String>{}, correctKeys = <String>{};
     for (final g in s.groups) {
       for (final q in g.questions) {
         total++;
         final key = answerKey(g.id, q.no);
         if (s.answers[key] == q.answer) {
           correct++;
+          correctKeys.add(key);
         } else {
           wrongKeys.add(key);
         }
       }
     }
+    final duration = DateTime.now().difference(s.startedAt!).inSeconds;
 
-    state = s.copyWith(finished: true, correctCount: correct);
+    state = s.copyWith(
+      phase: PracticePhase.finished,
+      correctCount: correct,
+      durationSec: duration,
+      groupIndex: 0,
+    );
 
     try {
       final uid = ref.read(authStateProvider).value!.uid;
-      final duration = DateTime.now().difference(s.startedAt!).inSeconds;
-      final session = PracticeSession(
-        id: s.sessionId,
-        part: s.part,
-        mode: s.mode,
-        source: SessionSource.fresh,
-        groupIds: [for (final g in s.groups) g.id],
-        answers: s.answers,
-        correct: correct,
-        total: total,
-        durationSec: duration,
-        startedAt: s.startedAt,
-      );
-      await ref.read(progressRepositoryProvider).saveSession(
+      await ref
+          .read(progressRepositoryProvider)
+          .saveSession(
             uid: uid,
-            session: session,
-            part: s.part,
-            newlySeenGroupIds: {for (final g in s.groups) g.id},
+            session: PracticeSession(
+              id: s.sessionId,
+              part: s.part,
+              mode: s.mode,
+              source: s.source,
+              groupIds: [for (final g in s.groups) g.id],
+              answers: s.answers,
+              correct: correct,
+              total: total,
+              durationSec: duration,
+              startedAt: s.startedAt,
+            ),
             wrongQuestionKeys: wrongKeys,
-            resetSeen: _resetSeen,
-            correct: correct,
-            total: total,
+            correctQuestionKeys: correctKeys,
+            resetSeen: s.resetSeen,
           );
     } catch (_) {
-      // session persistence failure must not block the result screen
+      // persistence failure must not block the result screen
+      state = state?.copyWith(saveFailed: true);
     }
   }
 

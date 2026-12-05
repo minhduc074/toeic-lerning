@@ -24,6 +24,44 @@ class GroupRepository {
     return groups;
   }
 
+  /// Groups by id, in the given order (missing ids are dropped).
+  Future<List<QuestionGroup>> groupsByIds(List<String> ids) async {
+    final byId = <String, QuestionGroup>{};
+    for (var i = 0; i < ids.length; i += 30) {
+      final chunk = ids.sublist(i, i + 30 > ids.length ? ids.length : i + 30);
+      final snap = await _db
+          .collection('questionGroups')
+          .where(FieldPath.documentId, whereIn: chunk)
+          .get();
+      for (final d in snap.docs) {
+        byId[d.id] = QuestionGroup.fromDoc(d);
+      }
+    }
+    return [for (final id in ids) ?byId[id]];
+  }
+
+  /// Number of published groups per part (aggregation query, ~1 read each).
+  Future<Map<int, int>> publishedCounts() async {
+    final counts = await Future.wait([
+      for (var part = 1; part <= 7; part++)
+        _db
+            .collection('questionGroups')
+            .where('part', isEqualTo: part)
+            .where('status', isEqualTo: 'published')
+            .count()
+            .get()
+            .then((r) => r.count ?? 0),
+    ]);
+    return {for (var i = 0; i < 7; i++) i + 1: counts[i]};
+  }
+
+  /// Resolve URLs of a group's media ahead of time (fire and forget).
+  void prefetch(QuestionGroup group) {
+    for (final path in [?group.audioPath, ...group.imagePaths]) {
+      downloadUrl(path).ignore();
+    }
+  }
+
   /// Download URL for a storage path (audio/... or images/...), cached.
   Future<String> downloadUrl(String storagePath) async {
     final cached = _urlCache[storagePath];

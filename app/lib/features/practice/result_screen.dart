@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/models/practice_session.dart';
 import '../../core/theme/app_theme.dart';
 import 'session_controller.dart';
 
-/// Score summary after a finished session, with per-question review.
+/// Score summary after a finished session: score, time, ✓/✗ grid,
+/// review, retry wrong, new session (DESIGN §8.3).
 class ResultScreen extends ConsumerWidget {
   const ResultScreen({super.key});
 
@@ -16,93 +18,177 @@ class ResultScreen extends ConsumerWidget {
       return Scaffold(
         body: Center(
           child: FilledButton(
-              onPressed: () => context.go('/'), child: const Text('Về trang chủ')),
+            onPressed: () => context.go('/'),
+            child: const Text('Về trang chủ'),
+          ),
         ),
       );
     }
 
+    final ctrl = ref.read(sessionControllerProvider.notifier);
+    final tokens = context.tokens;
+    final text = Theme.of(context).textTheme;
     final total = s.totalQuestions;
     final correct = s.correctCount;
     final pct = total == 0 ? 0 : (correct * 100 / total).round();
-    final duration = DateTime.now().difference(s.startedAt!);
+    final wrongGroups = s.wrongGroups;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Kết quả Part ${s.part}'), automaticallyImplyLeading: false),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(children: [
-                Text('$pct%',
-                    style: Theme.of(context)
-                        .textTheme
-                        .displayMedium
-                        ?.copyWith(fontWeight: FontWeight.w700)),
-                Text('$correct/$total câu đúng · ${duration.inMinutes}p${duration.inSeconds % 60}s',
-                    style: Theme.of(context).textTheme.bodyLarge),
-              ]),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text('Chi tiết', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (final g in s.groups)
-            for (final q in g.questions) ...[
-              _ReviewRow(groupId: g.id, qno: q.no, answer: q.answer),
-              const Divider(height: 1),
+      appBar: AppBar(
+        title: Text('Kết quả Part ${s.part}'),
+        automaticallyImplyLeading: false,
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      Text(
+                        '$pct%',
+                        style: text.displayMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: pct >= 70 ? tokens.correct : null,
+                        ),
+                      ),
+                      Text(
+                        '$correct/$total câu đúng · '
+                        '${s.durationSec ~/ 60}p${s.durationSec % 60}s · '
+                        '${s.mode == SessionMode.test ? 'Thi thử' : 'Luyện tập'}',
+                        style: text.bodyLarge,
+                      ),
+                      if (s.saveFailed)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Không lưu được kết quả (mất mạng?)',
+                            style: text.bodySmall?.copyWith(
+                              color: tokens.wrong,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Chi tiết — chạm để xem lại', style: text.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (i, g) in s.groups.indexed)
+                    for (final q in g.questions)
+                      _QuestionChip(
+                        qno: q.no,
+                        ok: s.answerOf(g.id, q.no) == q.answer,
+                        onTap: () {
+                          ctrl.goTo(i);
+                          context.push('/review/${s.part}');
+                        },
+                      ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                icon: const Icon(Icons.visibility_outlined),
+                label: const Text('Xem lại'),
+                onPressed: () {
+                  ctrl.goTo(0);
+                  context.push('/review/${s.part}');
+                },
+              ),
+              if (wrongGroups.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.replay),
+                  label: Text(
+                    'Làm lại câu sai (${wrongGroups.length} '
+                    '${s.part <= 2 || s.part == 5 ? 'câu' : 'bộ'})',
+                  ),
+                  onPressed: () {
+                    ctrl.start(
+                      part: s.part,
+                      mode: SessionMode.practice,
+                      count: wrongGroups.length,
+                      source: SessionSource.wrong,
+                      groups: wrongGroups,
+                    );
+                    context.pushReplacement('/practice/${s.part}');
+                  },
+                ),
+              ],
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Phiên mới'),
+                onPressed: () {
+                  final part = s.part;
+                  ctrl.reset();
+                  context.go('/?setup=$part');
+                },
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                icon: const Icon(Icons.home_outlined),
+                label: const Text('Về trang chủ'),
+                onPressed: () {
+                  ctrl.reset();
+                  context.go('/');
+                },
+              ),
             ],
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            icon: const Icon(Icons.home),
-            label: const Text('Về trang chủ'),
-            onPressed: () {
-              ref.read(sessionControllerProvider.notifier).reset();
-              context.go('/');
-            },
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.replay),
-            label: const Text('Luyện phiên mới'),
-            onPressed: () {
-              ref.read(sessionControllerProvider.notifier).reset();
-              context.go('/');
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _ReviewRow extends ConsumerWidget {
-  const _ReviewRow({required this.groupId, required this.qno, required this.answer});
+class _QuestionChip extends StatelessWidget {
+  const _QuestionChip({
+    required this.qno,
+    required this.ok,
+    required this.onTap,
+  });
 
-  final String groupId;
   final int qno;
-  final String answer;
+  final bool ok;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(sessionControllerProvider)!;
+  Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final key = SessionController.answerKey(groupId, qno);
-    final chosen = s.answers[key];
-    final ok = chosen == answer;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(children: [
-        Icon(ok ? Icons.check_circle : Icons.cancel,
-            size: 18, color: ok ? tokens.correct : tokens.wrong),
-        const SizedBox(width: 8),
-        Text('Câu $qno', style: const TextStyle(fontWeight: FontWeight.w600)),
-        const Spacer(),
-        Text('chọn ${chosen ?? "—"} · đáp án $answer',
-            style: Theme.of(context).textTheme.bodySmall),
-      ]),
+    final color = ok ? tokens.correct : tokens.wrong;
+    return Tooltip(
+      message: ok ? 'Câu $qno đúng' : 'Câu $qno sai',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          width: 64,
+          height: 48,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            border: Border.all(color: color),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(ok ? Icons.check : Icons.close, size: 16, color: color),
+              const SizedBox(width: 2),
+              Text('$qno', style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

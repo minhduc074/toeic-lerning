@@ -292,7 +292,8 @@ as AppThemeMode,
 /// @nodoc
 mixin _$PartStats {
 
- int get answered; int get correct;
+ int get answered; int get correct;/// Size of `partProgress/{part}.wrongQuestionKeys` after the last session.
+ int get wrong;
 /// Create a copy of PartStats
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -306,20 +307,20 @@ $PartStatsCopyWith<PartStats> get copyWith => _$PartStatsCopyWithImpl<PartStats>
 @override
 bool operator ==(Object other) {
   final _this = this as PartStats;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PartStats&&(identical(other.answered, _this.answered) || other.answered == _this.answered)&&(identical(other.correct, _this.correct) || other.correct == _this.correct));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PartStats&&(identical(other.answered, _this.answered) || other.answered == _this.answered)&&(identical(other.correct, _this.correct) || other.correct == _this.correct)&&(identical(other.wrong, _this.wrong) || other.wrong == _this.wrong));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PartStats;
-  return Object.hash(runtimeType,_this.answered,_this.correct);
+  return Object.hash(runtimeType,_this.answered,_this.correct,_this.wrong);
 }
 
 @override
 String toString() {
   final _this = this as PartStats;
-  return 'PartStats(answered: ${_this.answered}, correct: ${_this.correct})';
+  return 'PartStats(answered: ${_this.answered}, correct: ${_this.correct}, wrong: ${_this.wrong})';
 }
 
 
@@ -330,7 +331,7 @@ abstract mixin class $PartStatsCopyWith<$Res>  {
   factory $PartStatsCopyWith(PartStats value, $Res Function(PartStats) _then) = _$PartStatsCopyWithImpl;
 @useResult
 $Res call({
- int answered, int correct
+ int answered, int correct, int wrong
 });
 
 
@@ -347,10 +348,11 @@ class _$PartStatsCopyWithImpl<$Res>
 
 /// Create a copy of PartStats
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? answered = null,Object? correct = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? answered = null,Object? correct = null,Object? wrong = null,}) {
   return _then(PartStats(
 answered: null == answered ? _self.answered : answered // ignore: cast_nullable_to_non_nullable
 as int,correct: null == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
+as int,wrong: null == wrong ? _self.wrong : wrong // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -436,10 +438,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int answered,  int correct)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int answered,  int correct,  int wrong)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PartStats() when $default != null:
-return $default(_that.answered,_that.correct);case _:
+return $default(_that.answered,_that.correct,_that.wrong);case _:
   return orElse();
 
 }
@@ -457,10 +459,10 @@ return $default(_that.answered,_that.correct);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int answered,  int correct)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int answered,  int correct,  int wrong)  $default,) {final _that = this;
 switch (_that) {
 case _PartStats():
-return $default(_that.answered,_that.correct);case _:
+return $default(_that.answered,_that.correct,_that.wrong);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -477,10 +479,10 @@ return $default(_that.answered,_that.correct);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int answered,  int correct)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int answered,  int correct,  int wrong)?  $default,) {final _that = this;
 switch (_that) {
 case _PartStats() when $default != null:
-return $default(_that.answered,_that.correct);case _:
+return $default(_that.answered,_that.correct,_that.wrong);case _:
   return null;
 
 }
@@ -492,11 +494,13 @@ return $default(_that.answered,_that.correct);case _:
 @JsonSerializable()
 
 class _PartStats extends PartStats {
-  const _PartStats({this.answered = 0, this.correct = 0}): super._();
+  const _PartStats({this.answered = 0, this.correct = 0, this.wrong = 0}): super._();
   factory _PartStats.fromJson(Map<String, dynamic> json) => _$PartStatsFromJson(json);
 
 @override@JsonKey() final  int answered;
 @override@JsonKey() final  int correct;
+/// Size of `partProgress/{part}.wrongQuestionKeys` after the last session.
+@override@JsonKey() final  int wrong;
 
 /// Create a copy of PartStats
 /// with the given fields replaced by the non-null parameter values.
@@ -511,18 +515,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PartStats&&(identical(other.answered, answered) || other.answered == answered)&&(identical(other.correct, correct) || other.correct == correct));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PartStats&&(identical(other.answered, answered) || other.answered == answered)&&(identical(other.correct, correct) || other.correct == correct)&&(identical(other.wrong, wrong) || other.wrong == wrong));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,answered,correct);
+    return Object.hash(runtimeType,answered,correct,wrong);
 }
 
 @override
 String toString() {
-    return 'PartStats(answered: $answered, correct: $correct)';
+    return 'PartStats(answered: $answered, correct: $correct, wrong: $wrong)';
 }
 
 
@@ -533,7 +537,7 @@ abstract mixin class _$PartStatsCopyWith<$Res> implements $PartStatsCopyWith<$Re
   factory _$PartStatsCopyWith(_PartStats value, $Res Function(_PartStats) _then) = __$PartStatsCopyWithImpl;
 @override @useResult
 $Res call({
- int answered, int correct
+ int answered, int correct, int wrong
 });
 
 
@@ -550,10 +554,11 @@ class __$PartStatsCopyWithImpl<$Res>
 
 /// Create a copy of PartStats
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? answered = null,Object? correct = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? answered = null,Object? correct = null,Object? wrong = null,}) {
   return _then(_PartStats(
 answered: null == answered ? _self.answered : answered // ignore: cast_nullable_to_non_nullable
 as int,correct: null == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
+as int,wrong: null == wrong ? _self.wrong : wrong // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -886,7 +891,8 @@ $UserStatsCopyWith<$Res> get stats {
 mixin _$UserStats {
 
 /// Keyed by part number as string ('1'..'7').
- Map<String, PartStats> get byPart; int get streak;
+ Map<String, PartStats> get byPart; int get streak;/// Local date `yyyy-MM-dd` of the last finished session.
+ String? get lastActiveDate; DayStats? get today;
 /// Create a copy of UserStats
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -900,20 +906,20 @@ $UserStatsCopyWith<UserStats> get copyWith => _$UserStatsCopyWithImpl<UserStats>
 @override
 bool operator ==(Object other) {
   final _this = this as UserStats;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserStats&&const DeepCollectionEquality().equals(other.byPart, _this.byPart)&&(identical(other.streak, _this.streak) || other.streak == _this.streak));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserStats&&const DeepCollectionEquality().equals(other.byPart, _this.byPart)&&(identical(other.streak, _this.streak) || other.streak == _this.streak)&&(identical(other.lastActiveDate, _this.lastActiveDate) || other.lastActiveDate == _this.lastActiveDate)&&(identical(other.today, _this.today) || other.today == _this.today));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as UserStats;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.byPart),_this.streak);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.byPart),_this.streak,_this.lastActiveDate,_this.today);
 }
 
 @override
 String toString() {
   final _this = this as UserStats;
-  return 'UserStats(byPart: ${_this.byPart}, streak: ${_this.streak})';
+  return 'UserStats(byPart: ${_this.byPart}, streak: ${_this.streak}, lastActiveDate: ${_this.lastActiveDate}, today: ${_this.today})';
 }
 
 
@@ -924,11 +930,11 @@ abstract mixin class $UserStatsCopyWith<$Res>  {
   factory $UserStatsCopyWith(UserStats value, $Res Function(UserStats) _then) = _$UserStatsCopyWithImpl;
 @useResult
 $Res call({
- Map<String, PartStats> byPart, int streak
+ Map<String, PartStats> byPart, int streak, String? lastActiveDate, DayStats? today
 });
 
 
-
+$DayStatsCopyWith<$Res>? get today;
 
 }
 /// @nodoc
@@ -941,14 +947,28 @@ class _$UserStatsCopyWithImpl<$Res>
 
 /// Create a copy of UserStats
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? byPart = null,Object? streak = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? byPart = null,Object? streak = null,Object? lastActiveDate = freezed,Object? today = freezed,}) {
   return _then(UserStats(
 byPart: null == byPart ? _self.byPart : byPart // ignore: cast_nullable_to_non_nullable
 as Map<String, PartStats>,streak: null == streak ? _self.streak : streak // ignore: cast_nullable_to_non_nullable
-as int,
+as int,lastActiveDate: freezed == lastActiveDate ? _self.lastActiveDate : lastActiveDate // ignore: cast_nullable_to_non_nullable
+as String?,today: freezed == today ? _self.today : today // ignore: cast_nullable_to_non_nullable
+as DayStats?,
   ));
 }
+/// Create a copy of UserStats
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DayStatsCopyWith<$Res>? get today {
+    if (_self.today == null) {
+    return null;
+  }
 
+  return $DayStatsCopyWith<$Res>(_self.today!, (value) {
+    return _then(_self.copyWith(today: value));
+  });
+}
 }
 
 
@@ -1030,10 +1050,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Map<String, PartStats> byPart,  int streak)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Map<String, PartStats> byPart,  int streak,  String? lastActiveDate,  DayStats? today)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UserStats() when $default != null:
-return $default(_that.byPart,_that.streak);case _:
+return $default(_that.byPart,_that.streak,_that.lastActiveDate,_that.today);case _:
   return orElse();
 
 }
@@ -1051,10 +1071,10 @@ return $default(_that.byPart,_that.streak);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Map<String, PartStats> byPart,  int streak)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Map<String, PartStats> byPart,  int streak,  String? lastActiveDate,  DayStats? today)  $default,) {final _that = this;
 switch (_that) {
 case _UserStats():
-return $default(_that.byPart,_that.streak);case _:
+return $default(_that.byPart,_that.streak,_that.lastActiveDate,_that.today);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1071,10 +1091,10 @@ return $default(_that.byPart,_that.streak);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Map<String, PartStats> byPart,  int streak)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Map<String, PartStats> byPart,  int streak,  String? lastActiveDate,  DayStats? today)?  $default,) {final _that = this;
 switch (_that) {
 case _UserStats() when $default != null:
-return $default(_that.byPart,_that.streak);case _:
+return $default(_that.byPart,_that.streak,_that.lastActiveDate,_that.today);case _:
   return null;
 
 }
@@ -1086,7 +1106,7 @@ return $default(_that.byPart,_that.streak);case _:
 @JsonSerializable()
 
 class _UserStats extends UserStats {
-  const _UserStats({ Map<String, PartStats> byPart = const {}, this.streak = 0}): _byPart = byPart,super._();
+  const _UserStats({ Map<String, PartStats> byPart = const {}, this.streak = 0, this.lastActiveDate, this.today}): _byPart = byPart,super._();
   factory _UserStats.fromJson(Map<String, dynamic> json) => _$UserStatsFromJson(json);
 
 /// Keyed by part number as string ('1'..'7').
@@ -1099,6 +1119,9 @@ class _UserStats extends UserStats {
 }
 
 @override@JsonKey() final  int streak;
+/// Local date `yyyy-MM-dd` of the last finished session.
+@override final  String? lastActiveDate;
+@override final  DayStats? today;
 
 /// Create a copy of UserStats
 /// with the given fields replaced by the non-null parameter values.
@@ -1113,18 +1136,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserStats&&const DeepCollectionEquality().equals(other.byPart, _byPart)&&(identical(other.streak, streak) || other.streak == streak));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserStats&&const DeepCollectionEquality().equals(other.byPart, _byPart)&&(identical(other.streak, streak) || other.streak == streak)&&(identical(other.lastActiveDate, lastActiveDate) || other.lastActiveDate == lastActiveDate)&&(identical(other.today, today) || other.today == today));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_byPart),streak);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_byPart),streak,lastActiveDate,today);
 }
 
 @override
 String toString() {
-    return 'UserStats(byPart: $byPart, streak: $streak)';
+    return 'UserStats(byPart: $byPart, streak: $streak, lastActiveDate: $lastActiveDate, today: $today)';
 }
 
 
@@ -1135,11 +1158,11 @@ abstract mixin class _$UserStatsCopyWith<$Res> implements $UserStatsCopyWith<$Re
   factory _$UserStatsCopyWith(_UserStats value, $Res Function(_UserStats) _then) = __$UserStatsCopyWithImpl;
 @override @useResult
 $Res call({
- Map<String, PartStats> byPart, int streak
+ Map<String, PartStats> byPart, int streak, String? lastActiveDate, DayStats? today
 });
 
 
-
+@override $DayStatsCopyWith<$Res>? get today;
 
 }
 /// @nodoc
@@ -1152,10 +1175,300 @@ class __$UserStatsCopyWithImpl<$Res>
 
 /// Create a copy of UserStats
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? byPart = null,Object? streak = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? byPart = null,Object? streak = null,Object? lastActiveDate = freezed,Object? today = freezed,}) {
   return _then(_UserStats(
 byPart: null == byPart ? _self._byPart : byPart // ignore: cast_nullable_to_non_nullable
 as Map<String, PartStats>,streak: null == streak ? _self.streak : streak // ignore: cast_nullable_to_non_nullable
+as int,lastActiveDate: freezed == lastActiveDate ? _self.lastActiveDate : lastActiveDate // ignore: cast_nullable_to_non_nullable
+as String?,today: freezed == today ? _self.today : today // ignore: cast_nullable_to_non_nullable
+as DayStats?,
+  ));
+}
+
+/// Create a copy of UserStats
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DayStatsCopyWith<$Res>? get today {
+    if (_self.today == null) {
+    return null;
+  }
+
+  return $DayStatsCopyWith<$Res>(_self.today!, (value) {
+    return _then(_self.copyWith(today: value));
+  });
+}
+}
+
+
+/// @nodoc
+mixin _$DayStats {
+
+ String get date; int get answered; int get correct;
+/// Create a copy of DayStats
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$DayStatsCopyWith<DayStats> get copyWith => _$DayStatsCopyWithImpl<DayStats>(this as DayStats, _$identity);
+
+  /// Serializes this DayStats to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as DayStats;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DayStats&&(identical(other.date, _this.date) || other.date == _this.date)&&(identical(other.answered, _this.answered) || other.answered == _this.answered)&&(identical(other.correct, _this.correct) || other.correct == _this.correct));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as DayStats;
+  return Object.hash(runtimeType,_this.date,_this.answered,_this.correct);
+}
+
+@override
+String toString() {
+  final _this = this as DayStats;
+  return 'DayStats(date: ${_this.date}, answered: ${_this.answered}, correct: ${_this.correct})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $DayStatsCopyWith<$Res>  {
+  factory $DayStatsCopyWith(DayStats value, $Res Function(DayStats) _then) = _$DayStatsCopyWithImpl;
+@useResult
+$Res call({
+ String date, int answered, int correct
+});
+
+
+
+
+}
+/// @nodoc
+class _$DayStatsCopyWithImpl<$Res>
+    implements $DayStatsCopyWith<$Res> {
+  _$DayStatsCopyWithImpl(this._self, this._then);
+
+  final DayStats _self;
+  final $Res Function(DayStats) _then;
+
+/// Create a copy of DayStats
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? date = null,Object? answered = null,Object? correct = null,}) {
+  return _then(DayStats(
+date: null == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
+as String,answered: null == answered ? _self.answered : answered // ignore: cast_nullable_to_non_nullable
+as int,correct: null == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [DayStats].
+extension DayStatsPatterns on DayStats {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _DayStats value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _DayStats() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _DayStats value)  $default,){
+final _that = this;
+switch (_that) {
+case _DayStats():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _DayStats value)?  $default,){
+final _that = this;
+switch (_that) {
+case _DayStats() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String date,  int answered,  int correct)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _DayStats() when $default != null:
+return $default(_that.date,_that.answered,_that.correct);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String date,  int answered,  int correct)  $default,) {final _that = this;
+switch (_that) {
+case _DayStats():
+return $default(_that.date,_that.answered,_that.correct);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String date,  int answered,  int correct)?  $default,) {final _that = this;
+switch (_that) {
+case _DayStats() when $default != null:
+return $default(_that.date,_that.answered,_that.correct);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _DayStats implements DayStats {
+  const _DayStats({required this.date, this.answered = 0, this.correct = 0});
+  factory _DayStats.fromJson(Map<String, dynamic> json) => _$DayStatsFromJson(json);
+
+@override final  String date;
+@override@JsonKey() final  int answered;
+@override@JsonKey() final  int correct;
+
+/// Create a copy of DayStats
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$DayStatsCopyWith<_DayStats> get copyWith => __$DayStatsCopyWithImpl<_DayStats>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$DayStatsToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DayStats&&(identical(other.date, date) || other.date == date)&&(identical(other.answered, answered) || other.answered == answered)&&(identical(other.correct, correct) || other.correct == correct));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,date,answered,correct);
+}
+
+@override
+String toString() {
+    return 'DayStats(date: $date, answered: $answered, correct: $correct)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$DayStatsCopyWith<$Res> implements $DayStatsCopyWith<$Res> {
+  factory _$DayStatsCopyWith(_DayStats value, $Res Function(_DayStats) _then) = __$DayStatsCopyWithImpl;
+@override @useResult
+$Res call({
+ String date, int answered, int correct
+});
+
+
+
+
+}
+/// @nodoc
+class __$DayStatsCopyWithImpl<$Res>
+    implements _$DayStatsCopyWith<$Res> {
+  __$DayStatsCopyWithImpl(this._self, this._then);
+
+  final _DayStats _self;
+  final $Res Function(_DayStats) _then;
+
+/// Create a copy of DayStats
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? date = null,Object? answered = null,Object? correct = null,}) {
+  return _then(_DayStats(
+date: null == date ? _self.date : date // ignore: cast_nullable_to_non_nullable
+as String,answered: null == answered ? _self.answered : answered // ignore: cast_nullable_to_non_nullable
+as int,correct: null == correct ? _self.correct : correct // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }

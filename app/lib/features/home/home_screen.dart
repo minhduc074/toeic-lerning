@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase/providers.dart';
+import '../../core/models/app_user.dart';
+import '../../core/models/practice_session.dart';
 import '../../core/theme/app_theme.dart';
 import '../practice/setup_sheet.dart';
 
@@ -9,33 +11,79 @@ class _Part {
   const _Part(this.no, this.name, this.desc, this.isListening);
 
   final int no;
+  String get unit => switch (no) {
+    3 || 4 => 'bộ',
+    6 || 7 => 'đoạn',
+    _ => 'câu',
+  };
   final String name;
   final String desc;
   final bool isListening;
 }
 
 const _parts = [
-  _Part(1, 'Photographs', 'Nghe mô tả ảnh · 6 câu', true),
-  _Part(2, 'Question–Response', 'Nghe hỏi–đáp · 25 câu', true),
-  _Part(3, 'Conversations', 'Nghe hội thoại · 13 bộ', true),
-  _Part(4, 'Talks', 'Nghe bài nói · 10 bộ', true),
-  _Part(5, 'Incomplete Sentences', 'Điền từ · 30 câu', false),
-  _Part(6, 'Text Completion', 'Điền vào đoạn · 4 đoạn', false),
-  _Part(7, 'Reading', 'Đọc hiểu · 54 câu', false),
+  _Part(1, 'Photographs', 'Nghe mô tả ảnh', true),
+  _Part(2, 'Question–Response', 'Nghe hỏi–đáp', true),
+  _Part(3, 'Conversations', 'Nghe hội thoại', true),
+  _Part(4, 'Talks', 'Nghe bài nói', true),
+  _Part(5, 'Incomplete Sentences', 'Điền từ vào câu', false),
+  _Part(6, 'Text Completion', 'Điền vào đoạn văn', false),
+  _Part(7, 'Reading', 'Đọc hiểu', false),
 ];
 
-class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key, this.setupPart});
+
+  /// Open the session setup for this part on arrival ("Phiên mới" on Result).
+  final int? setupPart;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final part = widget.setupPart;
+    if (part != null && part >= 1 && part <= 7) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) showSessionSetup(context, part);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).value;
+    final appUser = ref.watch(appUserProvider).value;
     final tokens = context.tokens;
+    final now = DateTime.now();
+    final stats = appUser?.stats;
+    final streak = stats?.currentStreak(now) ?? 0;
+    final today = stats?.todayStats(now);
+    final totalWrong = stats?.totalWrong ?? 0;
+    final name = (appUser?.displayName ?? user?.displayName ?? '')
+        .split(' ')
+        .last;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('TOEIC Practice'),
+        title: Text(name.isEmpty ? 'TOEIC Practice' : 'Chào $name'),
         actions: [
+          if (streak > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Chip(
+                avatar: const Icon(
+                  Icons.local_fire_department,
+                  color: Color(0xFFEA580C),
+                  size: 18,
+                ),
+                label: Text('$streak ngày'),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.account_circle_outlined),
             onSelected: (v) {
@@ -46,23 +94,102 @@ class HomeScreen extends ConsumerWidget {
             itemBuilder: (_) => [
               PopupMenuItem(
                 enabled: false,
-                child: Text(user?.email ?? user?.uid ?? '',
-                    style: Theme.of(context).textTheme.bodySmall),
+                child: Text(
+                  user?.email ?? user?.uid ?? '',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
               const PopupMenuItem(value: 'signout', child: Text('Đăng xuất')),
             ],
           ),
         ],
       ),
-      body: ListView(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _TodayCard(today: today),
+              const SizedBox(height: 20),
+              _SectionHeader('LISTENING', tokens.listening),
+              _PartGrid(parts: _parts.where((p) => p.isListening).toList()),
+              const SizedBox(height: 20),
+              _SectionHeader('READING', tokens.reading),
+              _PartGrid(parts: _parts.where((p) => !p.isListening).toList()),
+              if (totalWrong > 0) ...[
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.replay),
+                  label: Text('Ôn câu sai ($totalWrong)'),
+                  onPressed: () => _pickWrongPart(context, appUser!),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickWrongPart(BuildContext context, AppUser appUser) async {
+    final part = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final p in _parts)
+              if ((appUser.stats.forPart(p.no)?.wrong ?? 0) > 0)
+                ListTile(
+                  leading: CircleAvatar(child: Text('P${p.no}')),
+                  title: Text(p.name),
+                  trailing: Text(
+                    '${appUser.stats.forPart(p.no)!.wrong} câu sai',
+                  ),
+                  onTap: () => Navigator.of(ctx).pop(p.no),
+                ),
+          ],
+        ),
+      ),
+    );
+    if (part != null && context.mounted) {
+      showSessionSetup(context, part, source: SessionSource.wrong);
+    }
+  }
+}
+
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.today});
+
+  final DayStats? today;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = today;
+    final text = Theme.of(context).textTheme;
+    final pct = t == null || t.answered == 0
+        ? null
+        : (t.correct * 100 / t.answered).round();
+    return Card(
+      color: Theme.of(context).colorScheme.primaryContainer,
+      child: Padding(
         padding: const EdgeInsets.all(16),
-        children: [
-          _SectionHeader('LISTENING', tokens.listening),
-          _PartGrid(parts: _parts.where((p) => p.isListening).toList()),
-          const SizedBox(height: 20),
-          _SectionHeader('READING', tokens.reading),
-          _PartGrid(parts: _parts.where((p) => !p.isListening).toList()),
-        ],
+        child: Row(
+          children: [
+            const Icon(Icons.today_outlined),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                t == null || t.answered == 0
+                    ? 'Hôm nay chưa luyện câu nào — chọn một Part để bắt đầu.'
+                    : 'Hôm nay: ${t.answered} câu · $pct% đúng',
+                style: text.titleSmall,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -78,11 +205,12 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(title,
-          style: Theme.of(context)
-              .textTheme
-              .labelLarge
-              ?.copyWith(color: color, letterSpacing: 1.2)),
+      child: Text(
+        title,
+        style: Theme.of(
+          context,
+        ).textTheme.labelLarge?.copyWith(color: color, letterSpacing: 1.2),
+      ),
     );
   }
 }
@@ -94,34 +222,40 @@ class _PartGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final cols = constraints.maxWidth >= 840
-          ? 4
-          : constraints.maxWidth >= 520
-              ? 3
-              : 2;
-      return GridView.count(
-        crossAxisCount: cols,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 1.5,
-        children: [for (final p in parts) _PartCard(part: p)],
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 840
+            ? 4
+            : constraints.maxWidth >= 520
+            ? 3
+            : 2;
+        return GridView.count(
+          crossAxisCount: cols,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 1.5,
+          children: [for (final p in parts) _PartCard(part: p)],
+        );
+      },
+    );
   }
 }
 
-class _PartCard extends StatelessWidget {
+class _PartCard extends ConsumerWidget {
   const _PartCard({required this.part});
 
   final _Part part;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tokens = context.tokens;
+    final text = Theme.of(context).textTheme;
     final accent = part.isListening ? tokens.listening : tokens.reading;
+    final stats = ref.watch(appUserProvider).value?.stats.forPart(part.no);
+    final bank = ref.watch(bankCountsProvider).value?[part.no];
+    final answered = stats?.answered ?? 0;
 
     return Card(
       child: InkWell(
@@ -132,20 +266,50 @@ class _PartCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: accent.withValues(alpha: 0.15),
-                child: Text('P${part.no}',
-                    style: TextStyle(
-                        color: accent, fontWeight: FontWeight.w700, fontSize: 12)),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: accent.withValues(alpha: 0.15),
+                    child: Text(
+                      'P${part.no}',
+                      style: TextStyle(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (answered > 0)
+                    Text(
+                      '${(stats!.accuracy * 100).round()}%',
+                      style: text.titleMedium?.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                ],
               ),
               const Spacer(),
-              Text(part.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall),
-              Text(part.desc,
-                  style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                part.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleSmall,
+              ),
+              Text(
+                [
+                  if (answered > 0) '$answered câu đã làm' else part.desc,
+                  if (bank != null)
+                    bank == 0
+                        ? 'chưa có dữ liệu'
+                        : 'ngân hàng $bank ${part.unit}',
+                ].join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall,
+              ),
             ],
           ),
         ),

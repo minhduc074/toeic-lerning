@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/app_user.dart';
 import '../models/practice_session.dart';
 
 /// Reads/writes `users/{uid}/partProgress/{part}` and `sessions`.
@@ -23,28 +24,38 @@ class ProgressRepository {
   ///
   /// Random-without-repeat: newly seen groups are unioned into seenGroupIds;
   /// when the caller resets a cycle it passes [resetSeen] so seen is replaced.
+  /// Wrong keys: add [wrongQuestionKeys], drop [correctQuestionKeys]
+  /// (a question answered right again leaves the review list).
   Future<void> saveSession({
     required String uid,
     required PracticeSession session,
-    required int part,
-    required Set<String> newlySeenGroupIds,
     required Set<String> wrongQuestionKeys,
+    required Set<String> correctQuestionKeys,
     required bool resetSeen,
-    required int correct,
-    required int total,
+    DateTime? now,
   }) async {
+    final part = session.part;
     final progressRef = _progressDoc(uid, part);
     final sessionRef = _sessions(uid).doc(session.id);
     final userRef = _db.collection('users').doc(uid);
+    final today = dayKey(now ?? DateTime.now());
+    final yesterday = dayKey(
+      (now ?? DateTime.now()).subtract(const Duration(days: 1)),
+    );
 
     await _db.runTransaction((tx) async {
       final progSnap = await tx.get(progressRef);
+      final userSnap = await tx.get(userRef);
       final prog = PartProgress.fromDoc(progSnap);
+      final stats = UserStats.fromJson(
+        (userSnap.data()?['stats'] as Map?)?.cast<String, dynamic>() ??
+            const {},
+      );
 
-      final seen = resetSeen
-          ? newlySeenGroupIds
-          : {...prog.seenGroupIds, ...newlySeenGroupIds};
-      final wrong = {...prog.wrongQuestionKeys, ...wrongQuestionKeys};
+      final newlySeen = session.groupIds.toSet();
+      final seen = resetSeen ? newlySeen : {...prog.seenGroupIds, ...newlySeen};
+      final wrong = {...prog.wrongQuestionKeys, ...wrongQuestionKeys}
+        ..removeAll(correctQuestionKeys);
 
       tx.set(progressRef, {
         'seenGroupIds': seen.toList()..sort(),
@@ -53,13 +64,15 @@ class ProgressRepository {
       });
 
       tx.set(sessionRef, {
-        'part': session.part,
+        'part': part,
         'mode': session.mode.name,
-        'source': session.source.name,
+        'source': session.source == SessionSource.fresh
+            ? 'new'
+            : session.source.name,
         'groupIds': session.groupIds,
         'answers': session.answers,
-        'correct': correct,
-        'total': total,
+        'correct': session.correct,
+        'total': session.total,
         'durationSec': session.durationSec,
         'startedAt': session.startedAt == null
             ? null
@@ -67,11 +80,34 @@ class ProgressRepository {
         'finishedAt': FieldValue.serverTimestamp(),
       });
 
-      // aggregate stats on the user doc: stats.byPart.<part>.{answered,correct}
-      tx.update(userRef, {
-        'stats.byPart.$part.answered': FieldValue.increment(total),
-        'stats.byPart.$part.correct': FieldValue.increment(correct),
-      });
+      final streak = switch (stats.lastActiveDate) {
+        final d when d == today => stats.streak,
+        final d when d == yesterday => stats.streak + 1,
+        _ => 1,
+      };
+      final day = stats.today?.date == today
+          ? stats.today!
+          : DayStats(date: today);
+
+      // merge keeps the rest of the user doc (profile, settings, other parts)
+      tx.set(userRef, {
+        'stats': {
+          'byPart': {
+            '$part': {
+              'answered': FieldValue.increment(session.total),
+              'correct': FieldValue.increment(session.correct),
+              'wrong': wrong.length,
+            },
+          },
+          'streak': streak,
+          'lastActiveDate': today,
+          'today': {
+            'date': today,
+            'answered': day.answered + session.total,
+            'correct': day.correct + session.correct,
+          },
+        },
+      }, SetOptions(merge: true));
     });
   }
 }

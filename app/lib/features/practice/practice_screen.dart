@@ -1,26 +1,41 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase/providers.dart';
-import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
-import 'passage_widgets.dart';
+import 'group_view.dart';
 import 'session_controller.dart';
 
-/// Unified listening practice screen (P1–P4). Reading parts land in M5.
+/// Practice / test screen for every part. With [review] it walks the
+/// finished session with all answers revealed.
 class PracticeScreen extends ConsumerWidget {
-  const PracticeScreen({super.key, required this.part});
+  const PracticeScreen({super.key, required this.part, this.review = false});
 
   final int part;
+  final bool review;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionControllerProvider);
 
-    if (s == null || s.phase == PracticePhase.loading) {
+    if (s == null) {
+      // e.g. web reload on /practice/3: nothing in memory → back home
+      return Scaffold(
+        body: Center(
+          child: FilledButton(
+            onPressed: () => context.go('/'),
+            child: const Text('Về trang chủ'),
+          ),
+        ),
+      );
+    }
+    if (s.phase == PracticePhase.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (s.phase == PracticePhase.error) {
@@ -29,39 +44,76 @@ class PracticeScreen extends ConsumerWidget {
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(s.error ?? 'Lỗi không xác định', textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              FilledButton(
-                  onPressed: () => context.pop(), child: const Text('Quay lại')),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  s.error ?? 'Lỗi không xác định',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => context.go('/'),
+                  child: const Text('Quay lại'),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
-    if (s.finished) {
-      // Result is a separate route; replace once finished flag flips.
+    if (s.finished && !review) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) {
-          context.pushReplacement('/result');
-        }
+        if (context.mounted) context.pushReplacement('/result');
       });
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final group = s.currentGroup!;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Part $part · bộ ${s.groupIndex + 1}/${s.groups.length}'),
-        actions: [
-          TextButton(
-            onPressed: () => _confirmQuit(context, ref),
-            child: const Text('Thoát'),
+    final accent = part <= 4
+        ? context.tokens.listening
+        : context.tokens.reading;
+    return _Shortcuts(
+      group: group,
+      review: review,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: review ? 'Đóng' : 'Thoát',
+            icon: const Icon(Icons.close),
+            onPressed: () =>
+                review ? context.pop() : _confirmQuit(context, ref),
           ),
-        ],
+          title: Text(
+            '${review ? 'Xem lại · ' : ''}Part $part · '
+            '${part <= 2 || part == 5 ? 'Câu' : 'Bộ'} ${s.groupIndex + 1}/${s.groups.length}',
+          ),
+          actions: [
+            if (!review) _ElapsedClock(startedAt: s.startedAt!),
+            IconButton(
+              tooltip: 'Báo lỗi câu hỏi',
+              icon: const Icon(Icons.flag_outlined),
+              onPressed: () => showReportDialog(context, ref, group),
+            ),
+          ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(4),
+            child: LinearProgressIndicator(
+              value:
+                  (s.groupIndex + (s.groupAnswered(group) ? 1 : 0)) /
+                  s.groups.length,
+              color: accent,
+              backgroundColor: accent.withValues(alpha: 0.15),
+            ),
+          ),
+        ),
+        body: GroupView(
+          key: ValueKey('${group.id}-$review'),
+          group: group,
+          review: review,
+        ),
+        bottomNavigationBar: _NavBar(group: group, review: review),
       ),
-      body: _GroupBody(key: ValueKey(group.id), group: group),
-      bottomNavigationBar: _NextBar(group: group),
     );
   }
 
@@ -70,311 +122,310 @@ class PracticeScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Thoát phiên luyện?'),
-        content: const Text('Tiến độ phiên này sẽ không được lưu.'),
+        content: const Text('Kết quả phiên này sẽ không được lưu.'),
         actions: [
-          TextButton(onPressed: () => ctx.pop(false), child: const Text('Ở lại')),
-          FilledButton(onPressed: () => ctx.pop(true), child: const Text('Thoát')),
+          TextButton(
+            onPressed: () => ctx.pop(false),
+            child: const Text('Ở lại'),
+          ),
+          FilledButton(
+            onPressed: () => ctx.pop(true),
+            child: const Text('Thoát'),
+          ),
         ],
       ),
     );
     if (ok == true && context.mounted) {
       ref.read(sessionControllerProvider.notifier).reset();
-      context.pop();
+      context.go('/');
     }
   }
 }
 
-class _GroupBody extends ConsumerWidget {
-  const _GroupBody({super.key, required this.group});
-
-  final QuestionGroup group;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(sessionControllerProvider)!;
-    final testMode = s.mode == SessionMode.test;
-
-    final media = <Widget>[
-      if (group.imagePaths.isNotEmpty) _GroupImage(path: group.imagePaths.first),
-      if (group.hasAudio)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: _AudioLoader(
-              storagePath: group.audioPath!, limitOnePlay: testMode),
-        ),
-      for (final p in group.passages)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: PassageCard(passage: p),
-        ),
-    ];
-    final questionTiles = <Widget>[
-      for (final q in group.questions) ...[
-        _QuestionTile(group: group, question: q),
-        const SizedBox(height: 16),
-      ],
-    ];
-
-    // Wide layout: passages fixed on the left, questions scroll on the right.
-    return LayoutBuilder(builder: (context, constraints) {
-      if (constraints.maxWidth >= 840 && group.passages.isNotEmpty) {
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: ListView(padding: const EdgeInsets.all(16), children: media),
-            ),
-            Expanded(
-              child: ListView(
-                  padding: const EdgeInsets.all(16), children: questionTiles),
-            ),
-          ],
-        );
-      }
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [...media, ...questionTiles],
-      );
-    });
-  }
-}
-
-class _GroupImage extends ConsumerWidget {
-  const _GroupImage({required this.path});
-
-  final String path;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<String>(
-      future: ref.read(groupRepositoryProvider).downloadUrl(path),
-      builder: (_, snap) {
-        if (!snap.hasData) {
-          return const AspectRatio(
-              aspectRatio: 4 / 3,
-              child: Center(child: CircularProgressIndicator()));
-        }
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.network(snap.data!, fit: BoxFit.contain),
-        );
-      },
-    );
-  }
-}
-
-class _AudioLoader extends ConsumerWidget {
-  const _AudioLoader({required this.storagePath, required this.limitOnePlay});
-
-  final String storagePath;
-  final bool limitOnePlay;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return FutureBuilder<String>(
-      future: ref.read(groupRepositoryProvider).downloadUrl(storagePath),
-      builder: (_, snap) {
-        if (!snap.hasData) {
-          return const LinearProgressIndicator();
-        }
-        return AudioPlayerWidget(url: snap.data!, limitOnePlay: limitOnePlay);
-      },
-    );
-  }
-}
-
-class _QuestionTile extends ConsumerWidget {
-  const _QuestionTile({required this.group, required this.question});
-
-  final QuestionGroup group;
-  final Question question;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(sessionControllerProvider)!;
-    final tokens = context.tokens;
-    final key = SessionController.answerKey(group.id, question.no);
-    final chosen = s.answers[key];
-    final practice = s.mode == SessionMode.practice;
-    final revealed = practice && chosen != null;
-
-    // P1: 4 audio statements; P2: 3 responses — no printed text, letters only.
-    final letters = group.part == 2
-        ? const ['A', 'B', 'C']
-        : question.options.isNotEmpty
-            ? question.options.map((o) => o.key).toList()
-            : const ['A', 'B', 'C', 'D'];
-    final textOf = {for (final o in question.options) o.key: o.text};
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (question.prompt.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text('${question.no}. ${question.prompt}',
-                style: Theme.of(context).textTheme.titleSmall),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Câu ${question.no}',
-                style: Theme.of(context).textTheme.titleSmall),
-          ),
-        for (final letter in letters)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: _OptionButton(
-              letter: letter,
-              text: textOf[letter],
-              chosen: chosen == letter,
-              state: !revealed
-                  ? _OptionState.plain
-                  : letter == question.answer
-                      ? _OptionState.correct
-                      : chosen == letter
-                          ? _OptionState.wrong
-                          : _OptionState.dimmed,
-              correctColor: tokens.correct,
-              wrongColor: tokens.wrong,
-              onTap: chosen == null
-                  ? () => ref
-                      .read(sessionControllerProvider.notifier)
-                      .answer(group.id, question.no, letter)
-                  : null,
-            ),
-          ),
-        if (revealed) ...[
-          const SizedBox(height: 4),
-          _FeedbackLine(correct: chosen == question.answer, question: question),
-        ],
-      ],
-    );
-  }
-}
-
-enum _OptionState { plain, correct, wrong, dimmed }
-
-class _OptionButton extends StatelessWidget {
-  const _OptionButton({
-    required this.letter,
-    required this.text,
-    required this.chosen,
-    required this.state,
-    required this.correctColor,
-    required this.wrongColor,
-    this.onTap,
+/// Web/desktop keys (DESIGN §8.3): 1–4 / A–D choose for the first
+/// unanswered question, Space play/pause, ←/→ seek 5 s, Enter next.
+class _Shortcuts extends ConsumerWidget {
+  const _Shortcuts({
+    required this.group,
+    required this.review,
+    required this.child,
   });
 
-  final String letter;
-  final String? text;
-  final bool chosen;
-  final _OptionState state;
-  final Color correctColor;
-  final Color wrongColor;
-  final VoidCallback? onTap;
+  final QuestionGroup group;
+  final bool review;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (bg, border, icon) = switch (state) {
-      _OptionState.correct => (
-          correctColor.withValues(alpha: 0.12),
-          correctColor,
-          Icon(Icons.check_circle, color: correctColor, size: 20),
-        ),
-      _OptionState.wrong => (
-          wrongColor.withValues(alpha: 0.12),
-          wrongColor,
-          Icon(Icons.cancel, color: wrongColor, size: 20),
-        ),
-      _OptionState.dimmed => (
-          Colors.transparent,
-          scheme.outlineVariant,
-          const SizedBox(width: 20),
-        ),
-      _OptionState.plain => (
-          chosen ? scheme.primaryContainer : Colors.transparent,
-          chosen ? scheme.primary : scheme.outlineVariant,
-          const SizedBox(width: 20),
-        ),
-    };
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final ctrl = ref.read(sessionControllerProvider.notifier);
+        final s = ref.read(sessionControllerProvider);
+        if (s == null) return KeyEventResult.ignored;
+        final key = event.logicalKey;
+        final audio = activeAudio.value;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: bg,
-          border: Border.all(color: border),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(children: [
-          Text('($letter)', style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (text != null) ...[
-            const SizedBox(width: 8),
-            Expanded(child: Text(text!)),
-          ] else
-            const Spacer(),
-          icon,
-        ]),
-      ),
+        if (key == LogicalKeyboardKey.space && audio != null) {
+          audio.toggle();
+          return KeyEventResult.handled;
+        }
+        if (key == LogicalKeyboardKey.arrowLeft ||
+            key == LogicalKeyboardKey.arrowRight) {
+          final back = key == LogicalKeyboardKey.arrowLeft;
+          if (audio != null && audio.canSeek) {
+            audio.seekBy(Duration(seconds: back ? -5 : 5));
+          } else if (review) {
+            ctrl.goTo(s.groupIndex + (back ? -1 : 1));
+          }
+          return KeyEventResult.handled;
+        }
+        if (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter) {
+          if (review) {
+            ctrl.goTo(s.groupIndex + 1);
+          } else if (canAdvance(s, group)) {
+            onNext(context, ref, s);
+          }
+          return KeyEventResult.handled;
+        }
+        if (review) return KeyEventResult.ignored;
+
+        final label = key.keyLabel.toUpperCase();
+        final letter = switch (label) {
+          '1' || 'A' => 'A',
+          '2' || 'B' => 'B',
+          '3' || 'C' => 'C',
+          '4' || 'D' => 'D',
+          _ => null,
+        };
+        if (letter == null) return KeyEventResult.ignored;
+        final target = group.questions
+            .where((q) => s.answerOf(group.id, q.no) == null)
+            .firstOrNull;
+        if (target != null && optionLetters(group, target).contains(letter)) {
+          ctrl.answer(group.id, target.no, letter);
+        }
+        return KeyEventResult.handled;
+      },
+      child: child,
     );
   }
 }
 
-class _FeedbackLine extends StatelessWidget {
-  const _FeedbackLine({required this.correct, required this.question});
+/// Practice needs every question answered before moving on; test mode can
+/// skip (unanswered counts as wrong).
+bool canAdvance(PracticeState s, QuestionGroup group) =>
+    s.isTest || s.groupAnswered(group);
 
-  final bool correct;
-  final Question question;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.tokens;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Icon(correct ? Icons.check_circle : Icons.cancel,
-            size: 18, color: correct ? tokens.correct : tokens.wrong),
-        const SizedBox(width: 6),
-        Text(correct ? 'Chính xác!' : 'Sai — đáp án là (${question.answer})',
-            style: TextStyle(
-                color: correct ? tokens.correct : tokens.wrong,
-                fontWeight: FontWeight.w600)),
-      ]),
-      if (question.explanationVi != null || question.explanation != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(question.explanationVi ?? question.explanation!,
-              style: Theme.of(context).textTheme.bodySmall),
-        ),
-    ]);
+Future<void> onNext(
+  BuildContext context,
+  WidgetRef ref,
+  PracticeState s,
+) async {
+  final ctrl = ref.read(sessionControllerProvider.notifier);
+  if (!s.isLastGroup) {
+    ctrl.next();
+    return;
   }
+  final unanswered = s.groups
+      .expand((g) => g.questions.where((q) => s.answerOf(g.id, q.no) == null))
+      .length;
+  if (unanswered > 0) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nộp bài?'),
+        content: Text('Còn $unanswered câu chưa trả lời, sẽ tính là sai.'),
+        actions: [
+          TextButton(
+            onPressed: () => ctx.pop(false),
+            child: const Text('Làm tiếp'),
+          ),
+          FilledButton(
+            onPressed: () => ctx.pop(true),
+            child: const Text('Nộp bài'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+  }
+  ctrl.next();
 }
 
-class _NextBar extends ConsumerWidget {
-  const _NextBar({required this.group});
+class _NavBar extends ConsumerWidget {
+  const _NavBar({required this.group, required this.review});
 
   final QuestionGroup group;
+  final bool review;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionControllerProvider)!;
-    final allAnswered = group.questions
-        .every((q) => s.answers.containsKey(SessionController.answerKey(group.id, q.no)));
+    final ctrl = ref.read(sessionControllerProvider.notifier);
+    // Listening test mode follows the real exam: no going back.
+    final canBack = s.groupIndex > 0 && (review || (s.isTest && s.part >= 5));
+
+    final Widget primary;
+    if (review) {
+      primary = s.isLastGroup
+          ? FilledButton.icon(
+              icon: const Icon(Icons.done),
+              label: const Text('Xong'),
+              onPressed: () => context.pop(),
+            )
+          : FilledButton.icon(
+              icon: const Icon(Icons.arrow_forward),
+              label: const Text('Tiếp'),
+              onPressed: () => ctrl.goTo(s.groupIndex + 1),
+            );
+    } else {
+      primary = FilledButton.icon(
+        icon: Icon(s.isLastGroup ? Icons.flag : Icons.arrow_forward),
+        label: Text(
+          s.isLastGroup
+              ? (s.isTest ? 'Nộp bài' : 'Kết thúc & xem kết quả')
+              : 'Tiếp theo',
+        ),
+        onPressed: canAdvance(s, group) ? () => onNext(context, ref, s) : null,
+      );
+    }
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: FilledButton.icon(
-          icon: Icon(s.isLastGroup ? Icons.flag : Icons.arrow_forward),
-          label: Text(s.isLastGroup ? 'Kết thúc & xem kết quả' : 'Tiếp theo'),
-          onPressed: allAnswered
-              ? () => ref.read(sessionControllerProvider.notifier).next()
-              : null,
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            if (review || (s.isTest && s.part >= 5)) ...[
+              IconButton.outlined(
+                tooltip: 'Trước',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: canBack ? () => ctrl.goTo(s.groupIndex - 1) : null,
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(child: primary),
+          ],
         ),
       ),
     );
+  }
+}
+
+/// mm:ss since [startedAt], ticking every second.
+class _ElapsedClock extends StatefulWidget {
+  const _ElapsedClock({required this.startedAt});
+
+  final DateTime startedAt;
+
+  @override
+  State<_ElapsedClock> createState() => _ElapsedClockState();
+}
+
+class _ElapsedClockState extends State<_ElapsedClock> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = DateTime.now().difference(widget.startedAt);
+    final text =
+        '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.timer_outlined, size: 18),
+            const SizedBox(width: 4),
+            Text(
+              text,
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> showReportDialog(
+  BuildContext context,
+  WidgetRef ref,
+  QuestionGroup group,
+) async {
+  final controller = TextEditingController();
+  int? qno = group.questions.length == 1 ? group.questions.first.no : null;
+  final sent = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: const Text('Báo lỗi câu hỏi'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (group.questions.length > 1)
+              DropdownButtonFormField<int?>(
+                initialValue: qno,
+                decoration: const InputDecoration(labelText: 'Câu'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Cả bộ')),
+                  for (final q in group.questions)
+                    DropdownMenuItem(value: q.no, child: Text('Câu ${q.no}')),
+                ],
+                onChanged: (v) => setState(() => qno = v),
+              ),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Sai đáp án, lỗi chính tả, audio lệch...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => ctx.pop(false), child: const Text('Huỷ')),
+          FilledButton(
+            onPressed: () async {
+              if (controller.text.trim().isEmpty) return;
+              await ref
+                  .read(reportRepositoryProvider)
+                  .create(
+                    uid: ref.read(authStateProvider).value!.uid,
+                    groupId: group.id,
+                    questionNo: qno,
+                    message: controller.text.trim(),
+                  );
+              if (ctx.mounted) ctx.pop(true);
+            },
+            child: const Text('Gửi'),
+          ),
+        ],
+      ),
+    ),
+  );
+  controller.dispose();
+  if (sent == true && context.mounted) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Đã gửi, cảm ơn bạn!')));
   }
 }

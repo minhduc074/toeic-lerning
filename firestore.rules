@@ -24,6 +24,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Content error reports from learners; handled in admin.
+    match /reports/{id} {
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 2000;
+      allow read, update: if isAdmin();
+    }
+
     // User profile + progress + sessions: owner only.
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();

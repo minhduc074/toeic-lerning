@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,26 +8,51 @@ import '../../features/practice/practice_screen.dart';
 import '../../features/practice/result_screen.dart';
 import '../firebase/providers.dart';
 
+/// One router for the app lifetime; auth changes only re-run [redirect]
+/// (re-creating the router would drop the current URL, e.g. on web reload).
 final routerProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authStateProvider);
+  final refresh = ValueNotifier(0);
+  ref.listen(authStateProvider, (_, _) => refresh.value++);
+  ref.onDispose(refresh.dispose);
 
   return GoRouter(
     initialLocation: '/',
+    refreshListenable: refresh,
     redirect: (context, state) {
+      final authState = ref.read(authStateProvider);
       if (authState.isLoading) return null; // splash while auth restores
       final loggedIn = authState.value != null;
       final onLogin = state.matchedLocation == '/login';
-      if (!loggedIn && !onLogin) return '/login';
-      if (loggedIn && onLogin) return '/';
+      // keep the target so a deep link / reload lands back where it was
+      if (!loggedIn && !onLogin) {
+        return state.uri.toString() == '/'
+            ? '/login'
+            : Uri(path: '/login', queryParameters: {'from': '${state.uri}'})
+                .toString();
+      }
+      if (loggedIn && onLogin) return state.uri.queryParameters['from'] ?? '/';
       return null;
     },
     routes: [
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
       GoRoute(
-          path: '/practice/:part',
-          builder: (_, state) =>
-              PracticeScreen(part: int.parse(state.pathParameters['part']!))),
+        path: '/',
+        builder: (_, state) => HomeScreen(
+          setupPart: int.tryParse(state.uri.queryParameters['setup'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: '/practice/:part',
+        builder: (_, state) =>
+            PracticeScreen(part: int.parse(state.pathParameters['part']!)),
+      ),
+      GoRoute(
+        path: '/review/:part',
+        builder: (_, state) => PracticeScreen(
+          part: int.parse(state.pathParameters['part']!),
+          review: true,
+        ),
+      ),
       GoRoute(path: '/result', builder: (_, _) => const ResultScreen()),
     ],
   );
