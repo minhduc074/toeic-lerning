@@ -100,3 +100,13 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
   (thêm `--revoke` để gỡ; user cần refresh ID token/đăng nhập lại)
 - Tools: `python -m toeic_tools <command> --test-id <id>` (từ `tools/`, venv `.venv/Scripts/python.exe`)
 - Pipeline nền: `.venv/Scripts/python.exe -m toeic_tools.pipeline` từ `tools/` — checkpoint theo trang, chạy lại an toàn
+
+## Backlog: transcript structural truncations (M7 follow-up)
+
+Một số transcript P3/P4 vẫn thiếu lượt thoại ở đầu/cuối do capture boundary của
+parser dừng sớm tại hangul/noise. Đã biết: `t01-p3-q062-064` (thiếu lượt W/M —
+subagent đã khôi phục khi dịch từ `data/indralines/transcript/p020-021.json`,
+nên transcriptVi đầy đủ hơn transcript EN), `t03-p3-q041-043` (chỉ 3 lines),
+`t03-p3-q068-070`. Fix đúng: soi print từng case trong raw indralines rồi patch
+`capture_conversation` hoặc manual patch table trong parse_transcript.
+TranscriptVi hiện tại vẫn dùng được vì subagents đã dịch theo nội dung khôi phục.
