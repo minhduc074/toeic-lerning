@@ -280,6 +280,34 @@ class AdminRepository {
     });
   }
 
+  /// Approve all draft explanations in bulk: explanationStatus draft -> reviewed
+  /// for every group that has one. Returns the number of groups approved.
+  /// Firestore batches are capped at 500 writes, so chunk.
+  Future<int> approveAllDraftExplanations() async {
+    final snap = await _db
+        .collection('questionGroups')
+        .where('explanationStatus', isEqualTo: 'draft')
+        .get();
+    var count = 0;
+    for (var i = 0; i < snap.docs.length; i += 400) {
+      final batch = _db.batch();
+      for (final doc in snap.docs.skip(i).take(400)) {
+        batch.update(doc.reference, {'explanationStatus': 'reviewed'});
+        count++;
+      }
+      await batch.commit();
+    }
+    return count;
+  }
+
+  /// Approve one group's explanation (draft -> reviewed) or send it back
+  /// to draft when [unapprove] — used from the editor.
+  Future<void> setExplanationStatus(String groupId, ExplanationStatus s) async {
+    await _db.collection('questionGroups').doc(groupId).update({
+      'explanationStatus': s.name,
+    });
+  }
+
   /// Rebuild all `meta/partIndex_*` documents from the current published bank.
   /// Useful once after importing legacy data that predates index maintenance.
   Future<void> syncPartIndexes(List<QuestionGroup> allGroups) async {

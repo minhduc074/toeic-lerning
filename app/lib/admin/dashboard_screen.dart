@@ -104,6 +104,26 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   bool _syncing = false;
 
+  Future<void> _approveExplanations() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    try {
+      final n =
+          await ref.read(adminRepositoryProvider).approveAllDraftExplanations();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Đã duyệt $n nhóm (explanation reviewed)')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Duyệt thất bại: $e')));
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
   Future<void> _syncIndexes(List<QuestionGroup> groups) async {
     if (_syncing) return;
     setState(() => _syncing = true);
@@ -165,6 +185,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   onPressed: () => context.go('/review'),
                   icon: const Icon(Icons.fact_check_outlined),
                   label: const Text('Duyệt import'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: _syncing ? null : _approveExplanations,
+                  icon: const Icon(Icons.task_alt),
+                  label: const Text('Duyệt giải thích (draft→reviewed)'),
                 ),
               ],
             ),

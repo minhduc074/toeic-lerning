@@ -55,7 +55,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
         const SizedBox(height: 16),
       ],
       if (revealAll && (group.transcript?.isNotEmpty ?? false))
-        _Transcript(text: group.transcript!),
+        _Transcript(text: group.transcript!, textVi: group.transcriptVi),
     ];
     final images = [
       for (final p in group.imagePaths)
@@ -303,13 +303,23 @@ class _Constrained extends StatelessWidget {
   );
 }
 
-class _Transcript extends StatelessWidget {
-  const _Transcript({required this.text});
+class _Transcript extends StatefulWidget {
+  const _Transcript({required this.text, this.textVi});
 
   final String text;
+  final String? textVi;
+
+  @override
+  State<_Transcript> createState() => _TranscriptState();
+}
+
+class _TranscriptState extends State<_Transcript> {
+  bool _vi = true;
 
   @override
   Widget build(BuildContext context) {
+    final hasVi = widget.textVi?.trim().isNotEmpty ?? false;
+    final showVi = hasVi && _vi;
     return Card(
       child: ExpansionTile(
         leading: const Icon(Icons.subject),
@@ -317,8 +327,23 @@ class _Transcript extends StatelessWidget {
         shape: const Border(),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
+          if (hasVi)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('EN')),
+                  ButtonSegment(value: true, label: Text('VI')),
+                ],
+                selected: {_vi},
+                onSelectionChanged: (s) => setState(() => _vi = s.first),
+                style: const ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
           SelectableText(
-            text,
+            showVi ? widget.textVi! : widget.text,
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(height: 1.6),
@@ -474,7 +499,85 @@ class QuestionTile extends ConsumerWidget {
             wrongColor: tokens.wrong,
           ),
         ],
+        if (revealed &&
+            group.explanationStatus == ExplanationStatus.reviewed &&
+            (question.explanation?.isNotEmpty ?? false)) ...[
+          const SizedBox(height: 8),
+          ExplanationCard(question: question),
+        ],
       ],
+    );
+  }
+}
+
+/// Post-answer explanation: EN text, VI toggle, vocab table (M7).
+class ExplanationCard extends StatefulWidget {
+  const ExplanationCard({super.key, required this.question});
+
+  final Question question;
+
+  @override
+  State<ExplanationCard> createState() => _ExplanationCardState();
+}
+
+class _ExplanationCardState extends State<ExplanationCard> {
+  bool _vi = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.question;
+    final scheme = Theme.of(context).colorScheme;
+    final hasVi = q.explanationVi?.trim().isNotEmpty ?? false;
+    final showVi = hasVi && _vi;
+    return Card(
+      color: scheme.surfaceContainerLow,
+      child: ExpansionTile(
+        leading: Icon(Icons.lightbulb_outline, color: scheme.primary),
+        title: const Text('Giải thích'),
+        shape: const Border(),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          if (hasVi)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('EN')),
+                  ButtonSegment(value: true, label: Text('VI')),
+                ],
+                selected: {_vi},
+                onSelectionChanged: (s) => setState(() => _vi = s.first),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              ),
+            ),
+          SelectableText(
+            showVi ? q.explanationVi! : q.explanation!,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.6),
+          ),
+          if (q.vocab.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text('Từ vựng', style: Theme.of(context).textTheme.labelLarge),
+            const SizedBox(height: 6),
+            for (final v in q.vocab)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 140,
+                      child: Text(
+                        v.word,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Expanded(child: Text(v.meaningVi)),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }

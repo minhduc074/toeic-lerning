@@ -241,6 +241,36 @@ def import_test2_cmd(
         console.print(f"[red]pruned {len(stale)} stale groups: {stale[:8]}[/]")
 
 
+@app.command("explain-write")
+def explain_write_cmd(
+    tests: str = typer.Option("t01,t02,t03"),
+    dry_run: bool = typer.Option(False),
+) -> None:
+    """Merge data/explain/<test>/<groupId>.json into Firestore (as draft)."""
+    from .explain_write import apply_explain
+    from .gauth import FirebaseCliAuth
+    auth = FirebaseCliAuth()
+    total = ok = unchanged = failed = 0
+    for test in [t.strip() for t in tests.split(",") if t.strip()]:
+        d = REPO / "data" / "explain" / test
+        if not d.exists():
+            console.print(f"[yellow]{test}: no explain dir[/]")
+            continue
+        for fp in sorted(d.glob("*.json")):
+            total += 1
+            import json as j
+            data = j.loads(fp.read_text(encoding="utf-8"))
+            good, msg = apply_explain(fp.stem, data, auth, dry_run=dry_run)
+            if good and msg == "unchanged":
+                unchanged += 1
+            elif good:
+                ok += 1
+            else:
+                failed += 1
+                console.print(f"[red]{fp.stem}: {msg}[/]")
+    console.print(f"[green]written {ok}, unchanged {unchanged}, failed {failed} / {total}[/]")
+
+
 @app.command("sync-partindex")
 def sync_partindex_cmd() -> None:
     """Rebuild meta/partIndex_1..7 from all published questionGroups."""
