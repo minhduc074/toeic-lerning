@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../core/models/question_group.dart';
 import '../core/theme/app_theme.dart';
 import '../features/practice/group_view.dart';
+import '../features/practice/passage_widgets.dart';
 import 'admin_providers.dart';
 import 'admin_utils.dart';
 import 'admin_widgets.dart';
@@ -643,6 +644,12 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
               ),
             ),
           const SizedBox(height: 12),
+        ],
+        for (final passage in group.passages) ...[
+          Text('Đoạn văn', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          PassageCard(passage: passage),
+          const SizedBox(height: 16),
         ],
         if ((group.transcript?.trim().isNotEmpty ?? false) ||
             group.part <= 4) ...[
