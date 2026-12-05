@@ -55,7 +55,7 @@ def probe_reading_keys(pdf: Path, out_dir: Path, tail: int = 30) -> dict[int, di
     return merged
 
 
-def probe_read_covers(pdf: Path, out_dir: Path) -> dict[int, int]:
+def probe_read_covers(pdf: Path, out_dir: Path, max_test: int = 10) -> dict[int, int]:
     """Find cover page per test ('RC 기출 TEST NN'). Same approach as listening."""
     from .extract_listen import probe_covers, COVER_PROMPT
     cache = out_dir / "read_covers.json"
@@ -64,7 +64,7 @@ def probe_read_covers(pdf: Path, out_dir: Path) -> dict[int, int]:
     doc = pymupdf.open(str(pdf))
     covers: dict[int, int] = {}
     prompt = COVER_PROMPT.replace("'LC'", "'RC'")
-    for test in range(1, 11):
+    for test in range(1, max_test + 1):
         approx = round((test - 1) * doc.page_count / 10)
         found = None
         for p in range(max(0, approx - 3), min(doc.page_count, approx + 5)):

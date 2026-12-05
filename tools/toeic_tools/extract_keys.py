@@ -28,27 +28,6 @@ def render_page(doc: pymupdf.Document, page: int, out: Path, dpi: int = 150) -> 
     return out
 
 
-def quadrants(img: Path) -> list[tuple[str, pymupdf.Rect]]:
-    """Split an image into 4 quadrant rects in pixel coords."""
-    pix = pymupdf.Pixmap(str(img))
-    w, h = pix.width, pix.height
-    return [
-        ("tl", pymupdf.Rect(0, 0, w / 2, h / 2)),
-        ("tr", pymupdf.Rect(w / 2, 0, w, h / 2)),
-        ("bl", pymupdf.Rect(0, h / 2, w / 2, h)),
-        ("br", pymupdf.Rect(w / 2, h / 2, w, h)),
-    ]
-
-
-def crop_png(img: Path, rect: pymupdf.Rect, out: Path) -> Path:
-    pix = pymupdf.Pixmap(str(img))
-    clip = pymupdf.IRect(int(rect.x0), int(rect.y0), int(rect.x1), int(rect.y1))
-    sub = pymupdf.Pixmap(pix, clip)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sub.save(str(out))
-    return out
-
-
 def extract_answer_keys(pdf: Path, out_dir: Path, pages=(1, 2, 3)) -> dict[int, dict[str, str]]:
     """Return {test_no: {question_no_str: letter}}."""
     work = out_dir / "keys"
@@ -57,9 +36,17 @@ def extract_answer_keys(pdf: Path, out_dir: Path, pages=(1, 2, 3)) -> dict[int, 
     for p in pages:
         if p >= doc.page_count:
             continue
-        img = render_page(doc, p, work / f"tra_p{p:03d}.png")
-        for quad, rect in quadrants(img):
-            qimg = crop_png(img, rect, work / f"tra_p{p:03d}_{quad}.png")
+        page = doc[p]
+        w, h = page.rect.width, page.rect.height
+        quads = [("tl", pymupdf.Rect(0, 0, w / 2, h / 2)),
+                 ("tr", pymupdf.Rect(w / 2, 0, w, h / 2)),
+                 ("bl", pymupdf.Rect(0, h / 2, w / 2, h)),
+                 ("br", pymupdf.Rect(w / 2, h / 2, w, h))]
+        for quad, rect in quads:
+            qimg = work / f"tra_p{p:03d}_{quad}.png"
+            qimg.parent.mkdir(parents=True, exist_ok=True)
+            if not qimg.exists():
+                page.get_pixmap(dpi=150, clip=rect).save(str(qimg))
             cache = work / f"keys_p{p:03d}_{quad}.json"
             data = run_cached(cache, lambda qimg=qimg: vision_json(qimg, PANEL_PROMPT))
             if data.get("test") and data.get("answers"):

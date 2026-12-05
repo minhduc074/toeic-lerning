@@ -97,7 +97,7 @@ def extract_test_cmd(
     n = int(test[1:])
     lis_pdf = REPO / "de-mau" / "LISTENING" / "LISTENING ETS 2026.pdf"
     rea_pdf = REPO / "de-mau" / "READING" / "READING ETS 2026.pdf"
-    covers = probe_covers(lis_pdf, out_dir)
+    covers = probe_covers(lis_pdf, out_dir, max_test=min(n + 1, 10))
     nxt = covers.get(n + 1, 10**9)
     end = min(nxt, pymupdf_page_count(lis_pdf))
     console.print(f"[cyan]listening covers: test {n} at page {covers[n]}, end {end}")
@@ -106,7 +106,7 @@ def extract_test_cmd(
     qs = extract_questions_range(lis_pdf, n, covers[n], end, out_dir)
     console.print(f"listening questions extracted: {len(qs)}")
     (out_dir / f"listen_q_t{n:02d}.json").write_text(j.dumps(qs, ensure_ascii=False, indent=1), encoding="utf-8")
-    rcovers = probe_read_covers(rea_pdf, out_dir)
+    rcovers = probe_read_covers(rea_pdf, out_dir, max_test=min(n + 1, 10))
     rend = rcovers.get(n + 1, 10**9)
     rd = extract_reading_test(rea_pdf, n, rcovers[n], min(rend, pymupdf_page_count(rea_pdf)), out_dir)
     console.print(f"reading: {len(rd['questions'])} questions, {len(rd['passages'])} passages")

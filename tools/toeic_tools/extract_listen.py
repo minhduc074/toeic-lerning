@@ -38,7 +38,7 @@ ignore directions boxes/part headers; if a graphic or chart belongs to a questio
 still extract the text. JSON only."""
 
 
-def probe_covers(pdf: Path, out_dir: Path, step_hint: int = 14) -> dict[int, int]:
+def probe_covers(pdf: Path, out_dir: Path, step_hint: int = 14, max_test: int = 10) -> dict[int, int]:
     """Vision-check pages to find cover page index per test. Cached."""
     cache = out_dir / "listen_covers.json"
     if cache.exists():
@@ -46,7 +46,7 @@ def probe_covers(pdf: Path, out_dir: Path, step_hint: int = 14) -> dict[int, int
     doc = pymupdf.open(str(pdf))
     covers: dict[int, int] = {}
     # cover pages are roughly every 14-15 pages; probe expected neighborhoods
-    for test in range(1, 11):
+    for test in range(1, max_test + 1):
         approx = round((test - 1) * doc.page_count / 10)
         found = None
         for p in range(max(0, approx - 3), min(doc.page_count, approx + 5)):
