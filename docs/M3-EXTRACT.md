@@ -61,7 +61,7 @@ import          → ghi Firestore questionGroups (status draft) + upload ảnh P
 
 ## Notes cho session tiếp theo (context compaction)
 - extract-keys ĐÃ VERIFY: TEST1-4 đủ 100/100 đáp án, khớp ground truth. Cache tại data/extract/keys/.
-- ĐANG CHẠY NỀN: extract-test t01 (shell log: data/extract_t01.log). Checkpoint per trang trong data/extract/listen/t01/ + read/t01/ + probe/. Nếu process chết cứ chạy lại `python -m toeic_tools.cli extract-test t01` từ tools/ — resume tự động.
+- ĐANG CHẠY NỀN: extract-test t01 — covers xong (t01=p0, end p14), P1 bbox đang chạy. **CẦN VERIFY TRỰC QUAN crops q001-q006.jpg** (bbox từ vision có thể chặt sai — vd p002 photo1 bbox [260,65,645,485] trông hẹp hơn ảnh thật; nếu crop hỏng: tăng context trong prompt hoặc padding bbox ~10%) (shell log: data/extract_t01.log). Checkpoint per trang trong data/extract/listen/t01/ + read/t01/ + probe/. Nếu process chết cứ chạy lại `python -m toeic_tools.cli extract-test t01` từ tools/ — resume tự động.
 - merge_import.py + import chưa chạy lần nào — expect bugs. Sau khi extract xong: build_groups(test, answers, listen_qs, photos, read_data, read_answers) → validate_groups → firestore_write('questionGroups/<id>', fields).
 - answers_listening.json CHƯA được ghi (extract-keys test chạy trực tiếp không qua CLI). Cần chạy lại extract-keys qua CLI hoặc đọc cache keys_p001_*.json.
 - Chưa xác minh: đáp án reading nằm đâu (probe_reading_keys quét 30 trang cuối READING pdf — chưa chạy). Nếu không có, fallback: trang giải thích reading (nếu có trong pdf) hoặc hỏi user.
