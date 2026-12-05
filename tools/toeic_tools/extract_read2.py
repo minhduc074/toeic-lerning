@@ -40,6 +40,10 @@ def covers() -> dict[int, int]:
 # Manual question repairs: questions the geometric parse cannot recover
 # (dense column interleaving). Content verified against the print layout.
 MANUAL_QUESTIONS = {
+    (1, 162): {
+        "no": 162,
+        "options": {"A": "recently", "B": "exactly", "C": "slightly", "D": "only"},
+    },
     (2, 168): {
         "no": 168,
         "prompt": "Who most likely is the intended audience of the advertisement?",
@@ -57,6 +61,17 @@ MANUAL_QUESTIONS = {
 # line for a sentence-insertion question renders as pure whitespace).
 # (test, ref) -> list of (find, replace) applied to the passage body.
 MANUAL_PASSAGE_PATCHES = {
+    (1, "161-163"): [
+        ("as well as their healthy", """as well as their healthy
+vitamins and minerals. Now our customers can enjoy the convenience of frozen food
+without sacrificing quality.
+Vimalo Brands has partnered with Vancouver-area farms to obtain produce and
+meat for the Nutridinna line. “By keeping our operations local, we avoid shipping
+delays and can flash-freeze freshly harvested vegetables at their peak of ripeness,”
+Martens said. “Our customers benefit further, since our products can be kept in the
+freezer for up to six months.” Nutridinna foods will be available in supermarkets
+beginning in November. Frozen fish and other seafood will be added early next year."""),
+    ],
     (3, "135-138"): [
         ("company. --- , Winnie", "company. --135-- , Winnie"),
         ("about her -.", "about her --136-- ."),
@@ -80,9 +95,16 @@ def extract_test_read(test: int) -> dict:
             elif "--137--" in pa.get("body", ""):
                 pass  # already numbered; the --137-- replace below handles q138 only
     for (tt, qno), q in MANUAL_QUESTIONS.items():
-        if tt == test and not any(x["no"] == qno for x in fin["questions"]):
+        if tt != test:
+            continue
+        existing = next((x for x in fin["questions"] if x["no"] == qno), None)
+        if existing is None:
             fin["questions"].append(dict(q))
             fin["questions"].sort(key=lambda x: x["no"])
+        else:
+            for k, v in q.items():
+                if k != "no":
+                    existing[k] = v
     errs = validate(fin)
     for pa in fin["passages"]:
         pa["type"] = passage_type(pa.get("hint", ""))

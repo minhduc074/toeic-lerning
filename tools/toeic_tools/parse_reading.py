@@ -246,6 +246,7 @@ def finalize(parsed: dict) -> dict:
             problems.append(f"q{q['no']}: cannot split options :: {' '.join(q['lines'])[:80]}")
             continue
         prompt, opts = r
+        opts = {k: re.sub(r"\s*TEST\s+\d+(\s+\d+)?\s*N?\s*$", "", v) for k, v in opts.items()}
         empty = [k for k, v in opts.items() if not v]
         if empty:
             problems.append(f"q{q['no']}: empty options {empty}")

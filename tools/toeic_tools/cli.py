@@ -182,7 +182,7 @@ def import_test2_cmd(
     """Import using the v2 indra-OCR extraction (data/extract2) incl. transcripts."""
     import json as j
     import urllib.request
-    from .merge_import import build_groups, validate_groups, firestore_write, FS
+    from .merge_import import build_groups, validate_groups, firestore_write, firestore_write_preserving, FS
     from .gauth import FirebaseCliAuth
     n = int(test[1:])
     ex2 = REPO / "data" / "extract2"
@@ -216,7 +216,7 @@ def import_test2_cmd(
     for key, g in good:
         if publish:
             g["status"] = "published"
-        firestore_write(f"questionGroups/{key}", g, auth)
+        firestore_write_preserving(f"questionGroups/{key}", g, auth)
         ok += 1
     console.print(f"[green]imported {ok} groups for {test}[/]")
     if prune:
@@ -249,26 +249,36 @@ def explain_write_cmd(
     """Merge data/explain/<test>/<groupId>.json into Firestore (as draft)."""
     from .explain_write import apply_explain
     from .gauth import FirebaseCliAuth
+    import json as j
+    from concurrent.futures import ThreadPoolExecutor
     auth = FirebaseCliAuth()
-    total = ok = unchanged = failed = 0
+    jobs = []
     for test in [t.strip() for t in tests.split(",") if t.strip()]:
         d = REPO / "data" / "explain" / test
         if not d.exists():
             console.print(f"[yellow]{test}: no explain dir[/]")
             continue
         for fp in sorted(d.glob("*.json")):
-            total += 1
-            import json as j
-            data = j.loads(fp.read_text(encoding="utf-8"))
-            good, msg = apply_explain(fp.stem, data, auth, dry_run=dry_run)
+            jobs.append((fp.stem, j.loads(fp.read_text(encoding="utf-8"))))
+
+    def one(job):
+        key, data = job
+        try:
+            return key, *apply_explain(key, data, auth, dry_run=dry_run)
+        except Exception as e:  # noqa: BLE001 - report and continue batch
+            return key, False, f"error: {e}"
+
+    ok = unchanged = failed = 0
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for key, good, msg in ex.map(one, jobs):
             if good and msg == "unchanged":
                 unchanged += 1
             elif good:
                 ok += 1
             else:
                 failed += 1
-                console.print(f"[red]{fp.stem}: {msg}[/]")
-    console.print(f"[green]written {ok}, unchanged {unchanged}, failed {failed} / {total}[/]")
+                console.print(f"[red]{key}: {msg}[/]")
+    console.print(f"[green]written {ok}, unchanged {unchanged}, failed {failed} / {len(jobs)}[/]")
 
 
 @app.command("sync-partindex")
