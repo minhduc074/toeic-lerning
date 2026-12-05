@@ -40,6 +40,7 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 
 - Repo: `origin` = https://github.com/minhduc074/toeic-lerning.git (branch `main`)
 - **Workflow: commit sau mỗi feature/fix; push khi xong feature; commit message bằng tiếng Anh.**
+- **Platform verification: mọi feature/bug của app người học phải làm và verify trên cả Web lẫn Android. Riêng tính năng/bug admin chỉ làm và verify trên Web.**
 - Đơn vị random = question group (bộ câu dùng chung audio/passage).
 - MCP: Firebase MCP server ở `.devin/mcp_config.json` (`npx firebase-tools@latest mcp`); cần `firebase login` (và `firebase use` sau này) trước khi tools của nó hoạt động.
 - Đơn vị random = question group (bộ câu dùng chung audio/passage).
