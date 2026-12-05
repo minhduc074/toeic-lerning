@@ -75,6 +75,7 @@ def build_groups(test: str, answers: dict[str, str], questions: list[dict],
         if key not in groups:
             g = {
                 "part": part, "status": "draft",
+                "collection": "ets2026",
                 "questions": [], "passages": [], "imagePaths": [],
                 "source": {"kind": "test", "testId": f"E26-T{tid:02d}",
                            "qStart": qs, "qEnd": qe},

@@ -30,7 +30,7 @@ class AdminShell extends ConsumerWidget {
     if (adminState.isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-    if (adminState.valueOrNull != true) {
+    if (adminState.value != true) {
       // The router redirects to /denied; this avoids flashing privileged UI.
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }

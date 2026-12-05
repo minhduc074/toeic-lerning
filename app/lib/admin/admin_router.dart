@@ -43,7 +43,7 @@ final adminRouterProvider = Provider<GoRouter>((ref) {
 
       final adminState = ref.read(isAdminProvider);
       if (adminState.isLoading) return null;
-      final isAdmin = adminState.valueOrNull ?? false;
+      final isAdmin = adminState.value ?? false;
       if (!isAdmin && location != '/denied') return '/denied';
       if (isAdmin && location == '/denied') return '/';
       return null;

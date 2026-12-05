@@ -136,7 +136,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
       data: (groups) {
         final openReports =
-            reportsAsync.valueOrNull?.where((r) => r.isOpen).length ?? 0;
+            reportsAsync.value?.where((r) => r.isOpen).length ?? 0;
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [

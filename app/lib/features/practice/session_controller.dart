@@ -471,6 +471,7 @@ class SessionController extends Notifier<PracticeState?> {
             outcomes: outcomes,
             resetSeen: s.resetSeen,
           );
+      await _clearPending();
     } catch (_) {
       // persistence failure must not block the result screen
       state = state?.copyWith(saveFailed: true);

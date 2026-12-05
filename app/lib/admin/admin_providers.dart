@@ -30,13 +30,13 @@ final isAdminProvider = FutureProvider<bool>((ref) async {
 });
 
 final adminGroupsProvider = StreamProvider<List<QuestionGroup>>((ref) {
-  final isAdmin = ref.watch(isAdminProvider).valueOrNull ?? false;
+  final isAdmin = ref.watch(isAdminProvider).value ?? false;
   if (!isAdmin) return Stream.value(const <QuestionGroup>[]);
   return ref.watch(adminRepositoryProvider).watchGroups();
 });
 
 final adminReportsProvider = StreamProvider<List<ContentReport>>((ref) {
-  final isAdmin = ref.watch(isAdminProvider).valueOrNull ?? false;
+  final isAdmin = ref.watch(isAdminProvider).value ?? false;
   if (!isAdmin) return Stream.value(const <ContentReport>[]);
   return ref.watch(adminRepositoryProvider).watchReports();
 });

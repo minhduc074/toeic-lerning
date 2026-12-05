@@ -105,3 +105,10 @@ import          → ghi Firestore questionGroups (status draft) + upload ảnh P
 - KNOWN REMAINING ISSUES: (1) passage ref extraction sometimes null for multi-passage sets -
   merge may fail to group some P7 doubles; consider inferring refs from question ranges.
   (2) t02+ extraction unverified at this commit point.
+
+## Collection grouping (2026-12-05 ~19:00)
+- All 10 tests on this machine belong to the **ETS 2026** collection. Every questionGroup
+  doc carries `collection: "ets2026"` (top-level field, queryable) - merge_import writes it
+  automatically; the 113 already-imported t01 docs were backfilled via Firestore REST PATCH.
+- testId naming inside source stays `E26-T01..T10` (E26 = ETS 2026); audio/image storage paths
+  unchanged (t01..t10). When new books arrive, use a new collection slug (e.g. `ets2024`).

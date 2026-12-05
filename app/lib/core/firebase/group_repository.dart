@@ -48,6 +48,7 @@ class GroupRepository {
     final snap = await _db
         .collection('questionGroups')
         .where('status', isEqualTo: 'published')
+        .where('source.kind', isEqualTo: 'test')
         .get();
     return buildExamCatalog(snap.docs.map(QuestionGroup.fromDoc));
   }
