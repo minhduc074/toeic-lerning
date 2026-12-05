@@ -274,6 +274,35 @@ Future<void> onNext(
 ) async {
   final ctrl = ref.read(sessionControllerProvider.notifier);
   if (!s.isLastGroup) {
+    if (s.section == ExamSection.listening) {
+      final group = s.currentGroup!;
+      final missing = group.questions
+          .where((q) => s.answerOf(group.id, q.no) == null)
+          .length;
+      if (missing > 0) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Qua câu tiếp?'),
+            content: Text(
+              'Còn $missing câu trong bộ này chưa trả lời. '
+              'Listening theo đề không cho quay lại.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => ctx.pop(false),
+                child: const Text('Ở lại'),
+              ),
+              FilledButton(
+                onPressed: () => ctx.pop(true),
+                child: const Text('Qua tiếp'),
+              ),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
+    }
     ctrl.next();
     return;
   }
