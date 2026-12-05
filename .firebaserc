@@ -1,0 +1,18 @@
+{
+  "projects": {
+    "default": "<project>"
+  },
+  "targets": {
+    "<project>": {
+      "hosting": {
+        "app": [
+          "<project>"
+        ],
+        "admin": [
+          "<project>-admin"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

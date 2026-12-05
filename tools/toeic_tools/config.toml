@@ -1,0 +1,34 @@
+# toeic_tools default config. Override per run with CLI flags.
+[paths]
+data_dir = "data"
+demau_dir = "de-mau"
+build_dir = "data/de-mau-build"
+
+[whisper]
+model = "large-v3"        # full-length audio (split)
+clip_model = "small.en"   # short pre-cut clips (ingest-audio)
+device = "cuda"
+compute_type = "float16"
+vad_filter = true
+
+[llm]
+base_url = "http://localhost:11434"
+vision_model = "qwen3-vl:8b"
+text_model = "qwen3:8b"
+keep_alive = 0            # unload between calls to free VRAM for Whisper
+max_retries = 2
+
+[audio]
+bitrate_kbps = 64
+channels = 1
+loudnorm = true
+
+[pdf]
+scan_dpi = 150            # DPI rendered for the vision model
+crop_dpi = 300            # DPI rendered for image crops
+
+[firebase]
+project = "<project>"
+audio_prefix = "audio"
+image_prefix = "images"
+raw_prefix = "raw"

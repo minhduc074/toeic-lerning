@@ -26,7 +26,9 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 
 ## Quy ước
 
-- Repo: `origin` = https://github.com/minhduc074/toeic-lerning.git
+- Repo: `origin` = https://github.com/minhduc074/toeic-lerning.git (branch `main`)
+- **Workflow: commit sau mỗi feature/fix; push khi xong feature; commit message bằng tiếng Anh.**
+- Đơn vị random = question group (bộ câu dùng chung audio/passage).
 - MCP: Firebase MCP server ở `.devin/mcp_config.json` (`npx firebase-tools@latest mcp`); cần `firebase login` (và `firebase use` sau này) trước khi tools của nó hoạt động.
 - Đơn vị random = question group (bộ câu dùng chung audio/passage).
 - Publish/archive phải cập nhật `meta/partIndex_{part}` trong cùng batch.
@@ -34,10 +36,15 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 - Dữ liệu đề/audio/PDF để trong `data/` (gitignore), không commit.
 - Thiết kế UI: token màu ở DESIGN §10; font Be Vietnam Pro bundle trong assets.
 
-## Môi trường (đã có)
+## Môi trường (đã cài ở M0)
 
 - Flutter 3.38 / Dart 3.10, Android SDK, JDK 21, Python 3.10, Node 24, ffmpeg 9.1, git.
-- Cần cài: firebase-tools, flutterfire_cli, Ollama, Python venv cho tools, CUDA 12 + cuDNN 9 DLL.
+- `firebase` CLI: đã cài + login `<owner-email>`. Project **<project>** (Blaze), `.firebaserc` default trỏ sẵn.
+- `flutterfire`: `C:\Users\<user>\AppData\Local\Pub\Cache\bin\flutterfire.bat` (pub cache **không** nằm trên PATH).
+- Ollama 0.40 (`%LOCALAPPDATA%\Programs\Ollama`, đã có trên PATH). Models: `qwen3-vl:8b` (vision), `qwen3:8b` (text).
+- `tools/.venv`: deps theo `tools/requirements.txt`.
+- **faster-whisper CUDA**: ctranslate2 không tìm được cuBLAS/cuDNN qua PATH → đã copy `nvidia\{cublas,cudnn,cuda_nvrtc}\bin\*.dll` vào `tools/.venv/Lib/site-packages/ctranslate2/`. Làm lại sau khi recreate venv / reinstall ctranslate2. Đã verify `small.en` GPU (clip 19s → 2.8s).
+- Firebase: Firestore (default, nam5) + Storage rules đã deploy; hosting 2 site: `<project>.web.app` (app) + `<project>-admin.web.app` (admin).
 
 ## Lệnh (dự kiến — cập nhật khi đã tạo project)
 

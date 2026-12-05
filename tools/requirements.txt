@@ -1,0 +1,11 @@
+faster-whisper
+pymupdf
+firebase-admin
+pydantic>=2
+ollama
+typer
+rich
+tomli-w
+# CUDA 12 runtime libs for ctranslate2 (faster-whisper GPU on Windows)
+nvidia-cublas-cu12
+nvidia-cudnn-cu12

@@ -17,6 +17,7 @@ data/
 .packages
 build/
 app/android/app/google-services.json
+app/lib/firebase_options.dart
 
 # Firebase
 .firebase/
