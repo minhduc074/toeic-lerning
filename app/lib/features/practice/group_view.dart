@@ -10,7 +10,7 @@ import 'session_controller.dart';
 
 /// Renders one question group for practice, test or review.
 /// Layout depends on the part (DESIGN §8.3).
-class GroupView extends ConsumerWidget {
+class GroupView extends ConsumerStatefulWidget {
   const GroupView({super.key, required this.group, this.review = false});
 
   final QuestionGroup group;
@@ -19,13 +19,39 @@ class GroupView extends ConsumerWidget {
   final bool review;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GroupView> createState() => _GroupViewState();
+}
+
+class _GroupViewState extends ConsumerState<GroupView> {
+  late final _keys = {
+    for (final q in widget.group.questions) q.no: GlobalKey(),
+  };
+
+  /// P6: tapping a blank brings its question into view.
+  void _scrollTo(int qno) {
+    final ctx = _keys[qno]?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 250),
+        alignment: 0.1,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final group = widget.group;
+    final review = widget.review;
     final s = ref.watch(sessionControllerProvider)!;
     final revealAll = review || (!s.isTest && s.groupAnswered(group));
 
     final questions = [
       for (final q in group.questions) ...[
-        QuestionTile(group: group, question: q, review: review),
+        KeyedSubtree(
+          key: _keys[q.no],
+          child: QuestionTile(group: group, question: q, review: review),
+        ),
         const SizedBox(height: 16),
       ],
       if (revealAll && (group.transcript?.isNotEmpty ?? false))
@@ -45,10 +71,12 @@ class GroupView extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: _AudioLoader(
-              key: ValueKey('${group.id}-${review ? 'r' : 'p'}'),
-              storagePath: group.audioPath!,
-              limitOnePlay: s.isTest && !review,
+            child: _Constrained(
+              child: _AudioLoader(
+                key: ValueKey('${group.id}-${review ? 'r' : 'p'}'),
+                storagePath: group.audioPath!,
+                limitOnePlay: s.isTest && !review,
+              ),
             ),
           ),
           Expanded(
@@ -63,27 +91,52 @@ class GroupView extends ConsumerWidget {
       );
     }
 
+    final qnos = [for (final q in group.questions) q.no];
     final passages = [
       for (final p in group.passages)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: PassageCard(passage: p),
+          child: group.part == 6
+              ? PassageCard(
+                  passage: p,
+                  qnos: qnos,
+                  blank: (qno) => BlankChip(
+                    group: group,
+                    qno: qno,
+                    review: review,
+                    onTap: () => _scrollTo(qno),
+                  ),
+                )
+              : PassageCard(passage: p),
         ),
     ];
+    final left = [...images, ...passages];
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 840 && passages.isNotEmpty) {
+        if (left.isEmpty) {
+          return _Constrained(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: questions,
+            ),
+          );
+        }
+        // Desktop / tablet landscape: passage and questions scroll independently.
+        if (constraints.maxWidth >= 840) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
+                flex: 11,
                 child: ListView(
                   padding: const EdgeInsets.all(16),
-                  children: [...images, ...passages],
+                  children: left,
                 ),
               ),
               const VerticalDivider(width: 1),
               Expanded(
+                flex: 9,
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: questions,
@@ -92,13 +145,145 @@ class GroupView extends ConsumerWidget {
             ],
           );
         }
-        return _Constrained(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [...images, ...passages, ...questions],
-          ),
+        // Mobile P7: "Đoạn văn | Câu hỏi" tabs (passages can be long).
+        if (group.part == 7) {
+          final answered = group.questions
+              .where((q) => s.answerOf(group.id, q.no) != null)
+              .length;
+          return DefaultTabController(
+            length: 2,
+            child: Column(
+              children: [
+                TabBar(
+                  tabs: [
+                    Tab(
+                      text: group.passages.length > 1
+                          ? 'Đoạn văn (${group.passages.length})'
+                          : 'Đoạn văn',
+                    ),
+                    Tab(text: 'Câu hỏi ($answered/${group.questions.length})'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: left,
+                      ),
+                      ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: questions,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [...left, ...questions],
         );
       },
+    );
+  }
+}
+
+/// Inline blank (P5 sentence, P6 passage): number until answered, then the
+/// chosen text; once revealed, the correct text (+ the wrong pick struck out).
+class BlankChip extends ConsumerWidget {
+  const BlankChip({
+    super.key,
+    required this.group,
+    required this.qno,
+    this.review = false,
+    this.onTap,
+  });
+
+  final QuestionGroup group;
+  final int qno;
+  final bool review;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(sessionControllerProvider)!;
+    final scheme = Theme.of(context).colorScheme;
+    final tokens = context.tokens;
+    final q = group.questions.where((q) => q.no == qno).firstOrNull;
+    final chosen = s.answerOf(group.id, qno);
+    final revealed = review || (!s.isTest && chosen != null);
+    String? textOf(String? key) =>
+        q?.options.where((o) => o.key == key).firstOrNull?.text;
+
+    final Color color;
+    final List<InlineSpan> spans;
+    if (q != null && revealed) {
+      final ok = chosen == q.answer;
+      color = ok ? tokens.correct : tokens.wrong;
+      spans = [
+        if (!ok && chosen != null)
+          TextSpan(
+            text: '${textOf(chosen) ?? chosen} ',
+            style: const TextStyle(decoration: TextDecoration.lineThrough),
+          ),
+        TextSpan(
+          text: textOf(q.answer) ?? q.answer,
+          style: TextStyle(color: tokens.correct, fontWeight: FontWeight.w600),
+        ),
+      ];
+    } else if (chosen != null) {
+      color = scheme.primary;
+      spans = [
+        TextSpan(
+          text: textOf(chosen) ?? chosen,
+          style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600),
+        ),
+      ];
+    } else {
+      color = scheme.outline;
+      spans = [
+        TextSpan(
+          text: '      ',
+          style: TextStyle(color: scheme.outline),
+        ),
+      ];
+    }
+
+    return Semantics(
+      button: onTap != null,
+      label: 'Chỗ trống câu $qno',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.10),
+            border: Border(bottom: BorderSide(color: color, width: 2)),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                if (group.part == 6)
+                  TextSpan(
+                    text: '$qno ',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ...spans,
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -239,12 +424,23 @@ class QuestionTile extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            question.prompt.isNotEmpty
-                ? '${question.no}. ${question.prompt}'
-                : 'Câu ${question.no}',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+          child: group.part == 5 && question.prompt.isNotEmpty
+              ? BlankText(
+                  text: '${question.no}. ${question.prompt}',
+                  qnos: [question.no],
+                  blank: (qno) =>
+                      BlankChip(group: group, qno: qno, review: review),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    height: 1.6,
+                    fontWeight: FontWeight.w500,
+                  ),
+                )
+              : Text(
+                  question.prompt.isNotEmpty
+                      ? '${question.no}. ${question.prompt}'
+                      : 'Câu ${question.no}',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
         ),
         for (final letter in letters)
           Padding(

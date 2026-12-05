@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="vi">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,21 +18,51 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Luyện TOEIC theo từng Part: nghe, đọc, ôn câu sai.">
+  <meta name="theme-color" content="#4F46E5">
 
-  <!-- iOS meta tags & icons -->
+  <!-- iOS: "Add to Home Screen" runs standalone (DESIGN §8.4) -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="toeic_app">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TOEIC">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>toeic_app</title>
+  <title>TOEIC Practice</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body { margin: 0; height: 100%; background: #F8FAFC; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0F172A; } }
+    #splash {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #475569; transition: opacity 200ms ease-out;
+    }
+    #splash img { width: 88px; height: 88px; border-radius: 20px; }
+    #splash .bar {
+      width: 140px; height: 4px; border-radius: 2px; overflow: hidden;
+      background: rgba(79, 70, 229, 0.15);
+    }
+    #splash .bar::after {
+      content: ""; display: block; width: 40%; height: 100%;
+      background: #4F46E5; border-radius: 2px;
+      animation: slide 1.1s ease-in-out infinite;
+    }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    @media (prefers-reduced-motion: reduce) { #splash .bar::after { animation: none; width: 100%; } }
+  </style>
 </head>
 <body>
+  <div id="splash" aria-label="Đang tải">
+    <img src="icons/Icon-192.png" alt="">
+    <div class="bar"></div>
+  </div>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

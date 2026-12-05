@@ -25,15 +25,8 @@ class PracticeScreen extends ConsumerWidget {
     final s = ref.watch(sessionControllerProvider);
 
     if (s == null) {
-      // e.g. web reload on /practice/3: nothing in memory → back home
-      return Scaffold(
-        body: Center(
-          child: FilledButton(
-            onPressed: () => context.go('/'),
-            child: const Text('Về trang chủ'),
-          ),
-        ),
-      );
+      // e.g. web reload on /practice/3: restore the saved session if any
+      return review ? const _GoHome() : const _ResumeOrHome();
     }
     if (s.phase == PracticePhase.loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -69,6 +62,7 @@ class PracticeScreen extends ConsumerWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final part = s.part; // may differ from the URL after a resume
     final group = s.currentGroup!;
     final accent = part <= 4
         ? context.tokens.listening
@@ -89,7 +83,11 @@ class PracticeScreen extends ConsumerWidget {
             '${part <= 2 || part == 5 ? 'Câu' : 'Bộ'} ${s.groupIndex + 1}/${s.groups.length}',
           ),
           actions: [
-            if (!review) _ElapsedClock(startedAt: s.startedAt!),
+            if (!review)
+              _ElapsedClock(
+                startedAt: s.startedAt!,
+                budgetSec: s.isTest ? readingBudgetSec(s) : null,
+              ),
             IconButton(
               tooltip: 'Báo lỗi câu hỏi',
               icon: const Icon(Icons.flag_outlined),
@@ -314,11 +312,22 @@ class _NavBar extends ConsumerWidget {
   }
 }
 
-/// mm:ss since [startedAt], ticking every second.
+/// Test-mode time budget for reading, paced like the real exam
+/// (75 min / 100 questions: P5 ≈ 22 s, P6 ≈ 30 s, P7 ≈ 60 s per question).
+/// Listening has none: the audio sets the pace.
+int? readingBudgetSec(PracticeState s) => switch (s.part) {
+  5 => s.totalQuestions * 22,
+  6 => s.totalQuestions * 30,
+  7 => s.totalQuestions * 60,
+  _ => null,
+};
+
+/// mm:ss since [startedAt], or remaining of [budgetSec] (red when over).
 class _ElapsedClock extends StatefulWidget {
-  const _ElapsedClock({required this.startedAt});
+  const _ElapsedClock({required this.startedAt, this.budgetSec});
 
   final DateTime startedAt;
+  final int? budgetSec;
 
   @override
   State<_ElapsedClock> createState() => _ElapsedClockState();
@@ -341,24 +350,40 @@ class _ElapsedClockState extends State<_ElapsedClock> {
 
   @override
   Widget build(BuildContext context) {
-    final d = DateTime.now().difference(widget.startedAt);
+    final elapsed = DateTime.now().difference(widget.startedAt).inSeconds;
+    final budget = widget.budgetSec;
+    final secs = budget == null ? elapsed : budget - elapsed;
+    final over = budget != null && secs < 0;
+    final a = secs.abs();
     final text =
-        '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+        '${over ? '-' : ''}${(a ~/ 60).toString().padLeft(2, '0')}:${(a % 60).toString().padLeft(2, '0')}';
+    final color = over ? context.tokens.wrong : null;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.timer_outlined, size: 18),
-            const SizedBox(width: 4),
-            Text(
-              text,
-              style: const TextStyle(
-                fontFeatures: [FontFeature.tabularFigures()],
+      child: Tooltip(
+        message: budget == null
+            ? 'Thời gian đã làm'
+            : 'Thời gian còn lại (gợi ý theo đề thật)',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                budget == null ? Icons.timer_outlined : Icons.hourglass_bottom,
+                size: 18,
+                color: color,
               ),
-            ),
-          ],
+              const SizedBox(width: 4),
+              Text(
+                text,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: over ? FontWeight.w700 : null,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -406,15 +431,23 @@ Future<void> showReportDialog(
           FilledButton(
             onPressed: () async {
               if (controller.text.trim().isEmpty) return;
-              await ref
-                  .read(reportRepositoryProvider)
-                  .create(
-                    uid: ref.read(authStateProvider).value!.uid,
-                    groupId: group.id,
-                    questionNo: qno,
-                    message: controller.text.trim(),
-                  );
-              if (ctx.mounted) ctx.pop(true);
+              try {
+                await ref
+                    .read(reportRepositoryProvider)
+                    .create(
+                      uid: ref.read(authStateProvider).value!.uid,
+                      groupId: group.id,
+                      questionNo: qno,
+                      message: controller.text.trim(),
+                    );
+                if (ctx.mounted) ctx.pop(true);
+              } catch (e) {
+                if (ctx.mounted) {
+                  ScaffoldMessenger.of(
+                    ctx,
+                  ).showSnackBar(SnackBar(content: Text('Gửi không được: $e')));
+                }
+              }
             },
             child: const Text('Gửi'),
           ),
@@ -428,4 +461,42 @@ Future<void> showReportDialog(
       context,
     ).showSnackBar(const SnackBar(content: Text('Đã gửi, cảm ơn bạn!')));
   }
+}
+
+class _GoHome extends StatelessWidget {
+  const _GoHome();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: FilledButton(
+        onPressed: () => context.go('/'),
+        child: const Text('Về trang chủ'),
+      ),
+    ),
+  );
+}
+
+class _ResumeOrHome extends ConsumerStatefulWidget {
+  const _ResumeOrHome();
+
+  @override
+  ConsumerState<_ResumeOrHome> createState() => _ResumeOrHomeState();
+}
+
+class _ResumeOrHomeState extends ConsumerState<_ResumeOrHome> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() async {
+      final user = await ref.read(authStateProvider.future);
+      if (user == null || !mounted) return; // router goes to login and back
+      final ok = await ref.read(sessionControllerProvider.notifier).resume();
+      if (!ok && mounted) context.go('/');
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
 }

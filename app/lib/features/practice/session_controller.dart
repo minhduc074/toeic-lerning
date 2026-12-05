@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/firebase/providers.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
+import 'session_store.dart';
 
 enum PracticePhase { loading, ready, finished, error }
 
@@ -212,6 +213,8 @@ class SessionController extends Notifier<PracticeState?> {
         resetSeen: resetSeen,
       );
       _prefetch(1);
+      await _persist();
+      ref.invalidate(pendingSessionProvider);
     } catch (e) {
       _fail('Lỗi tải câu hỏi: $e');
     }
@@ -234,6 +237,7 @@ class SessionController extends Notifier<PracticeState?> {
     // practice: one attempt (feedback is immediate); test: can change until submit
     if (!s.isTest && s.answers.containsKey(key)) return;
     state = s.copyWith(answers: {...s.answers, key: letter});
+    _persist().ignore();
   }
 
   /// Jump to a group (review / test navigation).
@@ -242,6 +246,72 @@ class SessionController extends Notifier<PracticeState?> {
     if (s == null || index < 0 || index >= s.groups.length) return;
     state = s.copyWith(groupIndex: index);
     _prefetch(index + 1);
+    if (s.phase == PracticePhase.ready) _persist().ignore();
+  }
+
+  /// Snapshot for resume (callers mostly fire and forget).
+  Future<void> _persist() async {
+    final s = state;
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (s == null || uid == null || s.phase != PracticePhase.ready) return;
+    await SessionStore.save(
+      PendingSession(
+        uid: uid,
+        part: s.part,
+        mode: s.mode,
+        source: s.source,
+        groupIds: [for (final g in s.groups) g.id],
+        groupIndex: s.groupIndex,
+        answers: s.answers,
+        sessionId: s.sessionId,
+        elapsedSec: DateTime.now().difference(s.startedAt!).inSeconds,
+        resetSeen: s.resetSeen,
+      ),
+    );
+  }
+
+  Future<void> _clearPending() async {
+    await SessionStore.clear();
+    ref.invalidate(pendingSessionProvider);
+  }
+
+  /// Restore the session saved on this device. False if none / stale.
+  Future<bool> resume() async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return false;
+    final p = await SessionStore.load(uid);
+    if (p == null) return false;
+    state = PracticeState(
+      phase: PracticePhase.loading,
+      part: p.part,
+      mode: p.mode,
+      source: p.source,
+      count: p.groupIds.length,
+    );
+    try {
+      final groups = await ref
+          .read(groupRepositoryProvider)
+          .groupsByIds(p.groupIds);
+      if (groups.length != p.groupIds.length) {
+        await _clearPending(); // a group was removed from the bank meanwhile
+        state = null;
+        return false;
+      }
+      state = state!.copyWith(
+        phase: PracticePhase.ready,
+        groups: groups,
+        groupIndex: p.groupIndex.clamp(0, groups.length - 1),
+        answers: p.answers,
+        sessionId: p.sessionId,
+        startedAt: DateTime.now().subtract(Duration(seconds: p.elapsedSec)),
+        resetSeen: p.resetSeen,
+      );
+      _prefetch(p.groupIndex + 1);
+      return true;
+    } catch (e) {
+      _fail('Lỗi tải lại phiên: $e');
+      return false;
+    }
   }
 
   /// Advance to the next group, or finish + persist when done.
@@ -310,8 +380,21 @@ class SessionController extends Notifier<PracticeState?> {
     }
   }
 
-  void reset() => state = null;
+  /// Drop the session (quit / leave result). Also forgets the resume snapshot.
+  void reset() {
+    if (state?.phase == PracticePhase.ready) _clearPending().ignore();
+    state = null;
+  }
+
+  /// Forget a pending snapshot without loading it ("Bỏ" on Home).
+  Future<void> discardPending() => _clearPending();
 }
+
+/// Session saved on this device for the signed-in user, if any.
+final pendingSessionProvider = FutureProvider<PendingSession?>((ref) async {
+  final uid = ref.watch(authStateProvider.select((a) => a.value?.uid));
+  return uid == null ? null : SessionStore.load(uid);
+});
 
 final sessionControllerProvider =
     NotifierProvider<SessionController, PracticeState?>(SessionController.new);

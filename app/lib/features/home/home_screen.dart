@@ -1,11 +1,16 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/firebase/providers.dart';
 import '../../core/models/app_user.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/theme/app_theme.dart';
+import '../practice/session_controller.dart';
+import '../practice/session_store.dart';
 import '../practice/setup_sheet.dart';
+import 'install_guide.dart';
 
 class _Part {
   const _Part(this.no, this.name, this.desc, this.isListening);
@@ -89,6 +94,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onSelected: (v) {
               if (v == 'signout') {
                 ref.read(authRepositoryProvider).signOut();
+              } else if (v == 'install') {
+                showInstallGuide(context);
               }
             },
             itemBuilder: (_) => [
@@ -99,6 +106,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
+              if (kIsWeb)
+                const PopupMenuItem(
+                  value: 'install',
+                  child: Text('Cài lên màn hình chính'),
+                ),
               const PopupMenuItem(value: 'signout', child: Text('Đăng xuất')),
             ],
           ),
@@ -110,6 +122,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (ref.watch(pendingSessionProvider).value
+                  case final pending?) ...[
+                _ResumeCard(pending: pending),
+                const SizedBox(height: 12),
+              ],
               _TodayCard(today: today),
               const SizedBox(height: 20),
               _SectionHeader('LISTENING', tokens.listening),
@@ -157,6 +174,66 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (part != null && context.mounted) {
       showSessionSetup(context, part, source: SessionSource.wrong);
     }
+  }
+}
+
+class _ResumeCard extends ConsumerWidget {
+  const _ResumeCard({required this.pending});
+
+  final PendingSession pending;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ctrl = ref.read(sessionControllerProvider.notifier);
+    final answered = pending.answers.length;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.history),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Phiên dang dở: Part ${pending.part} · '
+                    '${pending.mode == SessionMode.test ? 'Thi thử' : 'Luyện tập'} · '
+                    '${pending.groupIndex + 1}/${pending.groupIds.length} · '
+                    '$answered câu đã trả lời',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: ctrl.discardPending,
+                  child: const Text('Bỏ'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Tiếp tục'),
+                  onPressed: () {
+                    final s = ref.read(sessionControllerProvider);
+                    // still in memory (e.g. Android back) → just go back to it
+                    if (s?.sessionId != pending.sessionId ||
+                        s?.phase != PracticePhase.ready) {
+                      ctrl.resume();
+                    }
+                    context.push('/practice/${pending.part}');
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

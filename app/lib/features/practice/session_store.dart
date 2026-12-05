@@ -1,0 +1,89 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../core/models/practice_session.dart';
+
+/// In-progress session snapshot kept on the device, so leaving the app or
+/// reloading the web page can resume (DESIGN §6 step 7). Groups are
+/// re-fetched by id (Firestore cache makes that cheap).
+class PendingSession {
+  const PendingSession({
+    required this.uid,
+    required this.part,
+    required this.mode,
+    required this.source,
+    required this.groupIds,
+    required this.groupIndex,
+    required this.answers,
+    required this.sessionId,
+    required this.elapsedSec,
+    required this.resetSeen,
+  });
+
+  final String uid;
+  final int part;
+  final SessionMode mode;
+  final SessionSource source;
+  final List<String> groupIds;
+  final int groupIndex;
+  final Map<String, String> answers;
+  final String sessionId;
+  final int elapsedSec;
+  final bool resetSeen;
+
+  Map<String, Object?> toJson() => {
+    'uid': uid,
+    'part': part,
+    'mode': mode.name,
+    'source': source.name,
+    'groupIds': groupIds,
+    'groupIndex': groupIndex,
+    'answers': answers,
+    'sessionId': sessionId,
+    'elapsedSec': elapsedSec,
+    'resetSeen': resetSeen,
+  };
+
+  factory PendingSession.fromJson(Map<String, dynamic> j) => PendingSession(
+    uid: j['uid'] as String,
+    part: j['part'] as int,
+    mode: SessionMode.values.byName(j['mode'] as String),
+    source: SessionSource.values.byName(j['source'] as String),
+    groupIds: (j['groupIds'] as List).cast<String>(),
+    groupIndex: j['groupIndex'] as int,
+    answers: (j['answers'] as Map).cast<String, String>(),
+    sessionId: j['sessionId'] as String,
+    elapsedSec: j['elapsedSec'] as int,
+    resetSeen: j['resetSeen'] as bool,
+  );
+}
+
+class SessionStore {
+  static const _key = 'pendingSession.v1';
+
+  static Future<PendingSession?> load(String uid) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw == null) return null;
+    try {
+      final p = PendingSession.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+      return p.uid == uid ? p : null;
+    } catch (_) {
+      await prefs.remove(_key); // stale format
+      return null;
+    }
+  }
+
+  static Future<void> save(PendingSession s) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, jsonEncode(s.toJson()));
+  }
+
+  static Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key);
+  }
+}

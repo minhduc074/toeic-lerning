@@ -1,12 +1,15 @@
 {
-    "name": "toeic_app",
-    "short_name": "toeic_app",
-    "start_url": ".",
+    "name": "TOEIC Practice",
+    "short_name": "TOEIC",
+    "id": "/",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F8FAFC",
+    "theme_color": "#4F46E5",
+    "description": "Luyện TOEIC theo từng Part: nghe, đọc, ôn câu sai.",
+    "lang": "vi",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

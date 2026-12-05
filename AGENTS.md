@@ -5,7 +5,14 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 
 ## Trạng thái
 
-- Plan đã chốt, **chưa có code**. Mốc tiếp theo: M0 Setup (xem DESIGN §13).
+- **M0–M2, M4, M5 xong** (2026-12-05). M3 pipeline đang chạy nền (extract T01–T03,
+  xem `data/pipeline.log`). Tiếp theo: kiểm tra P5–P7 khi reading data có trên
+  Firestore, rồi làm M6 Admin.
+- App (M4+M5): luyện đủ 7 part — random không lặp (cycle reset), nguồn câu
+  mới/trộn/câu sai, practice vs test (listening nghe 1 lần, reading đếm ngược
+  theo pace thật 22/30/60 s mỗi câu), phím tắt web (1-4/A-D, Space, ←/→, Enter),
+  review + làm lại câu sai, resume phiên (shared_preferences `pendingSession.v1`),
+  streak/today stats ở Home, báo lỗi câu hỏi (collection `reports`).
 
 ## Stack
 
@@ -58,10 +65,14 @@ Thiết kế đầy đủ: `docs/DESIGN.md` — đọc trước khi sửa.
 - `tools/.venv`: deps theo `tools/requirements.txt`.
 - **FREE-ONLY**: bucket `<project>.firebasestorage.app` @ us-west1 (đủ free tier). Importer phải idempotent (skip file đã có), không upload `raw/` mặc định, cảnh báo khi bucket >4GB — chi tiết bảng quota ở DESIGN §5.2.
 - **faster-whisper CUDA**: ctranslate2 không tìm được cuBLAS/cuDNN qua PATH → đã copy `nvidia\{cublas,cudnn,cuda_nvrtc}\bin\*.dll` vào `tools/.venv/Lib/site-packages/ctranslate2/`. Làm lại sau khi recreate venv / reinstall ctranslate2. Đã verify `small.en` GPU (clip 19s → 2.8s).
-- Firebase: Firestore (default, nam5) + Storage rules đã deploy; hosting 2 site: `<project>.web.app` (app) + `<project>-admin.web.app` (admin).
+- Firebase: Firestore (default, nam5) + Storage rules đã deploy; hosting 2 site: `<project>.web.app` (app, **đã deploy bản M4+M5**) + `<project>-admin.web.app` (admin).
+- **Storage CORS đã set** (`cors.json`, PATCH bucket qua `storage.googleapis.com/storage/v1/b/<bucket>` — cần thiết cho Image.network trên web).
+- **Android cleartext**: `android/app/src/main/res/xml/network_security_config.xml` cho phép 127.0.0.1 — bắt buộc vì just_audio `LockCachingAudioSource` stream qua proxy loopback.
 
-## Lệnh (dự kiến — cập nhật khi đã tạo project)
+## Lệnh
 
-- App: `cd app && flutter run` · `flutter build web` · `flutter build web -t lib/main_admin.dart -o build/web_admin`
-- Deploy: `firebase deploy --only hosting:app,hosting:admin,firestore:rules,storage`
-- Tools: `python -m toeic_tools <command> --test-id <id>`
+- App: `cd app && flutter run` · `flutter test` · `flutter build web` · `dart run build_runner build` (sau khi sửa freezed model)
+- Test web local có SPA rewrite: `firebase serve --only hosting:app --port 5055` (sau `flutter build web`)
+- Deploy: `firebase deploy --only hosting:app` (admin chưa có gì — M6)
+- Tools: `python -m toeic_tools <command> --test-id <id>` (từ `tools/`, venv `.venv/Scripts/python.exe`)
+- Pipeline nền: `.venv/Scripts/python.exe -m toeic_tools.pipeline` từ `tools/` — checkpoint theo trang, chạy lại an toàn
