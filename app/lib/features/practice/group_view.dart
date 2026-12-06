@@ -82,10 +82,15 @@ class _GroupViewState extends ConsumerState<GroupView> {
           ),
           Expanded(
             child: _Constrained(
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [...images, ...questions],
-              ),
+              child: group.imagePaths.isNotEmpty
+                  ? _ImageOnTop(
+                      imagePaths: group.imagePaths,
+                      questions: questions,
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: questions,
+                    ),
             ),
           ),
         ],
@@ -151,7 +156,14 @@ class _GroupViewState extends ConsumerState<GroupView> {
             ],
           );
         }
-        // Mobile P7: "Đoạn văn | Câu hỏi" tabs (passages can be long).
+        // Mobile with scan images: images stay put, questions scroll beneath.
+        if (group.imagePaths.isNotEmpty) {
+          return _ImageOnTop(
+            imagePaths: group.imagePaths,
+            questions: questions,
+          );
+        }
+        // Mobile P7 without images: "Đoạn văn | Câu hỏi" tabs (long text).
         if (group.part == 7) {
           final answered = group.questions
               .where((q) => s.answerOf(group.id, q.no) != null)
@@ -292,6 +304,40 @@ class BlankChip extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Images keep their full contain-fit area at the top; the questions sit under
+/// them and scroll on their own, capped at half the height.
+class _ImageOnTop extends StatelessWidget {
+  const _ImageOnTop({required this.imagePaths, required this.questions});
+
+  final List<String> imagePaths;
+  final List<Widget> questions;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, c) => Column(
+      children: [
+        for (final p in imagePaths)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: GroupImage(path: p),
+            ),
+          ),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: c.maxHeight * 0.5),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: questions,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Keeps single-column content readable on wide screens.
