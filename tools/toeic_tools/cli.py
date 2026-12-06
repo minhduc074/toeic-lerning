@@ -538,6 +538,106 @@ def explain_in_cmd(
         console.print(f"{test}: written {written}, skipped {skipped}")
 
 
+@app.command("extract-visuals")
+def extract_visuals_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't01,t02,t03'"),
+    force: bool = typer.Option(False, "--force", help="re-run vision bbox detection"),
+    skip_listening: bool = typer.Option(False, "--skip-listening"),
+    skip_reading: bool = typer.Option(False, "--skip-reading"),
+) -> None:
+    """Crop P3/P4 graphics + visual P7 passages and write graphics manifests."""
+    import json as j
+    from .extract_visuals import EXTRACT2, extract_visuals, write_manifest
+    for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
+        n = int(test[1:])
+        entries = extract_visuals(n, force=force,
+                                  listening=not skip_listening,
+                                  reading=not skip_reading)
+        # Partial regeneration preserves the other visual kind from the existing
+        # manifest; a full run is an exact rewrite so stale generated paths vanish.
+        fp_old = EXTRACT2 / f"graphics_{test}.json"
+        if fp_old.exists() and (skip_listening or skip_reading):
+            old = j.loads(fp_old.read_text(encoding="utf-8"))
+            for gid, paths in old.items():
+                is_listening = "-p3-" in gid or "-p4-" in gid
+                if (skip_listening and is_listening) or (skip_reading and not is_listening):
+                    entries.setdefault(gid, [])
+                    entries[gid] = list(dict.fromkeys([*entries[gid], *paths]))
+        fp = write_manifest(n, entries)
+        npaths = sum(len(v) for v in entries.values())
+        console.print(f"{test}: {len(entries)} groups, {npaths} visual assets -> {fp}")
+
+
+@app.command("audit-visual")
+def audit_visual_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't01,t02,t03'"),
+    remote: bool = typer.Option(False, "--remote", help="also check Firestore/Storage state"),
+) -> None:
+    """Audit expected visual assets against local manifests, Firestore and Storage."""
+    import json as j
+    from .extract_visuals import EXTRACT2, IMAGE_BUILD, graphic_candidates
+    from .merge_import import group_key_listening
+
+    auth = None
+    storage_objects = None
+    if remote:
+        from .gauth import FirebaseCliAuth
+        from .merge_import import firestore_read
+        from .storage_io import list_objects
+        auth = FirebaseCliAuth()
+
+    table = Table(title="audit-visual" + (" (remote)" if remote else " (local)"))
+    for col in ["test", "kind", "group", "expected", "manifest", "local", "remote"]:
+        table.add_column(col)
+    missing_manifest = missing_local = missing_remote = 0
+    for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
+        n = int(test[1:])
+        manifest_fp = EXTRACT2 / f"graphics_{test}.json"
+        manifest = j.loads(manifest_fp.read_text(encoding="utf-8")) if manifest_fp.exists() else {}
+        expected: dict[str, str] = {}
+        for c in graphic_candidates(n):
+            qs, qe = group_key_listening(c.qno)
+            part = 3 if c.qno <= 70 else 4
+            expected[f"{test}-p{part}-q{qs:03d}-{qe:03d}"] = f"P{part} graphic q{c.qno}"
+        rd_fp = EXTRACT2 / f"read_t{n:02d}.json"
+        if rd_fp.exists():
+            from .extract_visuals import VISUAL_P7_TYPES
+            rd = j.loads(rd_fp.read_text(encoding="utf-8"))
+            for pa in rd.get("passages", []):
+                m = re.match(r"(\d+)-(\d+)$", str(pa.get("ref") or ""))
+                if not m:
+                    continue
+                qs, qe = int(m.group(1)), int(m.group(2))
+                if 147 <= qs <= 175 and str(pa.get("type", "other")).lower() in VISUAL_P7_TYPES:
+                    expected[f"{test}-p7-q{qs:03d}-{qe:03d}"] = f"P7 {pa.get('type', 'passage')} {qs}-{qe}"
+        if remote:
+            storage_objects = list_objects(auth, f"images/{test}/")
+        for gid in sorted(expected):
+            paths = manifest.get(gid, [])
+            local_ok = bool(paths) and all((IMAGE_BUILD / p.replace("images/", "", 1)).exists() for p in paths)
+            remote_text = "-"
+            if remote:
+                cur = firestore_read(f"questionGroups/{gid}", auth)
+                remote_paths = (cur or {}).get("imagePaths") or []
+                storage_ok = bool(remote_paths) and all(p in storage_objects for p in remote_paths)
+                remote_text = "[green]ok[/]" if storage_ok else "[red]missing[/]"
+                if not storage_ok:
+                    missing_remote += 1
+            if not paths:
+                missing_manifest += 1
+            if paths and not local_ok:
+                missing_local += 1
+            table.add_row(
+                test, expected[gid], gid, "yes",
+                "[green]yes[/]" if paths else "[red]missing[/]",
+                "[green]ok[/]" if local_ok else ("[red]missing[/]" if paths else "-"),
+                remote_text,
+            )
+    console.print(table)
+    console.print(f"manifest gaps: {missing_manifest}, "
+                  f"local crop gaps: {missing_local}, remote gaps: {missing_remote}")
+
+
 @app.command("sync-graphics")
 def sync_graphics_cmd(
     tests: str = typer.Option(..., help="comma list, e.g. 't04,t05'"),
@@ -553,7 +653,7 @@ def sync_graphics_cmd(
     import json as j
     from .gauth import FirebaseCliAuth
     from .merge_import import firestore_read, firestore_patch
-    from .storage_io import upload_tree
+    from .storage_io import content_type_for, list_objects, upload_file
     auth = FirebaseCliAuth()
     for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
         mpath = REPO / "data" / "extract2" / f"graphics_{test}.json"
@@ -561,11 +661,32 @@ def sync_graphics_cmd(
             console.print(f"[yellow]{test}: no graphics manifest[/]")
             continue
         manifest = j.loads(mpath.read_text(encoding="utf-8"))
-        # upload the local crops referenced by the manifest (idempotent by size)
-        local_root = REPO / "data" / "de-mau-build" / "images" / test
-        if local_root.exists() and not dry_run:
-            up, skip, nbytes = upload_tree(local_root, f"images/{test}")
-            console.print(f"{test}: uploaded {up}, skipped {skip} images")
+        # Upload only objects referenced by the manifest. Versioned object names
+        # are immutable: if a different-size object already exists, warn instead
+        # of overwriting it; improved crops must use a new -vN filename.
+        image_root = REPO / "data" / "de-mau-build" / "images"
+        existing = list_objects(auth, f"images/{test}/")
+        uploaded = skipped = conflicts = missing_files = 0
+        for path in sorted({p for paths in manifest.values() for p in paths}):
+            local = image_root / path.replace("images/", "", 1)
+            if not local.exists():
+                console.print(f"[red]{path}: local crop missing[/]")
+                missing_files += 1
+                continue
+            size = local.stat().st_size
+            if path in existing:
+                if existing[path] == size:
+                    skipped += 1
+                else:
+                    console.print(f"[red]{path}: remote exists with different size; not overwriting immutable object[/]")
+                    conflicts += 1
+                continue
+            if not dry_run:
+                upload_file(auth, local, path, content_type_for(local))
+            uploaded += 1
+        console.print(f"{test}: {uploaded} images {'would upload' if dry_run else 'uploaded'}, "
+                      f"{skipped} already present, {conflicts} immutable conflicts, "
+                      f"{missing_files} missing local files")
         patched = merged_missing = 0
         for gid, paths in manifest.items():
             cur = firestore_read(f"questionGroups/{gid}", auth)
@@ -582,6 +703,49 @@ def sync_graphics_cmd(
                 firestore_patch(f"questionGroups/{gid}", {"imagePaths": new}, auth)
             patched += 1
         console.print(f"{test}: {patched} groups patched, {merged_missing} missing docs")
+
+
+@app.command("approve-explain")
+def approve_explain_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't04,t05'"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+) -> None:
+    """Flip explanationStatus draft -> reviewed for groups of the given tests.
+
+    Equivalent to the admin dashboard bulk-approve button, but scriptable.
+    Only touches groups currently in draft (admin-edited/reviewed untouched).
+    """
+    import json as j
+    import urllib.request
+    from .merge_import import fs_base, firestore_patch
+    from .gauth import FirebaseCliAuth
+    auth = FirebaseCliAuth()
+    wanted = {t.strip().lower() for t in tests.split(",") if t.strip()}
+    docs = []
+    token = None
+    while True:
+        url = f"{fs_base()}/questionGroups?pageSize=300" + (f"&pageToken={token}" if token else "")
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
+        r = j.loads(urllib.request.urlopen(req).read())
+        docs += r.get("documents", [])
+        token = r.get("nextPageToken")
+        if not token:
+            break
+    flipped = skipped = 0
+    for d in docs:
+        f = d.get("fields", {})
+        gid = d["name"].split("/")[-1]
+        test = gid.split("-")[0]
+        if test not in wanted:
+            continue
+        if f.get("explanationStatus", {}).get("stringValue") != "draft":
+            skipped += 1
+            continue
+        if not dry_run:
+            firestore_patch(f"questionGroups/{gid}", {"explanationStatus": "reviewed"}, auth)
+        flipped += 1
+    verb = "would flip" if dry_run else "flipped to reviewed"
+    console.print(f"[green]{flipped} {verb}, {skipped} not draft[/]")
 
 
 @app.command("set-admin")

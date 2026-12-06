@@ -597,7 +597,11 @@ class _ImportReviewDetailState extends ConsumerState<_ImportReviewDetail> {
           ),
           const SizedBox(height: 16),
         ],
-        if (group.imagePaths.isNotEmpty || group.part == 1) ...[
+        if (group.imagePaths.isNotEmpty ||
+            group.part == 1 ||
+            group.part == 3 ||
+            group.part == 4 ||
+            group.part == 7) ...[
           Row(
             children: [
               Text('Ảnh', style: Theme.of(context).textTheme.titleSmall),

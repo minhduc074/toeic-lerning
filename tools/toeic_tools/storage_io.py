@@ -50,6 +50,16 @@ def upload_file(auth: FirebaseCliAuth, local: Path, object_name: str,
     urllib.request.urlopen(req).read()
 
 
+def content_type_for(path: Path) -> str:
+    suffix = path.suffix.lower()
+    return ("audio/mpeg" if suffix == ".mp3"
+            else "application/json" if suffix == ".json"
+            else "image/png" if suffix == ".png"
+            else "image/jpeg" if suffix in {".jpg", ".jpeg"}
+            else "image/webp" if suffix == ".webp"
+            else "application/octet-stream")
+
+
 def upload_tree(local_root: Path, prefix: str, force: bool = False,
                 bucket: str | None = None) -> tuple[int, int, int]:
     """Upload every file under local_root into `<prefix>/<relative path>`.
@@ -66,10 +76,7 @@ def upload_tree(local_root: Path, prefix: str, force: bool = False,
         if not force and obj in existing and existing[obj] == f.stat().st_size:
             skipped += 1
             continue
-        ct = ("audio/mpeg" if f.suffix == ".mp3"
-              else "application/json" if f.suffix == ".json"
-              else "application/octet-stream")
-        upload_file(auth, f, obj, ct, bucket)
+        upload_file(auth, f, obj, content_type_for(f), bucket)
         uploaded += 1
         total_bytes += f.stat().st_size
     return uploaded, skipped, total_bytes

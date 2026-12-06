@@ -321,21 +321,27 @@ Output local một group (`data/explain/<testId>/<groupId>.json`):
 - **VRAM 8 GB → không chạy song song Whisper và LLM.** Tool chạy tuần tự; gọi Ollama với `keep_alive=0` (hoặc unload) trước khi chạy Whisper.
 - Benchmark ở M0: chạy thử 5 trang PDF + 1 file audio ngắn, ghi lại thời gian và độ chính xác vào `AGENTS.md`.
 
-### 7.7 Ảnh/biểu đồ trong P3/P4/P7 (planned)
+### 7.7 Ảnh/biểu đồ trong P3/P4/P7
 
-Một số câu P3/P4 có **graphic** đi kèm (prompt thường bắt đầu “Look at the graphic...”) và một số passage P7 là form/invoice/coupon/map/schedule có layout hoặc hình ảnh không thể hiện đủ bằng OCR text. Pipeline hiện tại mới crop/gắn ảnh cho P1; các group P3/P4 có graphic đã import vẫn thiếu `imagePaths`, và P7 chưa được audit đầy đủ.
+Một số câu P3/P4 có **graphic** đi kèm (prompt thường bắt đầu “Look at the graphic...”) và một số passage P7 là form/chat/email/webpage/advertisement có layout hoặc hình ảnh không thể hiện đủ bằng OCR text.
 
-Plan xử lý:
+Trạng thái hiện tại:
 
-1. **Audit trước khi implement crop**
-   - Listening: liệt kê deterministic các câu P3/P4 có prompt chứa `graphic`/`chart` rồi map về question group.
-   - Reading: scan layout/OCR P7 để tìm passage có vùng visual-only hoặc layout phụ thuộc hình ảnh (form, invoice, coupon, map, schedule); output report `testId/groupId/questionNo/passage/page` để admin xác nhận.
-2. **Extract + backfill**
-   - Crop từ PDF gốc 300 DPI theo bbox (model vision grounding + padding/validation như P1), lưu local rồi upload immutable vào `images/<testId>/p<part>/q<start>-<end>-<n>.png`.
-   - Phase đầu dùng `imagePaths` ở group-level vì model/app đã hỗ trợ render/cache. Nếu audit P7 cho thấy thứ tự inline trong passage quan trọng, thiết kế field placement riêng trước khi migrate; không nhét vị trí vào tên file.
-   - Mở phần gắn/thay/bỏ ảnh trong admin import review cho P3/P4/P7 — hiện control này chỉ xuất hiện ở P1 hoặc group đã có ảnh.
-   - Re-import phải preserve `imagePaths` đã curate cho mọi part (hiện chỉ có preserve đặc biệt cho P1) để không mất asset khi reimport text.
-   - Validate: visual group đã xác nhận phải có ít nhất một ảnh; kiểm tra dimension/tỉ lệ và tham chiếu Storage tồn tại. Admin import review vẫn là bước approve cuối.
+- `extract-visuals --tests tNN` crop visual assets từ PDF gốc 300 DPI và ghi manifest `data/extract2/graphics_tNN.json` (gitignored):
+  - P3/P4: detect deterministic các câu có prompt `Look at the graphic`, crop bằng vision-grounding trên column crop rồi map về đúng question group;
+  - P7: crop các single-passage visual q147–175 theo type (`chat`, `email`, `form`, `memo`, `webpage`, `flyer`, `advertisement`, `notice`, `review`, `other`) dựa trên vùng OCR + padding để giữ border/layout.
+- Asset là object immutable dạng `images/<testId>/p<part>/q<question>-graphic-v1.png` hoặc `q<start>-<end>-passage-v1.png`; crop cải tiến phải bump `-v2`, không overwrite.
+- `sync-graphics --tests tNN` upload đúng các file trong manifest, không overwrite object remote khác size, rồi merge `imagePaths` vào Firestore. `--dry-run` kiểm tra trước.
+- `audit-visual --tests tNN [--remote]` đối chiếu visual group kỳ vọng với manifest, local crop, Firestore và Storage.
+- Admin import review cho phép gắn/thay/bỏ ảnh ở P1/P3/P4/P7; re-import preserve `imagePaths` đã curate cho mọi part.
+- T01–T03 đã backfill production: 15 nhóm P3/P4 graphic và 25 nhóm P7 visual single-passage.
+
+Còn lại/cần cẩn thận:
+
+- P7 multi-passage q176–200 chưa có extractor placement-aware; các nhóm này thường là email/article text nhưng vẫn cần audit thủ công khi gặp form/map/invoice phức tạp.
+- P7 crop hiện hiển thị ở group-level phía trên passage text. Nếu thứ tự inline trong passage quan trọng, thiết kế field placement riêng trước khi migrate; không nhét vị trí vào tên file.
+- Plain `article` P7 hiện không tự crop vì đa số là text-first; nếu article có bản đồ/biểu đồ thật, admin có thể gắn ảnh thủ công hoặc mở rộng audit sau.
+- Admin import review vẫn là bước approve cuối cho asset mới.
 
 ## 8. App người học (Android + Web/iPhone)
 

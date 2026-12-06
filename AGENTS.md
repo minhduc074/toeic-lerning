@@ -67,6 +67,8 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 - `.venv/Scripts/python.exe -m toeic_tools.cli ingest-audio --tests t01,t02` — re-encode clip de-mau → 64k mono + manifest + `<clip>.peaks.json` waveform vào `data/de-mau-build/` (gitignored)
 - `.venv/Scripts/python.exe -m toeic_tools.cli upload-audio --tests t01,t02,t03` — upload lên Storage `audio/tXX/pY/qZZZ(-ZZZ).mp3`, idempotent (skip file trùng size)
 - `.venv/Scripts/python.exe -m toeic_tools.cli sync-p1-images --tests t01,t02,t03` — sau khi upload ảnh P1 thay thế dạng `qNNN-v*.png`, patch `imagePaths` trong Firestore sang object mới nhất; thêm `--dry-run` để xem trước.
+- `.venv/Scripts/python.exe -m toeic_tools.cli extract-visuals --tests t01,t02,t03` — crop graphic P3/P4 + visual passage P7 vào `data/de-mau-build/images/` và manifest `data/extract2/graphics_tNN.json`.
+- `.venv/Scripts/python.exe -m toeic_tools.cli sync-graphics --tests t01,t02,t03 --dry-run` rồi bỏ `--dry-run` — upload visual assets immutable + merge `imagePaths`; `audit-visual --tests ... --remote` để kiểm tra.
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.
 - Project id/bucket KHÔNG hardcode trong code — `toeic_tools/settings.py` đọc từ env `TOEIC_PROJECT`/`TOEIC_BUCKET` hoặc `tools/toeic_tools/config.local.json` (gitignored, mẫu ở `config.local.example.json`).
 - Đã upload: T01–T03 (162 clip, 61 MB). T04–T10 chờ extract xong mới upload.
@@ -91,7 +93,7 @@ Pipeline per test (làm end-to-end từng đề, pilot T04 trước):
   KHÔNG re-run parser sau khi subagent sửa tay (parser sẽ ghi đè).
 5. `import-test2 tNN --dry-run` kiểm coverage (kỳ vọng 6/25/13/10/30/4/15 = 103 groups,
   transcript 54/54) rồi `import-test2 tNN` thật → published.
-6. `upload-audio --tests tNN` + upload images + `sync-p1-images --tests tNN` + `sync-partindex`.
+6. `upload-audio --tests tNN` + upload images + `sync-p1-images --tests tNN` + `sync-partindex`; với visual assets: `extract-visuals` + `sync-graphics`.
 7. Explain (hướng subagent, KHÔNG dùng LLM local): `explain-in --tests tNN` export input
   từ Firestore → `data/explain_in/tNN/*.json`; subagents sinh transcriptVi + explanation EN/VI
   + vocab → `data/explain/tNN/*.json` (format xem file mẫu t01–t03); `explain-write --tests tNN`
