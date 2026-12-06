@@ -386,6 +386,158 @@ def sync_partindex_cmd() -> None:
         console.print(f"partIndex_{part}: {len(ids)} groups")
 
 
+@app.command("transcript-parse")
+def transcript_parse_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't04,t05'"),
+    force: bool = typer.Option(False, help="reparse even if output exists"),
+) -> None:
+    """Parse TRANSCRIPT.pdf indra lines -> extract2/transcript_tXX.json.
+
+    Test sections start with a dense page holding the test's answer grid plus
+    a 'TEST n' marker; detection is cached to data/extract/transcript_covers.json.
+    """
+    import json as j
+    from .parse_transcript import linearize, parse_transcript_test
+    lines_dir = REPO / "data" / "indralines" / "transcript"
+    out_dir = REPO / "data" / "extract2"
+    covers_cache = REPO / "data" / "extract" / "transcript_covers.json"
+
+    if covers_cache.exists() and not force:
+        starts = {int(k): v for k, v in j.loads(covers_cache.read_text()).items()}
+    else:
+        testmark = re.compile(r"TEST\s*(\d{1,2})\b")
+        gridline = re.compile(r"^\d{1,3}\s*\([A-D]\)")
+        starts = {}
+        for fp in sorted(lines_dir.glob("p*.json")):
+            pg = int(fp.stem[1:])
+            if pg < 4:
+                continue  # front-matter answer-key summary pages
+            d = j.loads(fp.read_text(encoding="utf-8"))
+            txts = [ln["text"].strip() for ln in d["lines"] if ln["text"].strip()]
+            head = " ".join(txts[:12])
+            m = testmark.search(head)
+            ngrid = sum(1 for t in txts if gridline.match(t))
+            if m and ngrid >= 15:
+                n = int(m.group(1))
+                if 1 <= n <= 10 and n not in starts:
+                    starts[n] = pg
+        missing = [n for n in range(1, 11) if n not in starts]
+        if missing:
+            console.print(f"[red]transcript cover detection incomplete, missing tests: {missing}[/]")
+            raise typer.Exit(1)
+        covers_cache.write_text(j.dumps(starts), encoding="utf-8")
+    console.print(f"transcript starts: {starts}")
+
+    total_pages = len(list(lines_dir.glob("p*.json")))
+    for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
+        n = int(test[1:])
+        out_file = out_dir / f"transcript_t{n:02d}.json"
+        if out_file.exists() and not force:
+            console.print(f"{test}: already parsed (use --force to redo)")
+            continue
+        start = starts[n]
+        end = starts.get(n + 1, total_pages)
+        lines = linearize(lines_dir, start, end)
+        r = parse_transcript_test(lines)
+        groups = {str(k): v for k, v in sorted(r["groups"].items())}
+        out_file.write_text(j.dumps(groups, ensure_ascii=False, indent=1), encoding="utf-8")
+        have = sorted(int(k) for k in groups)
+        p12 = [x for x in have if x <= 31]
+        p34 = [x for x in have if x >= 32]
+        console.print(f"{test}: pages {start}-{end - 1}, {len(groups)} groups "
+                      f"(p1/p2: {len(p12)}, p3/p4 starts: {len(p34)}), "
+                      f"{len(r['problems'])} problems")
+        miss12 = [x for x in range(1, 32) if x not in have]
+        if miss12:
+            console.print(f"  [yellow]missing p1/p2: {miss12}[/]")
+        for p in r["problems"][:8]:
+            console.print(f"  PROB {p[:110]}")
+
+
+@app.command("extract2-run")
+def extract2_run_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't04,t05'"),
+) -> None:
+    """Deterministic v2 parse of listening+reading questions from indra lines."""
+    from .extract_listen2 import main as listen_main
+    from .extract_read2 import main as read_main
+    nums = [int(t.strip()[1:]) for t in tests.split(",") if t.strip()]
+    console.print("[cyan]listening parse[/]")
+    listen_main(nums)
+    console.print("[cyan]reading parse[/]")
+    read_main(nums)
+
+
+@app.command("p1-photos")
+def p1_photos_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't04,t05'"),
+) -> None:
+    """Crop P1 photos (vision bbox) without the v1 question extraction."""
+    from .extract_listen import probe_covers, extract_p1_photos
+    lis_pdf = REPO / "de-mau" / "LISTENING" / "LISTENING ETS 2026.pdf"
+    out_dir = REPO / "data" / "extract"
+    crop_dir = REPO / "data" / "de-mau-build" / "images"
+    covers = probe_covers(lis_pdf, out_dir, max_test=10)
+    npages = pymupdf_page_count(lis_pdf)
+    for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
+        n = int(test[1:])
+        end = min(covers.get(n + 1, 10**9), npages)
+        photos = extract_p1_photos(lis_pdf, n, covers[n], end, out_dir, crop_dir)
+        have = sorted(p["no"] for p in photos)
+        missing = [x for x in range(1, 7) if x not in have]
+        msg = f"{test}: {len(photos)} photos"
+        if missing:
+            msg += f" [red]missing q{missing}[/]"
+        console.print(msg)
+
+
+@app.command("explain-in")
+def explain_in_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't04,t05'"),
+) -> None:
+    """Export Firestore questionGroups -> data/explain_in/<test>/<groupId>.json.
+
+    Input files for explain generation: transcript, passages, questions with
+    options as a letter-keyed dict plus the correct answer.
+    """
+    import json as j
+    from .merge_import import firestore_read
+    from .gauth import FirebaseCliAuth
+    auth = FirebaseCliAuth()
+    for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
+        out_dir = REPO / "data" / "explain_in" / test
+        out_dir.mkdir(parents=True, exist_ok=True)
+        written = skipped = 0
+        for part in range(1, 8):
+            # ids sortable: q001..q130 etc — enumerate by reading partIndex when available
+            idx = firestore_read(f"meta/partIndex_{part}", auth) or {}
+            ids = [i for i in (idx.get("groupIds") or []) if i.startswith(f"{test}-p{part}-")]
+            for gid in ids:
+                fp = out_dir / f"{gid}.json"
+                if fp.exists():
+                    skipped += 1
+                    continue
+                doc = firestore_read(f"questionGroups/{gid}", auth)
+                if doc is None:
+                    console.print(f"[red]{gid}: missing in Firestore[/]")
+                    continue
+                payload = {
+                    "groupId": gid,
+                    "part": doc.get("part"),
+                    "transcript": doc.get("transcript", ""),
+                    "passages": doc.get("passages") or [],
+                    "questions": [
+                        {"no": q["no"], "prompt": q.get("prompt", ""),
+                         "options": {o["key"]: o.get("text", "") for o in q.get("options", [])},
+                         "answer": q.get("answer", "")}
+                        for q in doc.get("questions", [])
+                    ],
+                }
+                fp.write_text(j.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+                written += 1
+        console.print(f"{test}: written {written}, skipped {skipped}")
+
+
 @app.command("set-admin")
 def set_admin_cmd(
     email: str = typer.Option(..., help="Firebase Auth user email"),

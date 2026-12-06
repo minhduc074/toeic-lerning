@@ -9,12 +9,12 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 
 ## Trạng thái
 
-- **M0–M2, M4, M5, M6 xong** (2026-12-05). M3 pipeline đang chạy nền (extract T01–T03,
-  xem `data/pipeline.log`). Tiếp theo: kiểm tra P5–P7 khi reading data có trên
-  Firestore.
+- **M0–M2, M4, M5, M6 xong** (2026-12-05). M3: **T01–T03 đã published đủ 7 parts
+  (309 groups, ~103/đề)** kèm transcript EN/VI + giải thích reviewed. Đang import
+  T04–T10 theo workflow mới (xem mục "Workflow import T04–T10" dưới).
 - Admin M6: đã deploy (URL xem `AGENTS.local.md`); tài khoản owner
-  có custom claim `admin`. Bank hiện có T01+T02 published (195 groups),
-  `meta/partIndex_1..7` đã backfill, waveform peaks T01–T03 đã upload.
+  có custom claim `admin`. `meta/partIndex_1..7` đã backfill,
+  waveform peaks T01–T03 đã upload.
 - App (M4+M5): luyện đủ 7 part — random không lặp (cycle reset), nguồn câu
   mới/trộn/câu sai, practice vs test (listening nghe 1 lần, reading đếm ngược
   theo pace thật 22/30/60 s mỗi câu), phím tắt web (1-4/A-D, Space, ←/→, Enter),
@@ -70,6 +70,36 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.
 - Project id/bucket KHÔNG hardcode trong code — `toeic_tools/settings.py` đọc từ env `TOEIC_PROJECT`/`TOEIC_BUCKET` hoặc `tools/toeic_tools/config.local.json` (gitignored, mẫu ở `config.local.example.json`).
 - Đã upload: T01–T03 (162 clip, 61 MB). T04–T10 chờ extract xong mới upload.
+
+## Workflow import T04–T10 (v2, deterministic + subagent audit)
+
+Nền đã có sẵn cho cả 10 đề: indra line-OCR 3 PDF (`data/indralines/{listening,transcript,reading}`),
+answer keys listening+reading đủ 10 đề (`data/extract/answers_*.json`), covers
+(`listen_covers.json`, `read_covers.json`, `transcript_covers.json`).
+
+Pipeline per test (làm end-to-end từng đề, pilot T04 trước):
+
+1. `ingest-audio --tests tNN` + `p1-photos --tests tNN` (crop ảnh P1, vision bbox;
+  photos là bước duy nhất còn cần GPU/Ollama — model `qwen3-vl:4b-instruct`).
+2. `extract2-run --tests tNN` — parse deterministic listening+reading từ indralines
+  (giây, không GPU) → `data/extract2/listen_q_tNN.json` + `read_tNN.json`.
+3. `transcript-parse --tests tNN` — parse transcript từ TRANSCRIPT.pdf → `extract2/transcript_tNN.json`.
+  Cover detection tự động (trang dense answer-grid `기출 TEST n`), cache ở `extract/transcript_covers.json`.
+4. **Subagent audit** (cloud model nhìn ảnh render PDF, quality tốt hơn OCR/local VL):
+  verify+fix trực tiếp file extract2 json — listening questions, reading questions/passages,
+  transcript (đặc biệt truncation đầu/cuối hội thoại P3/P4 + group missing do capture boundary).
+  KHÔNG re-run parser sau khi subagent sửa tay (parser sẽ ghi đè).
+5. `import-test2 tNN --dry-run` kiểm coverage (kỳ vọng 6/25/13/10/30/4/15 = 103 groups,
+  transcript 54/54) rồi `import-test2 tNN` thật → published.
+6. `upload-audio --tests tNN` + upload images + `sync-p1-images --tests tNN` + `sync-partindex`.
+7. Explain (hướng subagent, KHÔNG dùng LLM local): `explain-in --tests tNN` export input
+  từ Firestore → `data/explain_in/tNN/*.json`; subagents sinh transcriptVi + explanation EN/VI
+  + vocab → `data/explain/tNN/*.json` (format xem file mẫu t01–t03); `explain-write --tests tNN`
+  merge vào Firestore (status draft); bulk-approve ở admin dashboard → reviewed.
+8. Verify app Web + Android: làm đề tNN, audio/ảnh/transcript/giải thích.
+
+Lưu ý: `import-test2` đọc trực tiếp `data/extract2/*.json` — nếu subagent sửa json xong
+thì import luôn, không chạy lại bước 2–3. `explain-in` skip file đã có (xóa file nếu muốn regenerate).
 
 ## Môi trường (đã cài ở M0)
 
