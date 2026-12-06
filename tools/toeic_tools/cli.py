@@ -478,7 +478,7 @@ def transcript_parse_cmd(
     a 'TEST n' marker; detection is cached to data/extract/transcript_covers.json.
     """
     import json as j
-    from .parse_transcript import linearize, parse_transcript_test
+    from .parse_transcript import MANUAL_TRANSCRIPT_PATCHES, linearize, parse_transcript_test
     lines_dir = REPO / "data" / "indralines" / "transcript"
     out_dir = REPO / "data" / "extract2"
     covers_cache = REPO / "data" / "extract" / "transcript_covers.json"
@@ -520,6 +520,10 @@ def transcript_parse_cmd(
         end = starts.get(n + 1, total_pages)
         lines = linearize(lines_dir, start, end)
         r = parse_transcript_test(lines)
+        for (tn, qstart), fixed in MANUAL_TRANSCRIPT_PATCHES.items():
+            if tn == n and qstart in r["groups"]:
+                r["groups"][qstart]["transcript"] = fixed
+                r["groups"][qstart]["manualPatch"] = True
         groups = {str(k): v for k, v in sorted(r["groups"].items())}
         out_file.write_text(j.dumps(groups, ensure_ascii=False, indent=1), encoding="utf-8")
         have = sorted(int(k) for k in groups)
@@ -617,6 +621,57 @@ def explain_in_cmd(
                 fp.write_text(j.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
                 written += 1
         console.print(f"{test}: written {written}, skipped {skipped}")
+
+
+@app.command("explain-check")
+def explain_check_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't04,t05'"),
+) -> None:
+    """Offline audit of the explain pipeline before writing to Firestore.
+
+    Compares data/explain_in/<test> (inputs) with data/explain/<test> (outputs):
+    reports inputs without output, outputs failing validate_explain, and stray
+    outputs with no input.  No Firestore reads — safe to run any time.
+    """
+    import json as j
+    from .explain_write import validate_explain
+    failed = False
+    for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
+        in_dir = REPO / "data" / "explain_in" / test
+        out_dir = REPO / "data" / "explain" / test
+        inputs = {fp.stem: fp for fp in in_dir.glob("*.json")} if in_dir.exists() else {}
+        outputs = {fp.stem: fp for fp in out_dir.glob("*.json")} if out_dir.exists() else {}
+        missing = sorted(set(inputs) - set(outputs))
+        stray = sorted(set(outputs) - set(inputs))
+        invalid: list[tuple[str, list[str]]] = []
+        for gid in sorted(set(inputs) & set(outputs)):
+            try:
+                data = j.loads(outputs[gid].read_text(encoding="utf-8"))
+                src = j.loads(inputs[gid].read_text(encoding="utf-8"))
+            except (ValueError, OSError) as e:
+                invalid.append((gid, [f"unreadable json: {e}"]))
+                continue
+            expect_nos = [int(q["no"]) for q in src.get("questions", [])]
+            part = int(src.get("part") or 0)
+            # mirror apply_explain: explanations required for part >= 3 only;
+            # transcriptVi required for every listening part 1-4
+            probs = validate_explain(data, expect_nos if part >= 3 else [])
+            if part <= 4 and not str(data.get("transcriptVi", "")).strip():
+                probs.append("listening group missing transcriptVi")
+            if probs:
+                invalid.append((gid, probs))
+        ok = len(set(inputs) & set(outputs)) - len(invalid)
+        console.print(f"{test}: {ok} ok / {len(inputs)} inputs; "
+                      f"missing outputs {len(missing)}, invalid {len(invalid)}, stray {len(stray)}")
+        for gid in missing[:5]:
+            console.print(f"  MISSING {gid}")
+        for gid, probs in invalid[:5]:
+            console.print(f"  INVALID {gid}: {'; '.join(probs[:3])[:110]}")
+        for gid in stray[:3]:
+            console.print(f"  STRAY {gid}")
+        failed = failed or bool(missing or invalid)
+    if failed:
+        raise typer.Exit(1)
 
 
 @app.command("extract-visuals")

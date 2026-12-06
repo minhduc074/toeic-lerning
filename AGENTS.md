@@ -138,10 +138,12 @@ thì import luôn, không chạy lại bước 2–3. `explain-in` skip file đ�
 
 ## Backlog: transcript structural truncations (M7 follow-up)
 
-Một số transcript P3/P4 vẫn thiếu lượt thoại ở đầu/cuối do capture boundary của
-parser dừng sớm tại hangul/noise. Đã biết: `t01-p3-q062-064` (thiếu lượt W/M —
-subagent đã khôi phục khi dịch từ `data/indralines/transcript/p020-021.json`,
-nên transcriptVi đầy đủ hơn transcript EN), `t03-p3-q041-043` (chỉ 3 lines),
-`t03-p3-q068-070`. Fix đúng: soi print từng case trong raw indralines rồi patch
-`capture_conversation` hoặc manual patch table trong parse_transcript.
-TranscriptVi hiện tại vẫn dùng được vì subagents đã dịch theo nội dung khôi phục.
+Đã fix 3 case đã biết (2026-12-06) bằng `MANUAL_TRANSCRIPT_PATCHES` trong
+`parse_transcript.py` (wired vào `transcript-parse`, áp one-off vào extract2
+jsons + re-import): `t01-p3-q062-064` (page boundary), `t03-p3-q041-043`
+(bare `M` speaker line), `t03-p3-q068-070` (lowercase `w` speaker label).
+Nếu phát hiện case mới: soi raw indralines, thêm entry vào patch table,
+patch extract2 json rồi re-import test đó — contentHash chỉ ghi group thay đổi.
+Explain pipeline: `explain-in` → subagents sinh `data/explain/tNN` →
+`explain-check --tests tNN` (audit offline trước khi ghi) → `explain-write`
+(hash-skip) → approve ở admin.
