@@ -28,7 +28,10 @@ def covers() -> dict[int, int]:
 
 def parse_listen_test(test: int) -> dict:
     cv = covers()
-    start, end = cv[test], cv.get(test + 1, 10**9)
+    start = cv[test]
+    end = cv.get(test + 1)
+    if end is None:  # last test: cap at real page count (cv.get default 1e9 hangs)
+        end = max(int(p.stem[1:]) for p in LINES.glob("p*.json")) + 1
     lines = linearize_indra(LINES, start, end)
     questions: list[dict] = []
     cur: dict | None = None

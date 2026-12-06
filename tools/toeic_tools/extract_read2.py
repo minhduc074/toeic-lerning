@@ -157,11 +157,11 @@ https://www.consumerreviewsplus.com.my"""),
 def extract_test_read(test: int) -> dict:
     cv = covers()
     start = cv[test]
-    end = cv.get(test + 1, 10**9)
-    nxt = end
-    # pages exist up to cover of next test or end of book
-    lines = linearize_indra(LINES, start, min(nxt, 10**9))
-    fin = finalize(parse_test(None, start, nxt, lines))
+    end = cv.get(test + 1)
+    if end is None:  # last test: cap at real page count
+        end = max(int(p.stem[1:]) for p in LINES.glob("p*.json")) + 1
+    lines = linearize_indra(LINES, start, end)
+    fin = finalize(parse_test(None, start, end, lines))
     for pa in fin["passages"]:
         for find, repl in MANUAL_PASSAGE_PATCHES.get((test, pa["ref"]), []):
             if find in pa.get("body", ""):
