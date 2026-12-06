@@ -884,6 +884,23 @@ def approve_explain_cmd(
     console.print(f"[green]{flipped} {verb}, {skipped} not draft[/]")
 
 
+@app.command("recut")
+def recut_cmd(
+    dry_run: bool = typer.Option(False, "--dry-run"),
+) -> None:
+    """Process groups flagged cần cắt lại in admin: cut [start,end] from the
+    original de-mau clip, encode+peaks, upload versioned object, update audioPath."""
+    from .gauth import FirebaseCliAuth
+    from .recut import process_recuts
+    auth = FirebaseCliAuth()
+    done, problems = process_recuts(auth, dry_run=dry_run)
+    console.print(f"recut done {done}, problems {len(problems)}")
+    for p in problems[:10]:
+        console.print(f"  [red]{p}[/]")
+    if problems:
+        raise typer.Exit(1)
+
+
 @app.command("set-admin")
 def set_admin_cmd(
     email: str = typer.Option(..., help="Firebase Auth user email"),

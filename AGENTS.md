@@ -131,6 +131,7 @@ thì import luôn, không chạy lại bước 2–3. `explain-in` skip file đ�
   `firebase serve --only hosting:admin --port 5056`; sau build có thể patch title
   `build/web_admin/index.html` thành `TOEIC Admin` vì hai entrypoint đang dùng chung `web/index.html`.
 - Deploy: `firebase deploy --only hosting:app` · admin: `firebase deploy --only hosting:admin`
+- `.venv/Scripts/python.exe -m toeic_tools.cli recut --dry-run` rồi bỏ `--dry-run` — xử lý các group admin đánh dấu "Cần cắt lại": cắt [start,end] từ clip de-mau gốc, encode+peaks, upload object versioned `-vN`, update audioPath, xoá marker (status vẫn review, admin duyệt lại tay).
 - Release APK Android: bump `app/pubspec.yaml` version `x.y.z+build`, build+upload GitHub Release, rồi set `meta/appConfig.latestAndroidVersion` = đúng chuỗi đó — app Android tự nhắc update (checker ở `core/update/update_checker.dart`).
 - Admin claim: `cd tools && .venv/Scripts/python.exe -m toeic_tools.cli set-admin --email <email>`
   (thêm `--revoke` để gỡ; user cần refresh ID token/đăng nhập lại)
