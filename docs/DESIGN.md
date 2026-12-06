@@ -120,6 +120,9 @@ questionGroups/{groupId}                 # groupId = "<testId>_p<part>_q<start>"
 meta/partIndex_{part}                    # chỉ group published; importer/admin cập nhật khi publish/archive
   groupIds: [...], count, updatedAt      # ~40k id vẫn < 1 MB
 
+meta/appConfig                           # cấu hình client nhỏ, đọc khi signed-in
+  latestAndroidVersion: "1.1.0+2"        # maintainer update tay mỗi lần release APK
+
 users/{uid}
   displayName, photoUrl
   settings: { playbackSpeed, explanationLang: "vi"|"en", theme: "system"|"light"|"dark" }
@@ -440,6 +443,17 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 4. Learner app: unlock rules, expansion UI, toggle VI/EN, fallback, phím tắt `T`/`E`.
 5. Backfill T01 rồi verify trên Web + Android. Nội dung explanation đã có trước rollout vẫn giữ trong Firestore nhưng chỉ hiện sau khi admin approve/backfill `explanationStatus = "reviewed"`.
 
+### 8.6 Android APK update check (planned)
+
+Mục tiêu: APK sideload không có update channel của store, nên app tự nhắc khi có bản mới.
+
+- Chỉ chạy trên Android; web/iOS no-op. Không chặn app nếu offline, lỗi parse hoặc thiếu config.
+- Link release cố định `https://github.com/minhduc074/toeic-lerning/releases/latest` (redirect tới release mới nhất), nên Firestore chỉ cần một field: `meta/appConfig.latestAndroidVersion`.
+- Sau mỗi APK release: bump `app/pubspec.yaml` (`version: x.y.z+build`), upload asset lên GitHub Release, rồi update tay `latestAndroidVersion` thành đúng chuỗi `x.y.z+build`.
+- Khi mở app vào Home (sau sign-in vì rules `meta` yêu cầu auth), đọc `meta/appConfig` một lần/process. Parse version local bằng `package_info_plus`; so sánh semantic version trước, nếu cùng version thì so sánh build number.
+- Nếu bản trên Firestore mới hơn: hiện dialog có thể bỏ qua — `Để sau` hoặc `Tải trên GitHub` (mở release link bằng `url_launcher`). Hiện tối đa một lần mỗi lần mở app; không cần lưu trạng thái server-side.
+- Không auto-download/auto-install; user vẫn tải APK và cài đè thủ công. Bản đầu tiên có feature này không thể nhắc user đang ở APK cũ — cơ chế chỉ hiệu quả từ release kế tiếp sau khi user đã cài bản có checker.
+
 ## 9. Admin web (`main_admin.dart`)
 
 Vào được khi user có custom claim `admin: true` (set bằng `set-admin`).
@@ -510,7 +524,7 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M5 App: Reading** | P5/P6/P7, split view desktop, Test mode, resume, PWA | Đủ 7 part trên Android + Web | Responsive, PWA |
 | **M6 Admin** | Import review (waveform), bank, editor, publish/archive + partIndex, reports; deploy site admin | Duyệt + publish 1 đề hoàn toàn bằng UI | Flutter web, CustomPainter |
 | **M7 Giải thích theo yêu cầu** | `explain` offline: transcript EN/VI cho P1–P4 + giải thích EN/VI cho P3–P7; `explanationStatus` + approve ở admin; UI reveal theo yêu cầu và toggle ngôn ngữ | T01 có transcript/giải thích reviewed; user chỉ thấy sau khi bấm; verify Android + Web | Prompt/validation song ngữ |
-| **M8 Mở rộng** | `generate`, Thống kê (fl_chart), Câu sai, dark mode, `recut` | — | Prompt engineering |
+| **M8 Mở rộng** | `generate`, Thống kê (fl_chart), Câu sai, dark mode, `recut`, Android APK update check (§8.6) | — | Prompt engineering |
 | **M9 Tối ưu Firestore reads** | Fix 4 điểm amplification ở §16 — **nên làm trước khi import đủ 10 đề / có user thật** | Practice start ≤ ~15 reads; mở chọn đề ~1 read; re-import pass không đổi gì ≈ 0 writes | Firestore billing, query design |
 
 M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
