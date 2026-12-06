@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/login_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/leaderboard/leaderboard_screen.dart';
 import '../../features/practice/practice_screen.dart';
 import '../../features/practice/result_screen.dart';
 import '../firebase/providers.dart';
@@ -62,6 +63,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/result', builder: (_, _) => const ResultScreen()),
+      GoRoute(
+        path: '/leaderboard/:testId/:section',
+        builder: (_, state) => LeaderboardScreen(
+          testId: state.pathParameters['testId']!,
+          section:
+              ExamSection.values.asNameMap()[state.pathParameters['section']] ??
+              ExamSection.listening,
+        ),
+      ),
     ],
   );
 });

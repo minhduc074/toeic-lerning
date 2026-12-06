@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/firebase/providers.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
+import '../../core/models/question_stats.dart';
 import '../../core/theme/app_theme.dart';
 import 'session_controller.dart';
 
@@ -39,6 +41,13 @@ class ResultScreen extends ConsumerWidget {
       0,
       (sum, outcome) => sum + outcome.wrongQuestionKeys.length,
     );
+    final statKeys = [
+      for (final g in s.groups)
+        for (final q in g.questions) questionStatKey(g.id, q.no),
+    ];
+    final stats =
+        ref.watch(questionStatsProvider(statKeys.join(','))).value ??
+        const <String, QuestionStat>{};
     final title = s.isExam
         ? 'Kết quả ${s.section!.label} · ${examTestShortLabel(s.testId)}'
         : 'Kết quả Part ${s.part}';
@@ -117,6 +126,7 @@ class ResultScreen extends ConsumerWidget {
                       _QuestionChip(
                         qno: q.no,
                         ok: s.answerOf(g.id, q.no) == q.answer,
+                        band: stats[questionStatKey(g.id, q.no)]?.band,
                         onTap: () {
                           ctrl.goTo(i);
                           context.push('/review/${s.part}');
@@ -125,6 +135,16 @@ class ResultScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 24),
+              if (s.isExam) ...[
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.leaderboard_outlined),
+                  label: const Text('Bảng xếp hạng'),
+                  onPressed: () => context.push(
+                    '/leaderboard/${s.testId}/${s.section!.name}',
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton.icon(
                 icon: const Icon(Icons.visibility_outlined),
                 label: const Text('Xem lại'),
@@ -184,19 +204,28 @@ class _QuestionChip extends StatelessWidget {
   const _QuestionChip({
     required this.qno,
     required this.ok,
+    required this.band,
     required this.onTap,
   });
 
   final int qno;
   final bool ok;
+  final DifficultyBand? band;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final color = ok ? tokens.correct : tokens.wrong;
+    final bandColor = switch (band) {
+      DifficultyBand.easy => tokens.correct,
+      DifficultyBand.medium => tokens.reading,
+      DifficultyBand.hard => tokens.wrong,
+      null => null,
+    };
+    final bandText = band == null ? '' : ' · độ khó: ${band!.label}';
     return Tooltip(
-      message: ok ? 'Câu $qno đúng' : 'Câu $qno sai',
+      message: (ok ? 'Câu $qno đúng' : 'Câu $qno sai') + bandText,
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
@@ -208,12 +237,25 @@ class _QuestionChip extends StatelessWidget {
             border: Border.all(color: color),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Row(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(ok ? Icons.check : Icons.close, size: 16, color: color),
-              const SizedBox(width: 2),
-              Text('$qno', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(ok ? Icons.check : Icons.close, size: 16, color: color),
+                  const SizedBox(width: 2),
+                  Text(
+                    '$qno',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+              if (bandColor != null)
+                Text(
+                  band!.label,
+                  style: TextStyle(fontSize: 10, color: bandColor),
+                ),
             ],
           ),
         ),

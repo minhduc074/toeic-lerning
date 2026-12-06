@@ -34,6 +34,47 @@ service cloud.firestore {
       allow read, update: if isAdmin();
     }
 
+    // Exam leaderboard: one best entry per user per (testId, section).
+    // Scores are computed on the client, so only shape is validated here.
+    match /examLeaderboards/{board}/entries/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(uid)
+        && request.resource.data.total == 100
+        && request.resource.data.correct is int
+        && request.resource.data.correct >= 0
+        && request.resource.data.correct <= request.resource.data.total
+        && request.resource.data.durationSec is int
+        && request.resource.data.anonymous is bool;
+      allow delete: if false;
+    }
+
+    // Per-question first-attempt statistics (difficulty). Aggregates are
+    // readable by every learner; each user counts once via a marker doc.
+    match /questionStats/{key} {
+      function validStat(d) {
+        return d.keys().hasOnly(['attempts', 'correct', 'updatedAt'])
+          && d.attempts is int && d.correct is int
+          && d.correct >= 0 && d.correct <= d.attempts;
+      }
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && validStat(request.resource.data)
+        && request.resource.data.attempts == 1;
+      allow update: if isSignedIn()
+        && validStat(request.resource.data)
+        && request.resource.data.attempts == resource.data.attempts + 1
+        && request.resource.data.correct >= resource.data.correct;
+      allow delete: if false;
+
+      match /answers/{uid} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['correct', 'at'])
+          && request.resource.data.correct is bool;
+        allow update, delete: if false;
+      }
+    }
+
     // User profile + progress + sessions: owner only.
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();

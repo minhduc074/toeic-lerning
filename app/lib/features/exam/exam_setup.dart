@@ -123,6 +123,7 @@ class _ExamSetupSheet extends ConsumerWidget {
                           section: section,
                           accent: accent,
                           onTap: () => _start(context, ref, test),
+                          onLeaderboard: () => _openLeaderboard(context, test),
                         ),
                     ],
                   );
@@ -173,6 +174,12 @@ class _ExamSetupSheet extends ConsumerWidget {
     Navigator.of(context).pop();
     router.push('/practice/${section.parts.first}');
   }
+
+  void _openLeaderboard(BuildContext context, ExamTestInfo test) {
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.push('/leaderboard/${test.testId}/${section.name}');
+  }
 }
 
 class _ExamTile extends StatelessWidget {
@@ -181,12 +188,14 @@ class _ExamTile extends StatelessWidget {
     required this.section,
     required this.accent,
     required this.onTap,
+    required this.onLeaderboard,
   });
 
   final ExamTestInfo test;
   final ExamSection section;
   final Color accent;
   final VoidCallback onTap;
+  final VoidCallback onLeaderboard;
 
   @override
   Widget build(BuildContext context) {
@@ -217,9 +226,19 @@ class _ExamTile extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         subtitle: Text(subtitle),
-        trailing: Icon(
-          complete ? Icons.check_circle : Icons.warning_amber_outlined,
-          color: complete ? tokens.correct : tokens.reading,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Bảng xếp hạng',
+              icon: const Icon(Icons.leaderboard_outlined),
+              onPressed: onLeaderboard,
+            ),
+            Icon(
+              complete ? Icons.check_circle : Icons.warning_amber_outlined,
+              color: complete ? tokens.correct : tokens.reading,
+            ),
+          ],
         ),
         onTap: onTap,
       ),

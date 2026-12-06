@@ -125,7 +125,7 @@ meta/appConfig                           # cấu hình client nhỏ, đọc khi 
 
 users/{uid}
   displayName, photoUrl
-  settings: { playbackSpeed, explanationLang: "vi"|"en", theme: "system"|"light"|"dark" }
+  settings: { playbackSpeed, explanationLang: "vi"|"en", theme: "system"|"light"|"dark", showOnLeaderboard: true }
   stats: { byPart: { "1": { answered, correct }, ... }, streak, lastActiveDate }
 
 users/{uid}/partProgress/{part}
@@ -140,6 +140,15 @@ users/{uid}/sessions/{sessionId}
 
 reports/{id}                             # báo câu sai/lỗi
   groupId, questionNo, message, uid, status: "open"|"resolved", createdAt
+
+examLeaderboards/{testId}_{section}/entries/{uid}   # bảng xếp hạng làm theo đề (chỉ phiên đủ 100 câu)
+  correct, total, durationSec, sessionId, anonymous, displayName?, photoUrl?, updatedAt
+  # 1 entry/user/board = bài tốt nhất (correct desc, durationSec asc). Điểm tính ở client.
+  # anonymous=true → displayName/photoUrl bị xoá khỏi doc (toggle ở màn xếp hạng).
+
+questionStats/{groupId}#{no}             # độ khó: aggregate lần trả lời ĐẦU của mỗi user
+  attempts, correct, updatedAt           # hệ số chỉ hiện khi attempts >= 3
+  answers/{uid}: { correct, at }         # marker để mỗi user chỉ được đếm 1 lần
 ```
 
 ### 5.2 Storage

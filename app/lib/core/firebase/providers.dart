@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_repository.dart';
 import 'group_repository.dart';
 import '../models/app_user.dart';
+import '../models/question_stats.dart';
+import 'leaderboard_repository.dart';
 import 'progress_repository.dart';
+import 'question_stats_repository.dart';
 import 'report_repository.dart';
 import 'user_repository.dart';
 
@@ -49,6 +52,22 @@ final progressRepositoryProvider = Provider<ProgressRepository>(
 final reportRepositoryProvider = Provider<ReportRepository>(
   (ref) => ReportRepository(ref.watch(firestoreProvider)),
 );
+
+final leaderboardRepositoryProvider = Provider<LeaderboardRepository>(
+  (ref) => LeaderboardRepository(ref.watch(firestoreProvider)),
+);
+
+final questionStatsRepositoryProvider = Provider<QuestionStatsRepository>(
+  (ref) => QuestionStatsRepository(ref.watch(firestoreProvider)),
+);
+
+/// Difficulty stats for the given `groupId#no` keys. [keys] is a comma-joined
+/// list so the family argument stays a plain String.
+final questionStatsProvider = FutureProvider.autoDispose
+    .family<Map<String, QuestionStat>, String>((ref, keys) {
+      if (keys.isEmpty) return const {};
+      return ref.watch(questionStatsRepositoryProvider).byKeys(keys.split(','));
+    });
 
 /// Live `users/{uid}` doc of the signed-in user (null when signed out).
 final appUserProvider = StreamProvider<AppUser?>((ref) {

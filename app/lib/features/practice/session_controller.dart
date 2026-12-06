@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase/providers.dart';
 import '../../core/models/exam.dart';
+import '../../core/models/leaderboard.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
+import '../../core/models/question_stats.dart';
 import 'media_cache.dart';
 import 'session_store.dart';
 
@@ -154,9 +156,7 @@ class PracticeState {
       if (unseen.length >= count) {
         return (pickedIds: unseen.take(count).toList(), resetSeen: false);
       }
-      final seen = shuffled(
-        allIds.where(progress.seenGroupIds.contains),
-      );
+      final seen = shuffled(allIds.where(progress.seenGroupIds.contains));
       return (
         pickedIds: [...unseen, ...seen].take(count).toList(),
         resetSeen: true,
@@ -182,7 +182,10 @@ class PracticeState {
     random: random,
   );
   return (
-    picked: [for (final id in r.pickedIds) if (byId[id] case final g?) g],
+    picked: [
+      for (final id in r.pickedIds)
+        if (byId[id] case final g?) g,
+    ],
     resetSeen: r.resetSeen,
   );
 }
@@ -476,27 +479,28 @@ class SessionController extends Notifier<PracticeState?> {
       groupIndex: 0,
     );
 
+    final uid = ref.read(authStateProvider).value!.uid;
+    final session = PracticeSession(
+      id: s.sessionId,
+      part: s.part,
+      mode: s.mode,
+      source: s.source,
+      section: s.section?.name,
+      testId: s.testId,
+      parts: partIds,
+      groupIds: [for (final g in s.groups) g.id],
+      answers: s.answers,
+      correct: correct,
+      total: total,
+      durationSec: duration,
+      startedAt: s.startedAt,
+    );
     try {
-      final uid = ref.read(authStateProvider).value!.uid;
       await ref
           .read(progressRepositoryProvider)
           .saveSession(
             uid: uid,
-            session: PracticeSession(
-              id: s.sessionId,
-              part: s.part,
-              mode: s.mode,
-              source: s.source,
-              section: s.section?.name,
-              testId: s.testId,
-              parts: partIds,
-              groupIds: [for (final g in s.groups) g.id],
-              answers: s.answers,
-              correct: correct,
-              total: total,
-              durationSec: duration,
-              startedAt: s.startedAt,
-            ),
+            session: session,
             outcomes: outcomes,
             resetSeen: s.resetSeen,
           );
@@ -504,7 +508,53 @@ class SessionController extends Notifier<PracticeState?> {
     } catch (_) {
       // persistence failure must not block the result screen
       state = state?.copyWith(saveFailed: true);
+      return;
     }
+    await _recordExtras(uid, session, s.groups, s.answers);
+  }
+
+  /// Leaderboard entry and difficulty counters. Best effort: failures here
+  /// must not flag the session as unsaved or block the result screen.
+  Future<void> _recordExtras(
+    String uid,
+    PracticeSession session,
+    List<QuestionGroup> groups,
+    Map<String, String> answers,
+  ) async {
+    if (isRankableSession(session)) {
+      try {
+        final profile = ref.read(appUserProvider).value;
+        final user = ref.read(authStateProvider).value;
+        final showName = profile?.settings.showOnLeaderboard ?? true;
+        final section = ExamSection.values.byName(session.section!);
+        await ref
+            .read(leaderboardRepositoryProvider)
+            .submit(
+              uid: uid,
+              board: leaderboardBoardId(session.testId!, section),
+              entry: LeaderboardEntry(
+                uid: uid,
+                correct: session.correct,
+                total: session.total,
+                durationSec: session.durationSec,
+                sessionId: session.id,
+                anonymous: !showName,
+                displayName: showName
+                    ? (profile?.displayName ?? user?.displayName)
+                    : null,
+                photoUrl: showName
+                    ? (profile?.photoUrl ?? user?.photoURL)
+                    : null,
+              ),
+            );
+      } catch (_) {}
+    }
+    try {
+      await ref
+          .read(questionStatsRepositoryProvider)
+          .record(uid: uid, attempts: firstAttempts(groups, answers));
+    } catch (_) {}
+    ref.invalidate(questionStatsProvider);
   }
 
   /// Drop the session (quit / leave result). Also forgets the resume snapshot.

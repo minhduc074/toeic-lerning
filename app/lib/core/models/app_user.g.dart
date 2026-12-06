@@ -18,6 +18,7 @@ _UserSettings _$UserSettingsFromJson(Map<String, dynamic> json) =>
       theme:
           $enumDecodeNullable(_$AppThemeModeEnumMap, json['theme']) ??
           AppThemeMode.system,
+      showOnLeaderboard: json['showOnLeaderboard'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$UserSettingsToJson(_UserSettings instance) =>
@@ -25,6 +26,7 @@ Map<String, dynamic> _$UserSettingsToJson(_UserSettings instance) =>
       'playbackSpeed': instance.playbackSpeed,
       'explanationLang': _$ExplanationLangEnumMap[instance.explanationLang]!,
       'theme': _$AppThemeModeEnumMap[instance.theme]!,
+      'showOnLeaderboard': instance.showOnLeaderboard,
     };
 
 const _$ExplanationLangEnumMap = {

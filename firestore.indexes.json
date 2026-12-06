@@ -46,6 +46,15 @@
   //     ]
   //   },
   // ]
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "entries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "correct", "order": "DESCENDING" },
+        { "fieldPath": "durationSec", "order": "ASCENDING" }
+      ]
+    }
+  ],
   "fieldOverrides": []
 }

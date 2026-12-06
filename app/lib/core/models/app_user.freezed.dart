@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UserSettings {
 
- double get playbackSpeed; ExplanationLang get explanationLang; AppThemeMode get theme;
+ double get playbackSpeed; ExplanationLang get explanationLang; AppThemeMode get theme;/// Off → exam leaderboard entries show as anonymous.
+ bool get showOnLeaderboard;
 /// Create a copy of UserSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +31,20 @@ $UserSettingsCopyWith<UserSettings> get copyWith => _$UserSettingsCopyWithImpl<U
 @override
 bool operator ==(Object other) {
   final _this = this as UserSettings;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserSettings&&(identical(other.playbackSpeed, _this.playbackSpeed) || other.playbackSpeed == _this.playbackSpeed)&&(identical(other.explanationLang, _this.explanationLang) || other.explanationLang == _this.explanationLang)&&(identical(other.theme, _this.theme) || other.theme == _this.theme));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserSettings&&(identical(other.playbackSpeed, _this.playbackSpeed) || other.playbackSpeed == _this.playbackSpeed)&&(identical(other.explanationLang, _this.explanationLang) || other.explanationLang == _this.explanationLang)&&(identical(other.theme, _this.theme) || other.theme == _this.theme)&&(identical(other.showOnLeaderboard, _this.showOnLeaderboard) || other.showOnLeaderboard == _this.showOnLeaderboard));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as UserSettings;
-  return Object.hash(runtimeType,_this.playbackSpeed,_this.explanationLang,_this.theme);
+  return Object.hash(runtimeType,_this.playbackSpeed,_this.explanationLang,_this.theme,_this.showOnLeaderboard);
 }
 
 @override
 String toString() {
   final _this = this as UserSettings;
-  return 'UserSettings(playbackSpeed: ${_this.playbackSpeed}, explanationLang: ${_this.explanationLang}, theme: ${_this.theme})';
+  return 'UserSettings(playbackSpeed: ${_this.playbackSpeed}, explanationLang: ${_this.explanationLang}, theme: ${_this.theme}, showOnLeaderboard: ${_this.showOnLeaderboard})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $UserSettingsCopyWith<$Res>  {
   factory $UserSettingsCopyWith(UserSettings value, $Res Function(UserSettings) _then) = _$UserSettingsCopyWithImpl;
 @useResult
 $Res call({
- double playbackSpeed, ExplanationLang explanationLang, AppThemeMode theme
+ double playbackSpeed, ExplanationLang explanationLang, AppThemeMode theme, bool showOnLeaderboard
 });
 
 
@@ -71,12 +72,13 @@ class _$UserSettingsCopyWithImpl<$Res>
 
 /// Create a copy of UserSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? playbackSpeed = null,Object? explanationLang = null,Object? theme = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? playbackSpeed = null,Object? explanationLang = null,Object? theme = null,Object? showOnLeaderboard = null,}) {
   return _then(UserSettings(
 playbackSpeed: null == playbackSpeed ? _self.playbackSpeed : playbackSpeed // ignore: cast_nullable_to_non_nullable
 as double,explanationLang: null == explanationLang ? _self.explanationLang : explanationLang // ignore: cast_nullable_to_non_nullable
 as ExplanationLang,theme: null == theme ? _self.theme : theme // ignore: cast_nullable_to_non_nullable
-as AppThemeMode,
+as AppThemeMode,showOnLeaderboard: null == showOnLeaderboard ? _self.showOnLeaderboard : showOnLeaderboard // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -161,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double playbackSpeed,  ExplanationLang explanationLang,  AppThemeMode theme)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double playbackSpeed,  ExplanationLang explanationLang,  AppThemeMode theme,  bool showOnLeaderboard)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UserSettings() when $default != null:
-return $default(_that.playbackSpeed,_that.explanationLang,_that.theme);case _:
+return $default(_that.playbackSpeed,_that.explanationLang,_that.theme,_that.showOnLeaderboard);case _:
   return orElse();
 
 }
@@ -182,10 +184,10 @@ return $default(_that.playbackSpeed,_that.explanationLang,_that.theme);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double playbackSpeed,  ExplanationLang explanationLang,  AppThemeMode theme)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double playbackSpeed,  ExplanationLang explanationLang,  AppThemeMode theme,  bool showOnLeaderboard)  $default,) {final _that = this;
 switch (_that) {
 case _UserSettings():
-return $default(_that.playbackSpeed,_that.explanationLang,_that.theme);case _:
+return $default(_that.playbackSpeed,_that.explanationLang,_that.theme,_that.showOnLeaderboard);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +204,10 @@ return $default(_that.playbackSpeed,_that.explanationLang,_that.theme);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double playbackSpeed,  ExplanationLang explanationLang,  AppThemeMode theme)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double playbackSpeed,  ExplanationLang explanationLang,  AppThemeMode theme,  bool showOnLeaderboard)?  $default,) {final _that = this;
 switch (_that) {
 case _UserSettings() when $default != null:
-return $default(_that.playbackSpeed,_that.explanationLang,_that.theme);case _:
+return $default(_that.playbackSpeed,_that.explanationLang,_that.theme,_that.showOnLeaderboard);case _:
   return null;
 
 }
@@ -217,12 +219,14 @@ return $default(_that.playbackSpeed,_that.explanationLang,_that.theme);case _:
 @JsonSerializable()
 
 class _UserSettings implements UserSettings {
-  const _UserSettings({this.playbackSpeed = 1.0, this.explanationLang = ExplanationLang.vi, this.theme = AppThemeMode.system});
+  const _UserSettings({this.playbackSpeed = 1.0, this.explanationLang = ExplanationLang.vi, this.theme = AppThemeMode.system, this.showOnLeaderboard = true});
   factory _UserSettings.fromJson(Map<String, dynamic> json) => _$UserSettingsFromJson(json);
 
 @override@JsonKey() final  double playbackSpeed;
 @override@JsonKey() final  ExplanationLang explanationLang;
 @override@JsonKey() final  AppThemeMode theme;
+/// Off → exam leaderboard entries show as anonymous.
+@override@JsonKey() final  bool showOnLeaderboard;
 
 /// Create a copy of UserSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -237,18 +241,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserSettings&&(identical(other.playbackSpeed, playbackSpeed) || other.playbackSpeed == playbackSpeed)&&(identical(other.explanationLang, explanationLang) || other.explanationLang == explanationLang)&&(identical(other.theme, theme) || other.theme == theme));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserSettings&&(identical(other.playbackSpeed, playbackSpeed) || other.playbackSpeed == playbackSpeed)&&(identical(other.explanationLang, explanationLang) || other.explanationLang == explanationLang)&&(identical(other.theme, theme) || other.theme == theme)&&(identical(other.showOnLeaderboard, showOnLeaderboard) || other.showOnLeaderboard == showOnLeaderboard));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,playbackSpeed,explanationLang,theme);
+    return Object.hash(runtimeType,playbackSpeed,explanationLang,theme,showOnLeaderboard);
 }
 
 @override
 String toString() {
-    return 'UserSettings(playbackSpeed: $playbackSpeed, explanationLang: $explanationLang, theme: $theme)';
+    return 'UserSettings(playbackSpeed: $playbackSpeed, explanationLang: $explanationLang, theme: $theme, showOnLeaderboard: $showOnLeaderboard)';
 }
 
 
@@ -259,7 +263,7 @@ abstract mixin class _$UserSettingsCopyWith<$Res> implements $UserSettingsCopyWi
   factory _$UserSettingsCopyWith(_UserSettings value, $Res Function(_UserSettings) _then) = __$UserSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- double playbackSpeed, ExplanationLang explanationLang, AppThemeMode theme
+ double playbackSpeed, ExplanationLang explanationLang, AppThemeMode theme, bool showOnLeaderboard
 });
 
 
@@ -276,12 +280,13 @@ class __$UserSettingsCopyWithImpl<$Res>
 
 /// Create a copy of UserSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? playbackSpeed = null,Object? explanationLang = null,Object? theme = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? playbackSpeed = null,Object? explanationLang = null,Object? theme = null,Object? showOnLeaderboard = null,}) {
   return _then(_UserSettings(
 playbackSpeed: null == playbackSpeed ? _self.playbackSpeed : playbackSpeed // ignore: cast_nullable_to_non_nullable
 as double,explanationLang: null == explanationLang ? _self.explanationLang : explanationLang // ignore: cast_nullable_to_non_nullable
 as ExplanationLang,theme: null == theme ? _self.theme : theme // ignore: cast_nullable_to_non_nullable
-as AppThemeMode,
+as AppThemeMode,showOnLeaderboard: null == showOnLeaderboard ? _self.showOnLeaderboard : showOnLeaderboard // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

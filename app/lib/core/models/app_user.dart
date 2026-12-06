@@ -17,6 +17,9 @@ abstract class UserSettings with _$UserSettings {
     @Default(1.0) double playbackSpeed,
     @Default(ExplanationLang.vi) ExplanationLang explanationLang,
     @Default(AppThemeMode.system) AppThemeMode theme,
+
+    /// Off → exam leaderboard entries show as anonymous.
+    @Default(true) bool showOnLeaderboard,
   }) = _UserSettings;
 
   factory UserSettings.fromJson(Map<String, dynamic> json) =>
