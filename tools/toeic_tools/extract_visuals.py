@@ -246,27 +246,53 @@ def _reading_lines(page: int) -> dict | None:
     return _load_json(fp) if fp.exists() else None
 
 
-def _passage_crop_box(data: dict, qs: int, qe: int) -> list[float] | None:
-    """Return normalized crop box for a single-page P7 passage."""
+def _question_boundary(data: dict, qs: int) -> float | None:
+    """Top y of the first question-numeral line numbered >= qs, or None.
+
+    Using >= qs (not == qs) keeps the boundary correct even when the OCR line
+    for the group's first question numeral is missing or fused.
+    """
+    top = None
+    for ln in data.get("lines", []):
+        text = " ".join(ln.get("text", "").split())
+        qm = QUESTION_RE.match(text)
+        if qm and int(qm.group(1)) >= qs:
+            top = ln["box"][1] if top is None else min(top, ln["box"][1])
+    return top
+
+
+def _body_x_bounds(body: list) -> tuple[float, float]:
+    return min(b[0] for b in body), max(b[2] for b in body)
+
+
+def _passage_crop_box(data: dict, qs: int, qe: int) -> tuple[list[float] | None, bool, bool]:
+    """Return (normalized crop box, bottom_is_fallback, spill_suspect).
+
+    The crop starts just above the 'Questions N-M refer...' header so every
+    image opens with the same header line as the printed test.
+    bottom_is_fallback is true when no question numerals appear on the passage
+    page, meaning the passage may continue onto the next page. spill_suspect
+    is true when body text also reaches the fallback bottom cutoff.
+    """
+    header_top = None
     header_bottom = None
-    first_q_top = None
     for ln in data.get("lines", []):
         text = " ".join(ln.get("text", "").split())
         hm = HEADER_RE.match(text)
         if hm and int(hm.group(1)) == qs and int(hm.group(2)) == qe:
+            header_top = ln["box"][1]
             header_bottom = ln["box"][3]
-        qm = QUESTION_RE.match(text)
-        if qm and int(qm.group(1)) == qs:
-            first_q_top = ln["box"][1] if first_q_top is None else min(first_q_top, ln["box"][1])
     if header_bottom is None:
-        return None
+        return None, False, False
+    first_q_top = _question_boundary(data, qs)
     # Some single-passage pages (notably long chat discussions) contain no
     # questions at all; questions start on the next page. In that case use the
     # printable area above the footer as the lower boundary.
+    bottom_is_fallback = first_q_top is None
     if first_q_top is None:
         first_q_top = data["h"] * 0.92
     if first_q_top <= header_bottom + 80:
-        return None
+        return None, False, False
     body = []
     for ln in data.get("lines", []):
         box = ln.get("box")
@@ -279,25 +305,78 @@ def _passage_crop_box(data: dict, qs: int, qe: int) -> list[float] | None:
                 continue
             body.append(box)
     if len(body) < 2:
-        return None
-    x0 = min(b[0] for b in body)
-    y0 = min(b[1] for b in body)
-    x1 = max(b[2] for b in body)
+        return None, False, False
+    x0, x1 = _body_x_bounds(body)
+    # The refer-header can be wider than a narrow (centered) passage column;
+    # without merging its x extent the header text is clipped at the crop edge.
+    hx0, hx1 = None, None
+    for ln in data.get("lines", []):
+        text = " ".join(ln.get("text", "").split())
+        hm = HEADER_RE.match(text)
+        if hm and int(hm.group(1)) == qs and int(hm.group(2)) == qe:
+            hx0, hx1 = ln["box"][0], ln["box"][2]
+            break
+    if hx0 is not None:
+        x0, x1 = min(x0, hx0), max(x1, hx1)
     y1 = max(b[3] for b in body)
     w, h = data["w"], data["h"]
-    # OCR text usually sits inside borders/phone frames. Generous padding is
+    # OCR text usually sits inside borders/phone frames. Generous x padding is
     # preferable to clipping the visual artifact; extra whitespace is harmless.
+    # The bottom pad covers frame borders below the last text line but must
+    # never reach into the first question line.
     pad_x = w * 0.095
-    pad_y = h * 0.050
+    y_top = max(0.0, (header_top - h * 0.008) / h)
+    y_bot = min(1.0, (y1 + h * 0.025) / h, (first_q_top - 4) / h)
+    spill = bottom_is_fallback and y1 > first_q_top - h * 0.02
+    return [max(0.0, (x0 - pad_x) / w), y_top,
+            min(1.0, (x1 + pad_x) / w), y_bot], bottom_is_fallback, spill
+
+
+def _continuation_crop_box(data: dict, qs: int, qe: int) -> list[float] | None:
+    """Crop box for passage text spilled onto the top of the questions page.
+
+    Spilled passage lines sit above the first question numeral of the group.
+    The scan also stops at a 'Questions N-M refer' header for a different
+    range, because when nothing spilled the next page opens with the next
+    group's header + passage, which must not be mistaken for a continuation.
+    """
+    cutoff = _question_boundary(data, qs)
+    for ln in data.get("lines", []):
+        text = " ".join(ln.get("text", "").split())
+        hm = HEADER_RE.match(text)
+        if hm and not (int(hm.group(1)) == qs and int(hm.group(2)) == qe):
+            cutoff = ln["box"][1] if cutoff is None else min(cutoff, ln["box"][1])
+    if cutoff is None:
+        return None
+    body = []
+    for ln in data.get("lines", []):
+        box = ln.get("box")
+        text = " ".join(ln.get("text", "").split())
+        if not box or not text:
+            continue
+        if box[3] < cutoff - 8:
+            if re.search(r"GO ON TO THE NEXT PAGE|^TEST\s+\d+", text, re.I):
+                continue
+            body.append(box)
+    if len(body) < 2:
+        return None
+    x0, x1 = _body_x_bounds(body)
+    y0 = min(b[1] for b in body)
+    y1 = max(b[3] for b in body)
+    w, h = data["w"], data["h"]
+    pad_x = w * 0.095
+    pad_y = h * 0.025
     return [max(0.0, (x0 - pad_x) / w), max(0.0, (y0 - pad_y) / h),
-            min(1.0, (x1 + pad_x) / w), min(1.0, (y1 + pad_y) / h)]
+            min(1.0, (x1 + pad_x) / w), min(1.0, min((y1 + pad_y) / h, (cutoff - 4) / h))]
 
 
 def extract_p7_passages(test: int) -> dict[str, list[str]]:
-    """Crop single-page visual P7 passages and return manifest entries.
+    """Crop single-page P7 passages and return manifest entries.
 
-    Multi-passage sets (q176-200) often span columns/pages and are left to a
-    later placement-aware extractor; most of those are email/article text.
+    Covers single passages (q147-175) of every type plus double-passage sets
+    (q176-200), which in this book are printed as two stacked passages on one
+    page with questions on the following page. Passages spanning a page break
+    are flagged with a spill warning for manual review.
     """
     fp = EXTRACT2 / f"read_t{test:02d}.json"
     if not fp.exists():
@@ -312,9 +391,7 @@ def extract_p7_passages(test: int) -> dict[str, list[str]]:
             if not m:
                 continue
             qs, qe = int(m.group(1)), int(m.group(2))
-            if not (147 <= qs <= 175):
-                continue
-            if str(pa.get("type", "other")).lower() not in VISUAL_P7_TYPES:
+            if not (147 <= qs <= 200):
                 continue
             page = pa.get("page")
             if not isinstance(page, int) or not (0 <= page < doc.page_count):
@@ -322,19 +399,34 @@ def extract_p7_passages(test: int) -> dict[str, list[str]]:
             lines = _reading_lines(page)
             if not lines:
                 continue
-            box = _passage_crop_box(lines, qs, qe)
+            box, fallback, spill = _passage_crop_box(lines, qs, qe)
             if not box:
                 print(f"warn: t{test:02d} p{page}: cannot derive P7 crop for {ref}")
                 continue
-            rel = f"p7/q{qs:03d}-{qe:03d}-passage-v1.png"
-            out = crop_root / rel
-            clip = _clip_from_norm(box, doc[page].rect, pad_x=0.0, pad_y=0.0)
-            _save_clip(doc[page], clip, out)
             gid = f"t{test:02d}-p7-q{qs:03d}-{qe:03d}"
             manifest.setdefault(gid, [])
+            rel = f"p7/q{qs:03d}-{qe:03d}-passage-v2.png"
+            clip = _clip_from_norm(box, doc[page].rect, pad_x=0.0, pad_y=0.0)
+            _save_clip(doc[page], clip, crop_root / rel)
             path = f"images/t{test:02d}/{rel}"
             if path not in manifest[gid]:
                 manifest[gid].append(path)
+            # Passages can spill onto the top of the following (questions)
+            # page — but only when the passage page itself holds no questions
+            # (otherwise the passage demonstrably ended before them). Checking
+            # only then avoids mistaking trailing options of a previous group
+            # for spill text.
+            cont_lines = _reading_lines(page + 1) if fallback else None
+            cont_box = _continuation_crop_box(cont_lines, qs, qe) if cont_lines else None
+            if cont_box and page + 1 < doc.page_count:
+                rel2 = f"p7/q{qs:03d}-{qe:03d}-passage2-v2.png"
+                clip2 = _clip_from_norm(cont_box, doc[page + 1].rect, pad_x=0.0, pad_y=0.0)
+                _save_clip(doc[page + 1], clip2, crop_root / rel2)
+                path2 = f"images/t{test:02d}/{rel2}"
+                if path2 not in manifest[gid]:
+                    manifest[gid].append(path2)
+            elif spill:
+                print(f"warn: t{test:02d} p{page}: {ref} reaches bottom cutoff but no continuation found — check manually")
     return manifest
 
 

@@ -93,23 +93,28 @@ class _GroupViewState extends ConsumerState<GroupView> {
     }
 
     final qnos = [for (final q in group.questions) q.no];
+    // P7 passages ship scan crops of the printed page; when those images are
+    // present the text rendering duplicates the same content, so show images
+    // only. The text stays in Firestore for explanations and search.
+    final hideTextPassages = group.part == 7 && group.imagePaths.isNotEmpty;
     final passages = [
-      for (final p in group.passages)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: group.part == 6
-              ? PassageCard(
-                  passage: p,
-                  qnos: qnos,
-                  blank: (qno) => BlankChip(
-                    group: group,
-                    qno: qno,
-                    review: review,
-                    onTap: () => _scrollTo(qno),
-                  ),
-                )
-              : PassageCard(passage: p),
-        ),
+      if (!hideTextPassages)
+        for (final p in group.passages)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: group.part == 6
+                ? PassageCard(
+                    passage: p,
+                    qnos: qnos,
+                    blank: (qno) => BlankChip(
+                      group: group,
+                      qno: qno,
+                      review: review,
+                      onTap: () => _scrollTo(qno),
+                    ),
+                  )
+                : PassageCard(passage: p),
+          ),
     ];
     final left = [...images, ...passages];
 
