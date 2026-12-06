@@ -176,12 +176,16 @@ class GroupDraft {
     required this.sourceKind,
     required this.audioPath,
     required this.transcript,
+    required this.transcriptVi,
     required this.testId,
     required this.qStart,
     required this.qEnd,
     required this.imagePaths,
     required this.passages,
     required this.questions,
+    required this.explanationStatus,
+    this.explanationModel,
+    this.explanationUpdatedAt,
     this.recut,
   });
 
@@ -196,12 +200,14 @@ class GroupDraft {
       sourceKind: SourceKind.generated,
       audioPath: TextEditingController(),
       transcript: TextEditingController(),
+      transcriptVi: TextEditingController(),
       testId: TextEditingController(),
       qStart: TextEditingController(),
       qEnd: TextEditingController(),
       imagePaths: [],
       passages: [],
       questions: [QuestionDraft(no: 1)],
+      explanationStatus: ExplanationStatus.none,
     );
   }
 
@@ -215,12 +221,16 @@ class GroupDraft {
       sourceKind: g.source?.kind ?? SourceKind.generated,
       audioPath: TextEditingController(text: g.audioPath ?? ''),
       transcript: TextEditingController(text: g.transcript ?? ''),
+      transcriptVi: TextEditingController(text: g.transcriptVi ?? ''),
       testId: TextEditingController(text: g.source?.testId ?? ''),
       qStart: TextEditingController(text: g.source?.qStart?.toString() ?? ''),
       qEnd: TextEditingController(text: g.source?.qEnd?.toString() ?? ''),
       imagePaths: [...g.imagePaths],
       passages: [for (final p in g.passages) PassageDraft.fromPassage(p)],
       questions: [for (final q in g.questions) QuestionDraft.fromQuestion(q)],
+      explanationStatus: g.explanationStatus,
+      explanationModel: g.explanationModel,
+      explanationUpdatedAt: g.explanationUpdatedAt,
       recut: g.recut == null ? null : Map<String, dynamic>.from(g.recut!),
     );
   }
@@ -233,16 +243,28 @@ class GroupDraft {
   SourceKind sourceKind;
   final TextEditingController audioPath;
   final TextEditingController transcript;
+  final TextEditingController transcriptVi;
   final TextEditingController testId;
   final TextEditingController qStart;
   final TextEditingController qEnd;
   final List<String> imagePaths;
   final List<PassageDraft> passages;
   final List<QuestionDraft> questions;
+  ExplanationStatus explanationStatus;
+  final String? explanationModel;
+  final DateTime? explanationUpdatedAt;
   final Map<String, dynamic>? recut;
 
   void attach(VoidCallback listener) {
-    for (final ctl in [id, audioPath, transcript, testId, qStart, qEnd]) {
+    for (final ctl in [
+      id,
+      audioPath,
+      transcript,
+      transcriptVi,
+      testId,
+      qStart,
+      qEnd,
+    ]) {
       ctl.addListener(listener);
     }
     for (final p in passages) {
@@ -271,6 +293,12 @@ class GroupDraft {
       transcript: transcript.text.trim().isEmpty
           ? null
           : transcript.text.trim(),
+      transcriptVi: transcriptVi.text.trim().isEmpty
+          ? null
+          : transcriptVi.text.trim(),
+      explanationStatus: explanationStatus,
+      explanationModel: explanationModel,
+      explanationUpdatedAt: explanationUpdatedAt,
       questions: builtQuestions,
       source: GroupSource(
         kind: sourceKind,
@@ -284,7 +312,15 @@ class GroupDraft {
   }
 
   void dispose() {
-    for (final ctl in [id, audioPath, transcript, testId, qStart, qEnd]) {
+    for (final ctl in [
+      id,
+      audioPath,
+      transcript,
+      transcriptVi,
+      testId,
+      qStart,
+      qEnd,
+    ]) {
       ctl.dispose();
     }
     for (final p in passages) {

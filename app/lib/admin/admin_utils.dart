@@ -33,6 +33,7 @@ String searchBlob(QuestionGroup group) {
   final b = StringBuffer()
     ..writeln(group.id)
     ..writeln(group.transcript ?? '')
+    ..writeln(group.transcriptVi ?? '')
     ..writeln(group.source?.testId ?? '');
   for (final p in group.passages) {
     b
@@ -54,6 +55,40 @@ String searchBlob(QuestionGroup group) {
     }
   }
   return b.toString().toLowerCase();
+}
+
+/// Whether this part uses a listening transcript (DESIGN §8.5).
+bool expectsTranscript(QuestionGroup group) => group.part <= 4;
+
+/// Whether this part expects per-question explanations. P1/P2 only require
+/// transcripts; P3–P7 have explanation content per question.
+bool expectsExplanation(QuestionGroup group) => group.part >= 3;
+
+bool missingTranscriptEn(QuestionGroup group) =>
+    expectsTranscript(group) && (group.transcript?.trim().isEmpty ?? true);
+
+bool missingTranscriptVi(QuestionGroup group) =>
+    expectsTranscript(group) && (group.transcriptVi?.trim().isEmpty ?? true);
+
+bool missingExplanationContent(QuestionGroup group) {
+  if (!expectsExplanation(group)) return false;
+  if (group.questions.isEmpty) return true;
+  return group.questions.any(
+    (q) =>
+        (q.explanation?.trim().isEmpty ?? true) ||
+        (q.explanationVi?.trim().isEmpty ?? true),
+  );
+}
+
+/// Any reviewable generated content in the group. `explanationStatus` gates
+/// both transcriptVi and per-question explanations in the learner app.
+bool hasExplanationReviewContent(QuestionGroup group) {
+  if (group.transcriptVi?.trim().isNotEmpty ?? false) return true;
+  return group.questions.any(
+    (q) =>
+        (q.explanation?.trim().isNotEmpty ?? false) ||
+        (q.explanationVi?.trim().isNotEmpty ?? false),
+  );
 }
 
 /// Content warnings shown in import review / editor. These are validation

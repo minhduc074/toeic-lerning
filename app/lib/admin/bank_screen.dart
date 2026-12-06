@@ -22,6 +22,8 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
   String? _test;
   int? _difficulty;
   SourceKind? _sourceKind;
+  ExplanationStatus? _explanationStatus;
+  String? _missingContent;
   final _selected = <String>{};
   bool _busy = false;
 
@@ -41,6 +43,19 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       if (_test != null && normalizedTestId(g) != _test) return false;
       if (_difficulty != null && g.difficulty != _difficulty) return false;
       if (_sourceKind != null && g.source?.kind != _sourceKind) return false;
+      if (_explanationStatus != null &&
+          g.explanationStatus != _explanationStatus) {
+        return false;
+      }
+      if (_missingContent == 'transcriptEn' && !missingTranscriptEn(g)) {
+        return false;
+      }
+      if (_missingContent == 'transcriptVi' && !missingTranscriptVi(g)) {
+        return false;
+      }
+      if (_missingContent == 'explanation' && !missingExplanationContent(g)) {
+        return false;
+      }
       if (tag.isNotEmpty &&
           !g.questions.any(
             (q) => q.tags.any((t) => t.toLowerCase().contains(tag)),
@@ -190,6 +205,45 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                               DropdownMenuItem(value: s, child: Text(s.name)),
                           ],
                           onChanged: (v) => setState(() => _status = v),
+                        ),
+                        _SmallDropdown<ExplanationStatus?>(
+                          label: 'Giải thích',
+                          value: _explanationStatus,
+                          width: 165,
+                          items: [
+                            const DropdownMenuItem(
+                              value: null,
+                              child: Text('Tất cả'),
+                            ),
+                            for (final s in ExplanationStatus.values)
+                              DropdownMenuItem(value: s, child: Text(s.name)),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _explanationStatus = v),
+                        ),
+                        _SmallDropdown<String?>(
+                          label: 'Nội dung thiếu',
+                          value: _missingContent,
+                          width: 185,
+                          items: const [
+                            DropdownMenuItem(
+                              value: null,
+                              child: Text('Không lọc'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'transcriptEn',
+                              child: Text('Thiếu transcript EN'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'transcriptVi',
+                              child: Text('Thiếu transcript VI'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'explanation',
+                              child: Text('Thiếu giải thích EN/VI'),
+                            ),
+                          ],
+                          onChanged: (v) => setState(() => _missingContent = v),
                         ),
                         _SmallDropdown<String?>(
                           label: 'Test',
@@ -413,6 +467,10 @@ class _GroupRow extends StatelessWidget {
                     children: [
                       PartChip(part: group.part),
                       StatusChip(status: group.status, dense: true),
+                      ExplanationStatusChip(
+                        status: group.explanationStatus,
+                        dense: true,
+                      ),
                       Text(
                         group.id,
                         style: Theme.of(context).textTheme.titleSmall,

@@ -8,6 +8,24 @@ import 'package:firebase_storage/firebase_storage.dart';
 import '../models/question_group.dart';
 import '../models/report.dart';
 
+/// Serialize a group for Firestore's merge write.
+///
+/// Firestore does not recursively call `toJson()` on nested freezed objects,
+/// so most of the payload goes through a JSON round-trip. Values which are
+/// already Firestore-native but not JSON-encodable are reinserted afterwards.
+Map<String, dynamic> serializeGroupForFirestore(QuestionGroup group) {
+  final jsonMap = Map<String, dynamic>.from(group.toJson());
+  final recut = jsonMap.remove('recut');
+  final explanationUpdatedAt = jsonMap.remove('explanationUpdatedAt');
+  final data = jsonDecode(jsonEncode(jsonMap)) as Map<String, dynamic>;
+  if (recut is Map<String, dynamic>) data['recut'] = recut;
+  if (explanationUpdatedAt != null) {
+    data['explanationUpdatedAt'] = explanationUpdatedAt;
+  }
+  data.remove('id');
+  return data;
+}
+
 /// Admin-only reads/writes for the question bank, reports and part indexes.
 ///
 /// Publishing never relies on a server-side trigger: every method that changes
@@ -130,19 +148,6 @@ class AdminRepository {
     return group.source?.kind == SourceKind.generated ? 'gen' : 'misc';
   }
 
-  Map<String, dynamic> _serializedGroup(QuestionGroup group) {
-    // Firestore does not recursively call toJson() on nested freezed objects;
-    // a JSON round-trip converts them to plain maps/lists first. `recut` is
-    // handled separately because its operational metadata can contain a
-    // Firestore Timestamp, which jsonEncode cannot serialize but Firestore can.
-    final jsonMap = Map<String, dynamic>.from(group.toJson());
-    final recut = jsonMap.remove('recut');
-    final data = jsonDecode(jsonEncode(jsonMap)) as Map<String, dynamic>;
-    if (recut is Map<String, dynamic>) data['recut'] = recut;
-    data.remove('id');
-    return data;
-  }
-
   Future<Set<String>> _readIndexIds(int part) async {
     final snap = await _partIndexRef(part).get();
     final raw = snap.data()?['groupIds'];
@@ -170,7 +175,7 @@ class AdminRepository {
     final wasPublished = before.data()?['status'] == 'published';
     final isPublished = group.status == GroupStatus.published;
 
-    final data = _serializedGroup(group);
+    final data = serializeGroupForFirestore(group);
     if (group.recut == null && before.data()?.containsKey('recut') == true) {
       data['recut'] = FieldValue.delete();
     }
@@ -305,6 +310,8 @@ class AdminRepository {
   Future<void> setExplanationStatus(String groupId, ExplanationStatus s) async {
     await _db.collection('questionGroups').doc(groupId).update({
       'explanationStatus': s.name,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': _uid,
     });
   }
 

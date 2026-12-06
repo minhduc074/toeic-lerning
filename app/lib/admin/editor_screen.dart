@@ -24,6 +24,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   GroupDraft? _draft;
   bool _dirty = false;
   bool _saving = false;
+  bool _statusBusy = false;
 
   @override
   void dispose() {
@@ -76,6 +77,58 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       _snack('Lưu thất bại: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _setExplanationStatus(ExplanationStatus target) async {
+    final draft = _draft;
+    if (draft == null ||
+        draft.isNew ||
+        _dirty ||
+        _statusBusy ||
+        target == draft.explanationStatus) {
+      return;
+    }
+    if (target == ExplanationStatus.draft) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Chuyển giải thích về draft?'),
+          content: const Text(
+            'Learner app sẽ ngừng hiện transcript VI và giải thích của group '
+            'này cho tới khi được duyệt lại.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Huỷ'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Chuyển về draft'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+
+    setState(() => _statusBusy = true);
+    try {
+      await ref
+          .read(adminRepositoryProvider)
+          .setExplanationStatus(draft.id.text.trim(), target);
+      if (!mounted) return;
+      setState(() => draft.explanationStatus = target);
+      _snack(
+        target == ExplanationStatus.reviewed
+            ? 'Đã duyệt transcript/giải thích'
+            : 'Đã chuyển transcript/giải thích về draft',
+      );
+    } catch (e) {
+      _snack('Đổi trạng thái duyệt thất bại: $e');
+    } finally {
+      if (mounted) setState(() => _statusBusy = false);
     }
   }
 
@@ -241,7 +294,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final previewGroup = draft.toGroup();
     final form = _EditorForm(
       draft: draft,
+      dirty: _dirty,
+      statusBusy: _statusBusy,
       onChanged: _changed,
+      onSetExplanationStatus: _setExplanationStatus,
       onPickAudio: _pickAudio,
       onPickImage: _pickImage,
       onAddPassage: _addPassage,
@@ -387,7 +443,10 @@ class _EditorHeader extends StatelessWidget {
 class _EditorForm extends StatelessWidget {
   const _EditorForm({
     required this.draft,
+    required this.dirty,
+    required this.statusBusy,
     required this.onChanged,
+    required this.onSetExplanationStatus,
     required this.onPickAudio,
     required this.onPickImage,
     required this.onAddPassage,
@@ -398,7 +457,10 @@ class _EditorForm extends StatelessWidget {
   });
 
   final GroupDraft draft;
+  final bool dirty;
+  final bool statusBusy;
   final VoidCallback onChanged;
+  final ValueChanged<ExplanationStatus> onSetExplanationStatus;
   final VoidCallback onPickAudio;
   final VoidCallback onPickImage;
   final VoidCallback onAddPassage;
@@ -428,6 +490,15 @@ class _EditorForm extends StatelessWidget {
         _Section(
           title: 'Metadata',
           child: _MetadataFields(draft: draft, onChanged: onChanged),
+        ),
+        _Section(
+          title: 'Duyệt transcript/giải thích',
+          child: _ExplanationReviewFields(
+            draft: draft,
+            dirty: dirty,
+            busy: statusBusy,
+            onSetStatus: onSetExplanationStatus,
+          ),
         ),
         _Section(
           title: 'Media',
@@ -644,6 +715,105 @@ class _MetadataFields extends StatelessWidget {
   }
 }
 
+class _ExplanationReviewFields extends StatelessWidget {
+  const _ExplanationReviewFields({
+    required this.draft,
+    required this.dirty,
+    required this.busy,
+    required this.onSetStatus,
+  });
+
+  final GroupDraft draft;
+  final bool dirty;
+  final bool busy;
+  final ValueChanged<ExplanationStatus> onSetStatus;
+
+  String _formatDateTime(DateTime value) {
+    final local = value.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} '
+        '${two(local.hour)}:${two(local.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final group = draft.toGroup();
+    final hasContent = hasExplanationReviewContent(group);
+    final canRemoteChange = !draft.isNew && !dirty && !busy;
+    final canApprove =
+        canRemoteChange &&
+        hasContent &&
+        draft.explanationStatus != ExplanationStatus.reviewed;
+    final canUnapprove =
+        canRemoteChange &&
+        draft.explanationStatus == ExplanationStatus.reviewed;
+    final helper = draft.isNew
+        ? 'Lưu group trước khi duyệt nội dung.'
+        : dirty
+        ? 'Lưu thay đổi trước khi duyệt để tránh approve nội dung cũ.'
+        : !hasContent
+        ? 'Chưa có transcript VI hoặc giải thích để duyệt.'
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ExplanationStatusChip(status: draft.explanationStatus),
+            if (draft.explanationModel?.isNotEmpty ?? false)
+              Text(
+                'model ${draft.explanationModel}',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            if (draft.explanationUpdatedAt != null)
+              Text(
+                'sinh lúc ${_formatDateTime(draft.explanationUpdatedAt!)}',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            if (busy)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (draft.explanationStatus != ExplanationStatus.reviewed)
+              FilledButton.tonalIcon(
+                onPressed: canApprove
+                    ? () => onSetStatus(ExplanationStatus.reviewed)
+                    : null,
+                icon: const Icon(Icons.task_alt),
+                label: const Text('Duyệt reviewed'),
+              ),
+            if (draft.explanationStatus == ExplanationStatus.reviewed)
+              OutlinedButton.icon(
+                onPressed: canUnapprove
+                    ? () => onSetStatus(ExplanationStatus.draft)
+                    : null,
+                icon: const Icon(Icons.undo),
+                label: const Text('Chuyển về draft'),
+              ),
+          ],
+        ),
+        if (helper != null) ...[
+          const SizedBox(height: 8),
+          Text(helper, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ],
+    );
+  }
+}
+
 class _MediaFields extends StatelessWidget {
   const _MediaFields({
     required this.draft,
@@ -741,7 +911,18 @@ class _MediaFields extends StatelessWidget {
           minLines: 4,
           maxLines: 10,
           decoration: const InputDecoration(
-            labelText: 'Transcript',
+            labelText: 'Transcript EN',
+            alignLabelWithHint: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: draft.transcriptVi,
+          minLines: 4,
+          maxLines: 10,
+          decoration: const InputDecoration(
+            labelText: 'Transcript VI',
             alignLabelWithHint: true,
             border: OutlineInputBorder(),
           ),

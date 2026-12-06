@@ -44,6 +44,48 @@ class StatusChip extends StatelessWidget {
   }
 }
 
+class ExplanationStatusChip extends StatelessWidget {
+  const ExplanationStatusChip({
+    super.key,
+    required this.status,
+    this.dense = false,
+  });
+
+  final ExplanationStatus status;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (label, color) = switch (status) {
+      ExplanationStatus.none => ('explanation none', scheme.outline),
+      ExplanationStatus.draft => ('explanation draft', const Color(0xFFD97706)),
+      ExplanationStatus.reviewed => (
+        'explanation reviewed',
+        context.tokens.correct,
+      ),
+    };
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 6 : 8,
+        vertical: dense ? 2 : 4,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: color,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
 class PartChip extends StatelessWidget {
   const PartChip({super.key, required this.part});
 
@@ -121,6 +163,8 @@ class AdminGroupPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final transcriptEn = group.transcript?.trim() ?? '';
+    final transcriptVi = group.transcriptVi?.trim() ?? '';
     final children = <Widget>[
       if (group.audioPath?.isNotEmpty ?? false) ...[
         StorageAudioPlayer(
@@ -141,26 +185,45 @@ class AdminGroupPreview extends StatelessWidget {
         _PreviewQuestion(group: group, question: q),
         const SizedBox(height: 16),
       ],
-      if ((group.transcript?.trim().isNotEmpty ?? false))
+      if (transcriptEn.isNotEmpty || transcriptVi.isNotEmpty)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Transcript',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelLarge?.copyWith(color: scheme.primary),
-                ),
-                const SizedBox(height: 8),
-                SelectableText(
-                  group.transcript!,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(height: 1.55),
-                ),
+                if (transcriptEn.isNotEmpty) ...[
+                  Text(
+                    'Transcript EN',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelLarge?.copyWith(color: scheme.primary),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    transcriptEn,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.55),
+                  ),
+                ],
+                if (transcriptEn.isNotEmpty && transcriptVi.isNotEmpty)
+                  const Divider(height: 24),
+                if (transcriptVi.isNotEmpty) ...[
+                  Text(
+                    'Transcript VI',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelLarge?.copyWith(color: scheme.primary),
+                  ),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    transcriptVi,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(height: 1.55),
+                  ),
+                ],
               ],
             ),
           ),

@@ -1,16 +1,21 @@
-import 'dart:convert';
-
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toeic_app/admin/admin_utils.dart';
 import 'package:toeic_app/admin/editor_draft.dart';
+import 'package:toeic_app/core/firebase/admin_repository.dart';
 import 'package:toeic_app/core/models/question_group.dart';
 
 void main() {
   test('editor draft round-trips nested group content for Firestore', () {
+    final explanationUpdatedAt = DateTime.utc(2026, 1, 2, 3, 4, 5);
     final group = QuestionGroup(
       id: 't01-p5-q101',
       part: 5,
       status: GroupStatus.draft,
+      transcriptVi: 'Bản dịch transcript cần giữ lại',
+      explanationStatus: ExplanationStatus.reviewed,
+      explanationModel: 'qwen3:8b',
+      explanationUpdatedAt: explanationUpdatedAt,
       questions: [
         Question(
           no: 101,
@@ -40,15 +45,25 @@ void main() {
     final rebuilt = draft.toGroup();
     expect(rebuilt.questions.single.options, hasLength(4));
     expect(rebuilt.questions.single.vocab.single.word, 'report');
+    expect(rebuilt.transcriptVi, group.transcriptVi);
+    expect(rebuilt.explanationStatus, ExplanationStatus.reviewed);
+    expect(rebuilt.explanationModel, 'qwen3:8b');
+    expect(rebuilt.explanationUpdatedAt, explanationUpdatedAt);
     expect(rebuilt.recut?['note'], 'clip bị cụt');
 
-    // AdminRepository relies on this JSON round-trip because Firestore does
-    // not recursively serialize nested freezed objects.
-    final plain =
-        jsonDecode(jsonEncode(rebuilt.toJson())) as Map<String, dynamic>;
+    // AdminRepository relies on this serialization path because Firestore
+    // does not recursively encode nested freezed objects, while Timestamps
+    // must remain Firestore-native values rather than JSON text.
+    final plain = serializeGroupForFirestore(rebuilt);
     final q = (plain['questions'] as List).single as Map<String, dynamic>;
     expect((q['options'] as List).first['text'], 'publishes');
     expect((q['vocab'] as List).single['meaningVi'], 'báo cáo');
+    expect(
+      (plain['explanationUpdatedAt'] as Timestamp)
+          .toDate()
+          .millisecondsSinceEpoch,
+      explanationUpdatedAt.millisecondsSinceEpoch,
+    );
     draft.dispose();
   });
 
@@ -64,6 +79,45 @@ void main() {
     expect(warnings.any((w) => w.contains('3 câu/group')), isTrue);
     expect(warnings.any((w) => w.contains('thiếu audio')), isTrue);
     expect(warnings.any((w) => w.contains('Thiếu transcript')), isTrue);
+  });
+
+  test('M7 content helpers detect missing transcript and explanations', () {
+    final group = QuestionGroup(
+      id: 't01-p3-q032-034',
+      part: 3,
+      transcript: 'W: Hello',
+      questions: [
+        Question(
+          no: 32,
+          prompt: 'What is the problem?',
+          answer: 'A',
+          explanation: 'English only',
+        ),
+      ],
+    );
+
+    expect(missingTranscriptEn(group), isFalse);
+    expect(missingTranscriptVi(group), isTrue);
+    expect(missingExplanationContent(group), isTrue);
+    expect(hasExplanationReviewContent(group), isTrue);
+
+    final complete = QuestionGroup(
+      id: group.id,
+      part: 3,
+      transcript: 'W: Hello',
+      transcriptVi: 'W: Xin chào',
+      questions: [
+        Question(
+          no: 32,
+          prompt: 'What is the problem?',
+          answer: 'A',
+          explanation: 'English',
+          explanationVi: 'Tiếng Việt',
+        ),
+      ],
+    );
+    expect(missingTranscriptVi(complete), isFalse);
+    expect(missingExplanationContent(complete), isFalse);
   });
 
   test('validateDraft rejects duplicate numbers and invalid P2 answer', () {
