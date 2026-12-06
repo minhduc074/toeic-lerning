@@ -91,9 +91,11 @@ def firestore_write_preserving(doc_path: str, fields: dict, auth: FirebaseCliAut
 
 
 def preserve_p1_image_paths(doc_path: str, fields: dict, auth: FirebaseCliAuth) -> None:
-    """Keep curated P1 image pointers when re-importing extracted question text."""
-    if fields.get("part") != 1:
-        return
+    """Keep curated image pointers when re-importing extracted question text.
+
+    Despite the name this now applies to every part: P3/P4 graphics and P7
+    visual passages also carry curated imagePaths that a text re-import must
+    not wipe (DESIGN §7.7). P1 behavior is unchanged."""
     cur = firestore_read(doc_path, auth)
     if cur and cur.get("imagePaths"):
         fields["imagePaths"] = cur["imagePaths"]

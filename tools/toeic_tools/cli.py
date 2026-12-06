@@ -538,6 +538,52 @@ def explain_in_cmd(
         console.print(f"{test}: written {written}, skipped {skipped}")
 
 
+@app.command("sync-graphics")
+def sync_graphics_cmd(
+    tests: str = typer.Option(..., help="comma list, e.g. 't04,t05'"),
+    dry_run: bool = typer.Option(False, "--dry-run"),
+) -> None:
+    """Upload cropped graphics and patch imagePaths into questionGroups.
+
+    Reads data/extract2/graphics_tNN.json manifests mapping groupId ->
+    [storage-relative image paths]. Local files must exist under
+    data/de-mau-build/. Existing curated paths in Firestore are merged
+    (new paths appended), never silently dropped.
+    """
+    import json as j
+    from .gauth import FirebaseCliAuth
+    from .merge_import import firestore_read, firestore_patch
+    from .storage_io import upload_tree
+    auth = FirebaseCliAuth()
+    for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
+        mpath = REPO / "data" / "extract2" / f"graphics_{test}.json"
+        if not mpath.exists():
+            console.print(f"[yellow]{test}: no graphics manifest[/]")
+            continue
+        manifest = j.loads(mpath.read_text(encoding="utf-8"))
+        # upload the local crops referenced by the manifest (idempotent by size)
+        local_root = REPO / "data" / "de-mau-build" / "images" / test
+        if local_root.exists() and not dry_run:
+            up, skip, nbytes = upload_tree(local_root, f"images/{test}")
+            console.print(f"{test}: uploaded {up}, skipped {skip} images")
+        patched = merged_missing = 0
+        for gid, paths in manifest.items():
+            cur = firestore_read(f"questionGroups/{gid}", auth)
+            if cur is None:
+                console.print(f"[red]{gid}: missing in Firestore[/]")
+                merged_missing += 1
+                continue
+            old = list(cur.get("imagePaths") or [])
+            new = list(dict.fromkeys([*old, *paths]))  # merge, dedupe, keep order
+            if new == old:
+                continue
+            console.print(f"  {gid}: {len(old)} -> {len(new)} images")
+            if not dry_run:
+                firestore_patch(f"questionGroups/{gid}", {"imagePaths": new}, auth)
+            patched += 1
+        console.print(f"{test}: {patched} groups patched, {merged_missing} missing docs")
+
+
 @app.command("set-admin")
 def set_admin_cmd(
     email: str = typer.Option(..., help="Firebase Auth user email"),
