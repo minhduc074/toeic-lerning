@@ -465,7 +465,7 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 4. Learner app: unlock rules, expansion UI, toggle VI/EN, fallback, phím tắt `T`/`E`.
 5. Backfill T01 rồi verify trên Web + Android. Nội dung explanation đã có trước rollout vẫn giữ trong Firestore nhưng chỉ hiện sau khi admin approve/backfill `explanationStatus = "reviewed"`.
 
-### 8.6 Android APK update check (planned)
+### 8.6 Android APK update check (implemented 2026-12-06)
 
 Mục tiêu: APK sideload không có update channel của store, nên app tự nhắc khi có bản mới.
 

@@ -13,6 +13,7 @@ import '../practice/session_controller.dart';
 import '../practice/session_store.dart';
 import '../practice/setup_sheet.dart';
 import 'install_guide.dart';
+import '../../core/update/update_checker.dart';
 
 class _Part {
   const _Part(this.no, this.name, this.desc, this.isListening);
@@ -67,6 +68,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (mounted) showExamSetup(context, exam);
       });
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AndroidUpdateChecker.promptIfNeeded(context, ref);
+    });
   }
 
   @override
