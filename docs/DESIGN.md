@@ -321,6 +321,22 @@ Output local một group (`data/explain/<testId>/<groupId>.json`):
 - **VRAM 8 GB → không chạy song song Whisper và LLM.** Tool chạy tuần tự; gọi Ollama với `keep_alive=0` (hoặc unload) trước khi chạy Whisper.
 - Benchmark ở M0: chạy thử 5 trang PDF + 1 file audio ngắn, ghi lại thời gian và độ chính xác vào `AGENTS.md`.
 
+### 7.7 Ảnh/biểu đồ trong P3/P4/P7 (planned)
+
+Một số câu P3/P4 có **graphic** đi kèm (prompt thường bắt đầu “Look at the graphic...”) và một số passage P7 là form/invoice/coupon/map/schedule có layout hoặc hình ảnh không thể hiện đủ bằng OCR text. Pipeline hiện tại mới crop/gắn ảnh cho P1; các group P3/P4 có graphic đã import vẫn thiếu `imagePaths`, và P7 chưa được audit đầy đủ.
+
+Plan xử lý:
+
+1. **Audit trước khi implement crop**
+   - Listening: liệt kê deterministic các câu P3/P4 có prompt chứa `graphic`/`chart` rồi map về question group.
+   - Reading: scan layout/OCR P7 để tìm passage có vùng visual-only hoặc layout phụ thuộc hình ảnh (form, invoice, coupon, map, schedule); output report `testId/groupId/questionNo/passage/page` để admin xác nhận.
+2. **Extract + backfill**
+   - Crop từ PDF gốc 300 DPI theo bbox (model vision grounding + padding/validation như P1), lưu local rồi upload immutable vào `images/<testId>/p<part>/q<start>-<end>-<n>.png`.
+   - Phase đầu dùng `imagePaths` ở group-level vì model/app đã hỗ trợ render/cache. Nếu audit P7 cho thấy thứ tự inline trong passage quan trọng, thiết kế field placement riêng trước khi migrate; không nhét vị trí vào tên file.
+   - Mở phần gắn/thay/bỏ ảnh trong admin import review cho P3/P4/P7 — hiện control này chỉ xuất hiện ở P1 hoặc group đã có ảnh.
+   - Re-import phải preserve `imagePaths` đã curate cho mọi part (hiện chỉ có preserve đặc biệt cho P1) để không mất asset khi reimport text.
+   - Validate: visual group đã xác nhận phải có ít nhất một ảnh; kiểm tra dimension/tỉ lệ và tham chiếu Storage tồn tại. Admin import review vẫn là bước approve cuối.
+
 ## 8. App người học (Android + Web/iPhone)
 
 ### 8.1 Flow
@@ -389,7 +405,7 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 | P3/P4 | Player sticky + biểu đồ + 3 câu | Nút **Transcript EN/VI** + **Giải thích EN/VI** từng câu |
 | P5 | Câu có chỗ trống + 4 phương án | Điền đáp án vào chỗ trống; nút **Giải thích EN/VI** |
 | P6 | Passage có chỗ trống đánh số; bấm chỗ trống → nhảy tới câu | Nút **Giải thích EN/VI** từng chỗ trống |
-| P7 | Passage(s) + câu hỏi (desktop: split view) | Nút **Giải thích EN/VI** + vocab |
+| P7 | Passage(s) + ảnh/form/invoice nếu có + câu hỏi (desktop: split view) | Nút **Giải thích EN/VI** + vocab |
 
 - **Result**: điểm, % đúng, thời gian, lưới câu ✓/✗, nút *Xem lại*, *Làm lại câu sai*, *Phiên mới*.
 - **Làm theo đề**: từ Home chọn full **Listening** (P1–P4) hoặc **Reading** (P5–P7) của một `source.testId`; nhóm theo đúng thứ tự câu. Đây là test mode: đáp án/giải thích chỉ hiện sau khi bấm **Nộp bài**; Reading 75 phút, được quay lại và có bảng câu hỏi để nhảy nhanh; Listening nghe 1 lần, không quay lại, cảnh báo khi qua bộ còn câu trống. Nếu đề đang nhập thiếu câu, picker hiện `x/100` và xác nhận trước khi làm bản thiếu. Session lưu `section/testId/parts/partResults`; progress + stats vẫn tách theo từng part.
@@ -524,7 +540,7 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M5 App: Reading** | P5/P6/P7, split view desktop, Test mode, resume, PWA | Đủ 7 part trên Android + Web | Responsive, PWA |
 | **M6 Admin** | Import review (waveform), bank, editor, publish/archive + partIndex, reports; deploy site admin | Duyệt + publish 1 đề hoàn toàn bằng UI | Flutter web, CustomPainter |
 | **M7 Giải thích theo yêu cầu** | `explain` offline: transcript EN/VI cho P1–P4 + giải thích EN/VI cho P3–P7; `explanationStatus` + approve ở admin; UI reveal theo yêu cầu và toggle ngôn ngữ | T01 có transcript/giải thích reviewed; user chỉ thấy sau khi bấm; verify Android + Web | Prompt/validation song ngữ |
-| **M8 Mở rộng** | `generate`, Thống kê (fl_chart), Câu sai, dark mode, `recut`, Android APK update check (§8.6) | — | Prompt engineering |
+| **M8 Mở rộng** | `generate`, Thống kê (fl_chart), Câu sai, dark mode, `recut`, Android APK update check (§8.6), ảnh/biểu đồ P3/P4/P7 (§7.7) | — | Prompt engineering |
 | **M9 Tối ưu Firestore reads** | Fix 4 điểm amplification ở §16 — **nên làm trước khi import đủ 10 đề / có user thật** | Practice start ≤ ~15 reads; mở chọn đề ~1 read; re-import pass không đổi gì ≈ 0 writes | Firestore billing, query design |
 
 M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.

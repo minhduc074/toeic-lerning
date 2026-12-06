@@ -25,18 +25,19 @@ hoặc làm nguyên đề Listening/Reading theo format thi thật. Mục đích
 | Mốc | Trạng thái | Ghi chú |
 |---|---|---|
 | M0–M2 Setup, core app, audio ingest | Xong | Firebase, auth, theme, pipeline audio cho đề đã cắt sẵn |
-| M3 PDF + import | Một phần | Pipeline v2 hoạt động; T01–T03 đã published, còn T04–T10 |
+| M3 PDF + import | Một phần | Pipeline v2 hoạt động; T01–T03 đã published, còn T04–T10 và backfill ảnh P3/P4/P7 |
 | M4 Listening practice | Xong | P1–P4, player, random/progress, result |
 | M5 Reading practice | Xong | P5–P7, test mode, resume, PWA |
 | M6 Admin console | Xong | Import review, question bank, editor, publish/archive, reports |
 | M7 Transcript + giải thích song ngữ | Dùng được, chưa hoàn chỉnh | T01–T03 đã reviewed; còn thiếu generation CLI repeatable và polish admin/UI |
-| M8 Mở rộng | Chưa làm | `generate`, thống kê charts, màn câu sai chuyên biệt, settings/dark-mode toggle, `recut`, Android APK update check |
+| M8 Mở rộng | Chưa làm | `generate`, thống kê charts, màn câu sai chuyên biệt, settings/dark-mode toggle, `recut`, Android APK update check, ảnh/biểu đồ P3/P4/P7 |
 | M9 Tối ưu Firestore | Chưa làm | Giảm read/write amplification trước khi ngân hàng lớn hơn |
 
 ### TODO ưu tiên
 
 - [ ] Hoàn thiện admin/editor cho M7: edit `transcriptVi`, approve từng group, preserve explanation fields khi lưu
 - [ ] Làm M9: practice đọc `partIndex` thay vì scan cả part, `meta/exams`, skip unchanged khi import/explain
+- [ ] Audit/crop/backfill ảnh và biểu đồ cho các câu P3/P4/P7; preserve `imagePaths` mọi part khi re-import
 - [ ] Ingest/extract/upload/import T04–T10
 - [ ] Viết `explain` generation CLI repeatable bằng Whisper/Ollama, có cache + validation
 - [ ] Patch các transcript P3/P4 còn thiếu lượt thoại do capture boundary
@@ -95,18 +96,19 @@ bank, or sit a full Listening/Reading test in the real exam format. Built for se
 | Milestone | Status | Notes |
 |---|---|---|
 | M0–M2 Setup, core app, audio ingest | Done | Firebase, auth, theme, audio pipeline for pre-cut exams |
-| M3 PDF + import | Partial | v2 pipeline works; T01–T03 are published, T04–T10 remain |
+| M3 PDF + import | Partial | v2 pipeline works; T01–T03 are published, T04–T10 and the P3/P4/P7 image backfill remain |
 | M4 Listening practice | Done | P1–P4, player, random/progress, result flow |
 | M5 Reading practice | Done | P5–P7, test mode, resume, PWA |
 | M6 Admin console | Done | Import review, question bank, editor, publish/archive, reports |
 | M7 Bilingual transcripts + explanations | Usable, incomplete | T01–T03 reviewed; repeatable generation CLI and admin/UI polish remain |
-| M8 Expansion | Not started | `generate`, charted stats, dedicated wrong-answer screen, settings/dark-mode toggle, `recut`, Android APK update check |
+| M8 Expansion | Not started | `generate`, charted stats, dedicated wrong-answer screen, settings/dark-mode toggle, `recut`, Android APK update check, P3/P4/P7 images/graphics |
 | M9 Firestore optimization | Not started | Reduce read/write amplification before the bank grows |
 
 ### Priority TODO
 
 - [ ] Finish the M7 admin/editor flow: edit `transcriptVi`, approve individual groups, preserve explanation fields on save
 - [ ] Implement M9: read `partIndex` instead of scanning a whole part, add `meta/exams`, skip unchanged import/explain writes
+- [ ] Audit/crop/backfill images and graphics for P3/P4/P7 questions; preserve `imagePaths` for every part during re-import
 - [ ] Ingest/extract/upload/import T04–T10
 - [ ] Build the repeatable Whisper/Ollama `explain` generation CLI with cache + validation
 - [ ] Patch remaining P3/P4 transcript truncations caused by capture boundaries
