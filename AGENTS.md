@@ -9,9 +9,10 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 
 ## Trạng thái
 
-- **M0–M2, M4, M5, M6 xong** (2026-12-05). M3: **T01–T03 đã published đủ 7 parts
-  (309 groups, ~103/đề)** kèm transcript EN/VI + giải thích reviewed. Đang import
-  T04–T10 theo workflow mới (xem mục "Workflow import T04–T10" dưới).
+- **M0–M2, M4, M5, M6 xong** (2026-12-05). M3+M7: **T01–T10 đã published đủ 7 parts
+  (1030 groups, 103/đề)** kèm transcript EN/VI + giải thích reviewed + visual assets
+  (P3/P4 graphics, P7 passages, ảnh P1 bản chụp user). `meta/exams` catalog đủ 10 đề,
+  `meta/partIndex_1..7` đã sync. Workflow import T04–T10 xem mục dưới.
 - Admin M6: đã deploy (URL xem `AGENTS.local.md`); tài khoản owner
   có custom claim `admin`. `meta/partIndex_1..7` đã backfill,
   waveform peaks T01–T03 đã upload.
@@ -72,7 +73,7 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 - `.venv/Scripts/python.exe -m toeic_tools.cli sync-graphics --tests t01,t02,t03 --dry-run` rồi bỏ `--dry-run` — upload visual assets immutable + merge `imagePaths`; `audit-visual --tests ... --remote` để kiểm tra.
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.
 - Project id/bucket KHÔNG hardcode trong code — `toeic_tools/settings.py` đọc từ env `TOEIC_PROJECT`/`TOEIC_BUCKET` hoặc `tools/toeic_tools/config.local.json` (gitignored, mẫu ở `config.local.example.json`).
-- Đã upload: T01–T03 (162 clip, 61 MB). T04–T10 chờ extract xong mới upload.
+- Đã upload: T01–T10 (540 clip) + ảnh P1/P3/P4/P7 — toàn bộ 10 đề đã live.
 
 ## Workflow import T04–T10 (v2, deterministic + subagent audit)
 
