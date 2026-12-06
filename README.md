@@ -15,10 +15,32 @@ hoặc làm nguyên đề Listening/Reading theo format thi thật. Mục đích
 - Hai chế độ: practice (xem đáp án/giải thích ngay) và test (chấm cuối phiên,
   đếm ngược theo pace thi thật)
 - Làm nguyên đề Listening/Reading theo thứ tự câu như đề thật
-- Audio listening kèm waveform, transcript + giải thích song ngữ Anh–Việt
+- Audio listening, transcript + giải thích song ngữ Anh–Việt; waveform trong admin import review
 - Review + làm lại câu sai, thống kê streak/tiến độ theo ngày
 - Resume phiên đang làm dở, phím tắt trên web
 - Admin web riêng để duyệt ngân hàng câu hỏi, import, xử lý báo lỗi
+
+### Trạng thái & roadmap
+
+| Mốc | Trạng thái | Ghi chú |
+|---|---|---|
+| M0–M2 Setup, core app, audio ingest | Xong | Firebase, auth, theme, pipeline audio cho đề đã cắt sẵn |
+| M3 PDF + import | Một phần | Pipeline v2 hoạt động; T01–T03 đã published, còn T04–T10 |
+| M4 Listening practice | Xong | P1–P4, player, random/progress, result |
+| M5 Reading practice | Xong | P5–P7, test mode, resume, PWA |
+| M6 Admin console | Xong | Import review, question bank, editor, publish/archive, reports |
+| M7 Transcript + giải thích song ngữ | Dùng được, chưa hoàn chỉnh | T01–T03 đã reviewed; còn thiếu generation CLI repeatable và polish admin/UI |
+| M8 Mở rộng | Chưa làm | `generate`, thống kê charts, màn câu sai chuyên biệt, settings/dark-mode toggle, `recut`, Android APK update check |
+| M9 Tối ưu Firestore | Chưa làm | Giảm read/write amplification trước khi ngân hàng lớn hơn |
+
+### TODO ưu tiên
+
+- [ ] Hoàn thiện admin/editor cho M7: edit `transcriptVi`, approve từng group, preserve explanation fields khi lưu
+- [ ] Làm M9: practice đọc `partIndex` thay vì scan cả part, `meta/exams`, skip unchanged khi import/explain
+- [ ] Ingest/extract/upload/import T04–T10
+- [ ] Viết `explain` generation CLI repeatable bằng Whisper/Ollama, có cache + validation
+- [ ] Patch các transcript P3/P4 còn thiếu lượt thoại do capture boundary
+- [ ] Verify Google sign-in production và Safari/PWA trên iPhone thật
 
 ### Stack
 
@@ -32,7 +54,7 @@ hoặc làm nguyên đề Listening/Reading theo format thi thật. Mục đích
 
 ```
 app/      Flutter project (người học + admin)
-tools/    Python CLI: ingest/extract/import/generate/explain pipeline
+tools/    Python CLI: ingest/extract/import/explain-write pipeline
 docs/     Thiết kế chi tiết (DESIGN.md) + ghi chú pipeline
 ```
 
@@ -63,10 +85,32 @@ bank, or sit a full Listening/Reading test in the real exam format. Built for se
 - Practice mode (instant answers/explanations) vs test mode (graded at the end,
   real exam pacing countdown)
 - Full-test mode following the real question order of each exam
-- Listening audio with waveform, transcripts and bilingual English–Vietnamese explanations
+- Listening audio, transcripts and bilingual English–Vietnamese explanations; waveform in admin import review
 - Wrong-answer review and retry, streak/daily progress stats
 - Session resume, keyboard shortcuts on web
 - Separate admin web app for bank curation, import review and report handling
+
+### Status & roadmap
+
+| Milestone | Status | Notes |
+|---|---|---|
+| M0–M2 Setup, core app, audio ingest | Done | Firebase, auth, theme, audio pipeline for pre-cut exams |
+| M3 PDF + import | Partial | v2 pipeline works; T01–T03 are published, T04–T10 remain |
+| M4 Listening practice | Done | P1–P4, player, random/progress, result flow |
+| M5 Reading practice | Done | P5–P7, test mode, resume, PWA |
+| M6 Admin console | Done | Import review, question bank, editor, publish/archive, reports |
+| M7 Bilingual transcripts + explanations | Usable, incomplete | T01–T03 reviewed; repeatable generation CLI and admin/UI polish remain |
+| M8 Expansion | Not started | `generate`, charted stats, dedicated wrong-answer screen, settings/dark-mode toggle, `recut`, Android APK update check |
+| M9 Firestore optimization | Not started | Reduce read/write amplification before the bank grows |
+
+### Priority TODO
+
+- [ ] Finish the M7 admin/editor flow: edit `transcriptVi`, approve individual groups, preserve explanation fields on save
+- [ ] Implement M9: read `partIndex` instead of scanning a whole part, add `meta/exams`, skip unchanged import/explain writes
+- [ ] Ingest/extract/upload/import T04–T10
+- [ ] Build the repeatable Whisper/Ollama `explain` generation CLI with cache + validation
+- [ ] Patch remaining P3/P4 transcript truncations caused by capture boundaries
+- [ ] Verify production Google sign-in and Safari/PWA on a real iPhone
 
 ### Stack
 
@@ -80,7 +124,7 @@ bank, or sit a full Listening/Reading test in the real exam format. Built for se
 
 ```
 app/      Flutter project (learner + admin)
-tools/    Python CLI: ingest/extract/import/generate/explain pipeline
+tools/    Python CLI: ingest/extract/import/explain-write pipeline
 docs/     Detailed design (DESIGN.md) + pipeline notes
 ```
 
