@@ -521,11 +521,15 @@ class _ElapsedClock extends StatefulWidget {
 
 class _ElapsedClockState extends State<_ElapsedClock> {
   late final Timer _timer;
+  int _pausedSec = 0; // seconds spent waiting for audio to load
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (audioPending.value != null) _pausedSec++;
+      setState(() {});
+    });
   }
 
   @override
@@ -536,7 +540,8 @@ class _ElapsedClockState extends State<_ElapsedClock> {
 
   @override
   Widget build(BuildContext context) {
-    final elapsed = DateTime.now().difference(widget.startedAt).inSeconds;
+    final elapsed =
+        DateTime.now().difference(widget.startedAt).inSeconds - _pausedSec;
     final budget = widget.budgetSec;
     final secs = budget == null ? elapsed : budget - elapsed;
     final over = budget != null && secs < 0;

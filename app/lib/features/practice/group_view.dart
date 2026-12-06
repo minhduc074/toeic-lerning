@@ -395,7 +395,7 @@ class GroupImage extends ConsumerWidget {
   }
 }
 
-class _AudioLoader extends ConsumerWidget {
+class _AudioLoader extends ConsumerStatefulWidget {
   const _AudioLoader({
     super.key,
     required this.storagePath,
@@ -408,9 +408,31 @@ class _AudioLoader extends ConsumerWidget {
   final bool autoPlay;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AudioLoader> createState() => _AudioLoaderState();
+}
+
+class _AudioLoaderState extends ConsumerState<_AudioLoader> {
+  late final Future<PreparedAudio> _prepared;
+
+  @override
+  void initState() {
+    super.initState();
+    audioPending.value = this;
+    _prepared = ref
+        .read(practiceMediaCacheProvider)
+        .prepareAudio(widget.storagePath);
+  }
+
+  @override
+  void dispose() {
+    if (audioPending.value == this) audioPending.value = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return FutureBuilder<PreparedAudio>(
-      future: ref.read(practiceMediaCacheProvider).prepareAudio(storagePath),
+      future: _prepared,
       builder: (_, snap) {
         if (snap.hasError) {
           return const Text('Không tải được audio');
@@ -418,8 +440,8 @@ class _AudioLoader extends ConsumerWidget {
         if (!snap.hasData) return const LinearProgressIndicator();
         return AudioPlayerWidget(
           url: snap.data!.uri,
-          limitOnePlay: limitOnePlay,
-          autoPlay: autoPlay,
+          limitOnePlay: widget.limitOnePlay,
+          autoPlay: widget.autoPlay,
         );
       },
     );

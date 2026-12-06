@@ -8,6 +8,10 @@ import 'package:just_audio/just_audio.dart';
 /// (Space play/pause, ←/→ seek). Null when no clip is mounted.
 final activeAudio = ValueNotifier<AudioControls?>(null);
 
+/// Owner (widget state) of the clip still loading, null once it is playable.
+/// The practice clock stops counting while this is set.
+final audioPending = ValueNotifier<Object?>(null);
+
 /// What keyboard shortcuts may do with the on-screen player.
 class AudioControls {
   AudioControls(this._player, this.canSeek);
@@ -74,6 +78,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     _controls = AudioControls(_player, !widget.limitOnePlay);
     if (!widget.deferLoad) {
       activeAudio.value = _controls;
+      audioPending.value = this;
       unawaited(_init());
     } else {
       _loading = false;
@@ -99,6 +104,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
           _player.seek(Duration.zero);
         }
       });
+      if (audioPending.value == this) audioPending.value = null;
       if (mounted) {
         setState(() {
           _loading = false;
@@ -138,6 +144,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
   @override
   void dispose() {
     if (activeAudio.value == _controls) activeAudio.value = null;
+    if (audioPending.value == this) audioPending.value = null;
     _player.dispose();
     super.dispose();
   }
