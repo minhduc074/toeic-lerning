@@ -450,7 +450,6 @@ class _PartCard extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final accent = part.isListening ? tokens.listening : tokens.reading;
     final stats = ref.watch(appUserProvider).value?.stats.forPart(part.no);
-    final bank = ref.watch(bankCountsProvider).value?[part.no];
     final answered = stats?.answered ?? 0;
 
     return Card(
@@ -494,26 +493,6 @@ class _PartCard extends ConsumerWidget {
                       ),
                     ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                part.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                [
-                  if (answered > 0) '$answered câu đã làm' else part.desc,
-                  if (bank != null)
-                    bank == 0
-                        ? 'chưa có dữ liệu'
-                        : 'ngân hàng $bank ${part.unit}',
-                ].join(' · '),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: text.bodySmall,
               ),
             ],
           ),
