@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/firebase/providers.dart';
+import '../../core/models/app_user.dart';
 import '../../core/models/question_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
@@ -664,7 +666,7 @@ class OptionButton extends StatelessWidget {
   }
 }
 
-class FeedbackLine extends StatelessWidget {
+class FeedbackLine extends ConsumerStatefulWidget {
   const FeedbackLine({
     super.key,
     required this.correct,
@@ -681,21 +683,41 @@ class FeedbackLine extends StatelessWidget {
   final Color wrongColor;
 
   @override
+  ConsumerState<FeedbackLine> createState() => _FeedbackLineState();
+}
+
+class _FeedbackLineState extends ConsumerState<FeedbackLine> {
+  bool _open = false;
+
+  Future<void> _setLang(AppUser profile, ExplanationLang lang) => ref
+      .read(userRepositoryProvider)
+      .updateSettings(
+        profile.uid,
+        profile.settings.copyWith(explanationLang: lang),
+      );
+
+  @override
   Widget build(BuildContext context) {
-    final color = correct ? correctColor : wrongColor;
-    final label = correct
+    final question = widget.question;
+    final color = widget.correct ? widget.correctColor : widget.wrongColor;
+    final label = widget.correct
         ? 'Chính xác!'
-        : unanswered
+        : widget.unanswered
         ? 'Chưa trả lời — đáp án là (${question.answer})'
         : 'Sai — đáp án là (${question.answer})';
-    final explanation = question.explanationVi ?? question.explanation;
+    final profile = ref.watch(appUserProvider).value;
+    final lang = profile?.settings.explanationLang ?? ExplanationLang.vi;
+    final explanation = lang == ExplanationLang.en
+        ? question.explanation ?? question.explanationVi
+        : question.explanationVi ?? question.explanation;
+    final hasDetail = explanation != null || question.vocab.isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Icon(
-              correct ? Icons.check_circle : Icons.cancel,
+              widget.correct ? Icons.check_circle : Icons.cancel,
               size: 18,
               color: color,
             ),
@@ -706,31 +728,58 @@ class FeedbackLine extends StatelessWidget {
                 style: TextStyle(color: color, fontWeight: FontWeight.w600),
               ),
             ),
+            if (hasDetail)
+              TextButton.icon(
+                onPressed: () => setState(() => _open = !_open),
+                icon: Icon(
+                  _open ? Icons.expand_less : Icons.lightbulb_outline,
+                  size: 18,
+                ),
+                label: Text(_open ? 'Ẩn giải thích' : 'Giải thích'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
           ],
         ),
-        if (explanation != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              explanation,
-              style: Theme.of(context).textTheme.bodySmall,
+        if (_open) ...[
+          if (profile != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: SegmentedButton<ExplanationLang>(
+                segments: const [
+                  ButtonSegment(value: ExplanationLang.en, label: Text('EN')),
+                  ButtonSegment(value: ExplanationLang.vi, label: Text('VI')),
+                ],
+                selected: {lang},
+                onSelectionChanged: (s) => _setLang(profile, s.first),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              ),
             ),
-          ),
-        if (question.vocab.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final v in question.vocab)
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text('${v.word}: ${v.meaningVi}'),
-                  ),
-              ],
+          if (explanation != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                explanation,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
-          ),
+          if (question.vocab.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final v in question.vocab)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('${v.word}: ${v.meaningVi}'),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ],
     );
   }
