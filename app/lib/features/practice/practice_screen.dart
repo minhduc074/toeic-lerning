@@ -100,7 +100,7 @@ class PracticeScreen extends ConsumerWidget {
             IconButton(
               tooltip: 'Báo lỗi câu hỏi',
               icon: const Icon(Icons.flag_outlined),
-              onPressed: () => showReportDialog(context, ref, group),
+              onPressed: () => showReportDialog(context, group),
             ),
           ],
           bottom: PreferredSize(
@@ -583,74 +583,100 @@ class _ElapsedClockState extends State<_ElapsedClock> {
 
 Future<void> showReportDialog(
   BuildContext context,
-  WidgetRef ref,
   QuestionGroup group,
 ) async {
-  final controller = TextEditingController();
-  int? qno = group.questions.length == 1 ? group.questions.first.no : null;
   final sent = await showDialog<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: const Text('Báo lỗi câu hỏi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (group.questions.length > 1)
-              DropdownButtonFormField<int?>(
-                initialValue: qno,
-                decoration: const InputDecoration(labelText: 'Câu'),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Cả bộ')),
-                  for (final q in group.questions)
-                    DropdownMenuItem(value: q.no, child: Text('Câu ${q.no}')),
-                ],
-                onChanged: (v) => setState(() => qno = v),
-              ),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Sai đáp án, lỗi chính tả, audio lệch...',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => ctx.pop(false), child: const Text('Huỷ')),
-          FilledButton(
-            onPressed: () async {
-              if (controller.text.trim().isEmpty) return;
-              try {
-                await ref
-                    .read(reportRepositoryProvider)
-                    .create(
-                      uid: ref.read(authStateProvider).value!.uid,
-                      groupId: group.id,
-                      questionNo: qno,
-                      message: controller.text.trim(),
-                    );
-                if (ctx.mounted) ctx.pop(true);
-              } catch (e) {
-                if (ctx.mounted) {
-                  ScaffoldMessenger.of(
-                    ctx,
-                  ).showSnackBar(SnackBar(content: Text('Gửi không được: $e')));
-                }
-              }
-            },
-            child: const Text('Gửi'),
-          ),
-        ],
-      ),
-    ),
+    builder: (_) => _ReportDialog(group: group),
   );
-  controller.dispose();
   if (sent == true && context.mounted) {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Đã gửi, cảm ơn bạn!')));
+  }
+}
+
+/// Owns its TextEditingController so it is disposed with the dialog state,
+/// not while the dialog is still animating out (that crashed the app).
+class _ReportDialog extends ConsumerStatefulWidget {
+  const _ReportDialog({required this.group});
+
+  final QuestionGroup group;
+
+  @override
+  ConsumerState<_ReportDialog> createState() => _ReportDialogState();
+}
+
+class _ReportDialogState extends ConsumerState<_ReportDialog> {
+  final _controller = TextEditingController();
+  late int? _qno = widget.group.questions.length == 1
+      ? widget.group.questions.first.no
+      : null;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_controller.text.trim().isEmpty) return;
+    try {
+      await ref
+          .read(reportRepositoryProvider)
+          .create(
+            uid: ref.read(authStateProvider).value!.uid,
+            groupId: widget.group.id,
+            questionNo: _qno,
+            message: _controller.text.trim(),
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gửi không được: $e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final group = widget.group;
+    return AlertDialog(
+      title: const Text('Báo lỗi câu hỏi'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (group.questions.length > 1)
+            DropdownButtonFormField<int?>(
+              initialValue: _qno,
+              decoration: const InputDecoration(labelText: 'Câu'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Cả bộ')),
+                for (final q in group.questions)
+                  DropdownMenuItem(value: q.no, child: Text('Câu ${q.no}')),
+              ],
+              onChanged: (v) => setState(() => _qno = v),
+            ),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              hintText: 'Sai đáp án, lỗi chính tả, audio lệch...',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Huỷ'),
+        ),
+        FilledButton(onPressed: _send, child: const Text('Gửi')),
+      ],
+    );
   }
 }
 
