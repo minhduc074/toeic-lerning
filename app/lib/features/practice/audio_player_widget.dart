@@ -169,7 +169,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     final blockPlay = widget.limitOnePlay && _completedOnce;
     final text = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
@@ -191,6 +191,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
               builder: (_, snap) {
                 final playing = snap.data ?? false;
                 return IconButton.filled(
+                  visualDensity: VisualDensity.compact,
                   tooltip: playing
                       ? 'Tạm dừng (Space)'
                       : _autoPlayFailed
@@ -218,14 +219,18 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                       return Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Slider(
-                            value: dur.inMilliseconds == 0
-                                ? 0
-                                : (pos.inMilliseconds / dur.inMilliseconds)
-                                      .clamp(0, 1),
-                            onChanged: (v) => _player.seek(
-                              Duration(
-                                milliseconds: (v * dur.inMilliseconds).round(),
+                          SizedBox(
+                            height: 28,
+                            child: Slider(
+                              value: dur.inMilliseconds == 0
+                                  ? 0
+                                  : (pos.inMilliseconds / dur.inMilliseconds)
+                                        .clamp(0, 1),
+                              onChanged: (v) => _player.seek(
+                                Duration(
+                                  milliseconds: (v * dur.inMilliseconds)
+                                      .round(),
+                                ),
                               ),
                             ),
                           ),
