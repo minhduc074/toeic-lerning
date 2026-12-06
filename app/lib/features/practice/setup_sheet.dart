@@ -36,6 +36,7 @@ class _SetupSheet extends ConsumerStatefulWidget {
 }
 
 class _SetupSheetState extends ConsumerState<_SetupSheet> {
+  static const _maxCount = 50;
   int _count = 5;
   SessionMode _mode = SessionMode.practice;
   late SessionSource _source = widget.initialSource;
@@ -68,13 +69,28 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
             style: Theme.of(context).textTheme.labelLarge,
           ),
           const SizedBox(height: 8),
-          SegmentedButton<int>(
-            segments: [
-              for (final n in [3, 5, 10])
-                ButtonSegment(value: n, label: Text('$n')),
+          Row(
+            children: [
+              IconButton.outlined(
+                tooltip: 'Giảm',
+                icon: const Icon(Icons.remove),
+                onPressed: _count > 1 ? () => setState(() => _count--) : null,
+              ),
+              Expanded(
+                child: Text(
+                  '$_count',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ),
+              IconButton.outlined(
+                tooltip: 'Tăng',
+                icon: const Icon(Icons.add),
+                onPressed: _count < _maxCount
+                    ? () => setState(() => _count++)
+                    : null,
+              ),
             ],
-            selected: {_count},
-            onSelectionChanged: (s) => setState(() => _count = s.first),
           ),
           const SizedBox(height: 16),
           Text('Nguồn câu hỏi', style: Theme.of(context).textTheme.labelLarge),
