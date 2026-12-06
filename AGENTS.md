@@ -142,8 +142,10 @@ thì import luôn, không chạy lại bước 2–3. `explain-in` skip file đ�
 - App: `cd app && flutter run` · `flutter test` · `flutter build web` · `dart run build_runner build` (sau khi sửa freezed model)
 - Test web local có SPA rewrite: `firebase serve --only hosting:app --port 5055` (sau `flutter build web`)
 - Admin web: `flutter build web -t lib/main_admin.dart -o build/web_admin` rồi
-  `firebase serve --only hosting:admin --port 5056`; sau build có thể patch title
-  `build/web_admin/index.html` thành `TOEIC Admin` vì hai entrypoint đang dùng chung `web/index.html`.
+  `firebase serve --only hosting:admin --port 5056`; sau build **bắt buộc** patch
+  `build/web_admin/index.html` (`<title>` và `apple-mobile-web-app-title`) và `build/web_admin/manifest.json`
+  (`name`, `short_name`) thành `TOEIC Admin` vì hai entrypoint đang dùng chung `web/index.html` và `web/manifest.json`.
+  Thiếu bước manifest thì khi cài PWA trên Android app admin hiện tên "TOEIC".
 - Deploy: `firebase deploy --only hosting:app` · admin: `firebase deploy --only hosting:admin`
 - `.venv/Scripts/python.exe -m toeic_tools.cli recut --dry-run` rồi bỏ `--dry-run` — xử lý các group admin đánh dấu "Cần cắt lại": cắt [start,end] từ clip de-mau gốc, encode+peaks, upload object versioned `-vN`, update audioPath, xoá marker (status vẫn review, admin duyệt lại tay).
 - Release APK Android: bump `app/pubspec.yaml` version `x.y.z+build`, build+upload GitHub Release, rồi set `meta/appConfig.latestAndroidVersion` = đúng chuỗi đó — app Android tự nhắc update (checker ở `core/update/update_checker.dart`).

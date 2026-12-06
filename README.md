@@ -17,7 +17,10 @@ hoặc làm nguyên đề Listening/Reading theo format thi thật. Mục đích
 - Làm nguyên đề Listening/Reading theo thứ tự câu như đề thật
 - Audio listening, transcript + giải thích song ngữ Anh–Việt; waveform trong admin import review
 - Review + làm lại câu sai, thống kê streak/tiến độ theo ngày
+- Bảng xếp hạng theo đề + độ khó từng câu (từ lần làm đầu của người học)
+- Giải thích hiện ngay sau khi trả lời, có toggle ẩn/hiện, nhớ ngôn ngữ EN/VI
 - Resume phiên đang làm dở, phím tắt trên web
+- App Android tự kiểm tra bản cập nhật (APK phát hành qua GitHub Releases)
 - Admin web riêng để duyệt ngân hàng câu hỏi, import, xử lý báo lỗi
 
 ### Trạng thái & roadmap
@@ -25,22 +28,19 @@ hoặc làm nguyên đề Listening/Reading theo format thi thật. Mục đích
 | Mốc | Trạng thái | Ghi chú |
 |---|---|---|
 | M0–M2 Setup, core app, audio ingest | Xong | Firebase, auth, theme, pipeline audio cho đề đã cắt sẵn |
-| M3 PDF + import | Một phần | Pipeline v2 hoạt động; T01–T03 đã published, còn T04–T10 và backfill ảnh P3/P4/P7 |
+| M3 PDF + import | Xong | T01–T10 đã published đủ 7 parts (1030 groups, 103/đề) kèm ảnh P1, graphic P3/P4, passage P7 |
 | M4 Listening practice | Xong | P1–P4, player, random/progress, result |
 | M5 Reading practice | Xong | P5–P7, test mode, resume, PWA |
 | M6 Admin console | Xong | Import review, question bank, editor, publish/archive, reports |
-| M7 Transcript + giải thích song ngữ | Dùng được, chưa hoàn chỉnh | T01–T03 đã reviewed; còn thiếu generation CLI repeatable và polish admin/UI |
-| M8 Mở rộng | Chưa làm | `generate`, thống kê charts, màn câu sai chuyên biệt, settings/dark-mode toggle, `recut`, Android APK update check, ảnh/biểu đồ P3/P4/P7 |
-| M9 Tối ưu Firestore | Chưa làm | Giảm read/write amplification trước khi ngân hàng lớn hơn |
+| M7 Transcript + giải thích song ngữ | Xong | Đủ 10 đề: transcript EN/VI + giải thích reviewed; pipeline `explain-in` → subagent → `explain-check` → `explain-write` |
+| M8 Mở rộng | Một phần | Đã có: `recut`, APK update check, ảnh/biểu đồ P3/P4/P7, leaderboard + difficulty. Còn: `generate`, thống kê charts, màn câu sai chuyên biệt, settings/dark-mode toggle |
+| M9 Tối ưu Firestore | Xong | Practice đọc `partIndex`, `meta/exams`, import/explain skip unchanged qua contentHash |
 
 ### TODO ưu tiên
 
+- [ ] M8 còn lại: `generate` (sinh câu mới), thống kê charts, màn câu sai chuyên biệt, settings/dark-mode toggle
 - [ ] Hoàn thiện admin/editor cho M7: edit `transcriptVi`, approve từng group, preserve explanation fields khi lưu
-- [ ] Làm M9: practice đọc `partIndex` thay vì scan cả part, `meta/exams`, skip unchanged khi import/explain
-- [ ] Audit/crop/backfill ảnh và biểu đồ cho các câu P3/P4/P7; preserve `imagePaths` mọi part khi re-import
-- [ ] Ingest/extract/upload/import T04–T10
-- [ ] Viết `explain` generation CLI repeatable bằng Whisper/Ollama, có cache + validation
-- [ ] Patch các transcript P3/P4 còn thiếu lượt thoại do capture boundary
+- [ ] Patch các transcript P3/P4 còn thiếu lượt thoại do capture boundary (quy trình `MANUAL_TRANSCRIPT_PATCHES`)
 - [ ] Verify Google sign-in production và Safari/PWA trên iPhone thật
 
 ### Stack
@@ -88,7 +88,10 @@ bank, or sit a full Listening/Reading test in the real exam format. Built for se
 - Full-test mode following the real question order of each exam
 - Listening audio, transcripts and bilingual English–Vietnamese explanations; waveform in admin import review
 - Wrong-answer review and retry, streak/daily progress stats
+- Per-exam leaderboard and per-question difficulty (from learners' first attempts)
+- Explanations shown right after answering, with a hide toggle and EN/VI language memory
 - Session resume, keyboard shortcuts on web
+- Android app self-checks for updates (APKs distributed via GitHub Releases)
 - Separate admin web app for bank curation, import review and report handling
 
 ### Status & roadmap
@@ -96,22 +99,19 @@ bank, or sit a full Listening/Reading test in the real exam format. Built for se
 | Milestone | Status | Notes |
 |---|---|---|
 | M0–M2 Setup, core app, audio ingest | Done | Firebase, auth, theme, audio pipeline for pre-cut exams |
-| M3 PDF + import | Partial | v2 pipeline works; T01–T03 are published, T04–T10 and the P3/P4/P7 image backfill remain |
+| M3 PDF + import | Done | T01–T10 published across all 7 parts (1030 groups, 103/exam) with P1 photos, P3/P4 graphics, P7 passages |
 | M4 Listening practice | Done | P1–P4, player, random/progress, result flow |
 | M5 Reading practice | Done | P5–P7, test mode, resume, PWA |
 | M6 Admin console | Done | Import review, question bank, editor, publish/archive, reports |
-| M7 Bilingual transcripts + explanations | Usable, incomplete | T01–T03 reviewed; repeatable generation CLI and admin/UI polish remain |
-| M8 Expansion | Not started | `generate`, charted stats, dedicated wrong-answer screen, settings/dark-mode toggle, `recut`, Android APK update check, P3/P4/P7 images/graphics |
-| M9 Firestore optimization | Not started | Reduce read/write amplification before the bank grows |
+| M7 Bilingual transcripts + explanations | Done | All 10 exams: EN/VI transcripts + reviewed explanations; pipeline `explain-in` → subagent → `explain-check` → `explain-write` |
+| M8 Expansion | Partial | Done: `recut`, APK update check, P3/P4/P7 images/graphics, leaderboard + difficulty. Remaining: `generate`, charted stats, dedicated wrong-answer screen, settings/dark-mode toggle |
+| M9 Firestore optimization | Done | Practice reads `partIndex`, `meta/exams` catalog, import/explain skip unchanged writes via contentHash |
 
 ### Priority TODO
 
+- [ ] Remaining M8 items: `generate` (new question synthesis), charted stats, dedicated wrong-answer screen, settings/dark-mode toggle
 - [ ] Finish the M7 admin/editor flow: edit `transcriptVi`, approve individual groups, preserve explanation fields on save
-- [ ] Implement M9: read `partIndex` instead of scanning a whole part, add `meta/exams`, skip unchanged import/explain writes
-- [ ] Audit/crop/backfill images and graphics for P3/P4/P7 questions; preserve `imagePaths` for every part during re-import
-- [ ] Ingest/extract/upload/import T04–T10
-- [ ] Build the repeatable Whisper/Ollama `explain` generation CLI with cache + validation
-- [ ] Patch remaining P3/P4 transcript truncations caused by capture boundaries
+- [ ] Patch remaining P3/P4 transcript truncations caused by capture boundaries (`MANUAL_TRANSCRIPT_PATCHES` workflow)
 - [ ] Verify production Google sign-in and Safari/PWA on a real iPhone
 
 ### Stack
