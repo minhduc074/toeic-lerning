@@ -414,14 +414,27 @@ class _PartGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      mainAxisExtent: 116,
-      children: [for (final p in parts) _PartCard(part: p)],
+    return Column(
+      children: [
+        for (var i = 0; i < parts.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _PartCard(part: parts[i])),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: i + 1 < parts.length
+                        ? _PartCard(part: parts[i + 1])
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -441,25 +454,33 @@ class _PartCard extends ConsumerWidget {
     final answered = stats?.answered ?? 0;
 
     return Card(
+      margin: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => showSessionSetup(context, part.no),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 14,
-                    backgroundColor: accent.withValues(alpha: 0.15),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                     child: Text(
                       'P${part.no}',
                       style: TextStyle(
                         color: accent,
                         fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                        fontSize: 11,
                       ),
                     ),
                   ),
@@ -467,20 +488,21 @@ class _PartCard extends ConsumerWidget {
                   if (answered > 0)
                     Text(
                       '${(stats!.accuracy * 100).round()}%',
-                      style: text.titleMedium?.copyWith(
+                      style: text.labelLarge?.copyWith(
                         color: accent,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                 ],
               ),
-              const Spacer(),
+              const SizedBox(height: 8),
               Text(
                 part.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: text.titleSmall,
+                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 2),
               Text(
                 [
                   if (answered > 0) '$answered câu đã làm' else part.desc,
