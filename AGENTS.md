@@ -57,6 +57,19 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 - Dữ liệu đề/audio/PDF để trong `data/` (gitignore), không commit.
 - Thiết kế UI: token màu ở DESIGN §10; font Be Vietnam Pro bundle trong assets.
 
+## Release Android (APK trên GitHub Releases)
+
+1. Bump `version:` trong `app/pubspec.yaml` (semver+buildNumber, vd `1.0.2+3` — buildNumber
+   phải tăng để Android nhận update).
+2. `cd app && flutter build apk --release` → output `build/app/outputs/flutter-apk/app-release.apk`.
+3. **Đổi tên APK theo format `toeic-practice-v<major>.<minor>.<patch>.apk`**
+   (vd `toeic-practice-v1.0.2.apk`) trước khi attach — KHÔNG để tên `app-release.apk` generic.
+4. Commit version bump + `git tag -a vX.Y.Z -m "TOEIC Practice vX.Y.Z"` + push main và tag.
+5. Tạo release: `"C:/Program Files/GitHub CLI/gh.exe" release create vX.Y.Z <apk-renamed> --title "TOEIC Practice vX.Y.Z" --notes "..."`.
+   Đổi asset đã attach: `gh.exe release delete-asset vX.Y.Z <tên-cũ> --yes` rồi `release upload` lại.
+   (`gh.exe` có sẵn ở `C:\Program Files\GitHub CLI\` nhưng KHÔNG nằm trên PATH — gọi full path;
+   đã login sẵn account owner.)
+
 ## Gotchas Android build (Flutter 3.50)
 - Gradle 9.5.0 + AGP 9.3.1 + Kotlin 2.4.20 (template mới của `flutter create` 3.50).
 - `kotlin.incremental=false` trong `android/gradle.properties` — bắt buộc trên Windows,
