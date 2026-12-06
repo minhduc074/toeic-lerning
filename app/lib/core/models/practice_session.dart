@@ -40,7 +40,7 @@ abstract class PracticeSession with _$PracticeSession {
     required SessionSource source,
 
     /// For full-exam sessions: `listening`/`reading` and the source exam id
-    /// (e.g. `E26-T01`). Null for ordinary part practice.
+    /// (e.g. `T01`). Null for ordinary part practice.
     String? section,
     String? testId,
 

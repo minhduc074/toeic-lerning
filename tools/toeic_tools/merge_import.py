@@ -10,7 +10,7 @@ import urllib.parse
 from pathlib import Path
 
 from .gauth import FirebaseCliAuth
-from .settings import project as _project
+from .settings import project as _project, source_collection, test_id as source_test_id_for
 
 
 def fs_base() -> str:
@@ -159,7 +159,6 @@ def build_groups(test: str, answers: dict[str, str], questions: list[dict],
                  read_answers: dict[str, str] | None,
                  transcripts: dict | None = None) -> list[dict]:
     """Merge extraction outputs into questionGroup docs (as plain dicts)."""
-    tid = int(test[1:])
     groups: dict[str, dict] = {}
 
     def gkey(part: int, qs: int, qe: int) -> str:
@@ -170,9 +169,9 @@ def build_groups(test: str, answers: dict[str, str], questions: list[dict],
         if key not in groups:
             g = {
                 "part": part, "status": "draft",
-                "collection": "ets2026",
+                "collection": source_collection(),
                 "questions": [], "passages": [], "imagePaths": [],
-                "source": {"kind": "test", "testId": f"E26-T{tid:02d}",
+                "source": {"kind": "test", "testId": source_test_id_for(test),
                            "qStart": qs, "qEnd": qe},
                 "difficulty": 3,
             }

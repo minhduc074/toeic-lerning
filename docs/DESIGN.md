@@ -10,7 +10,7 @@
 - Admin: **Flutter Web** (duyệt / sửa / publish câu hỏi).
 - Backend: **Firebase** — Auth, Firestore, Storage, Hosting. **Không dùng Cloud Functions ở MVP.**
 - Nội dung: tool Python local — nhập audio đã cắt sẵn hoặc tự cắt audio 45' (Whisper GPU), trích đề từ PDF và sinh câu hỏi bằng **LLM local trên RTX 4060**.
-- **Ngân hàng mẫu** (`de-mau/`, gitignore): ETS 2026 — **10 đề Listening** (audio **đã cắt sẵn** `E26-T{tt}-{nn}(-{mm})?.mp3`, 54 file/đề, 128 kbps stereo) + `LISTENING ETS 2026.pdf` (144 tr), `TRANSCRIPT.pdf` (296 tr), `READING ETS 2026.pdf` (304 tr). Cả 3 PDF đều là **bản scan** (không text layer, không font, ~1.5 MB/trang) → `extract-pdf` đi nhánh **vision** là chính, TRANSCRIPT.pdf cung cấp script P1–P4.
+- **Ngân hàng mẫu** (`de-mau/`, gitignore): Bộ đề scan — **10 đề Listening** (audio **đã cắt sẵn** `T{tt}-{nn}(-{mm})?.mp3`, 54 file/đề, 128 kbps stereo) + `LISTENING.pdf` (144 tr), `TRANSCRIPT.pdf` (296 tr), `READING.pdf` (304 tr). Cả 3 PDF đều là **bản scan** (không text layer, không font, ~1.5 MB/trang) → `extract-pdf` đi nhánh **vision** là chính, TRANSCRIPT.pdf cung cấp script P1–P4.
 
 ## 1. Quyết định chính
 
@@ -95,8 +95,8 @@ english/
 questionGroups/{groupId}                 # groupId = "<testId>_p<part>_q<start>" hoặc "gen_<ulid>"
   part: 1..7
   status: "draft" | "review" | "published" | "archived"
-  audioPath?: "audio/ets24_t01/p3/q032-034.mp3"
-  imagePaths: ["images/ets24_t01/p3/q062-064.png"]
+  audioPath?: "audio/t01/p3/q032-034.mp3"
+  imagePaths: ["images/t01/p3/q062-064.png"]
   passages: [{ type: "email"|"article"|"notice"|..., title?, body /*markdown*/ }]
   transcript?: "W: Hi, I'm calling about..."   # script EN (P1–P4)
   transcriptVi?: "W: Chào, tôi gọi để..."       # bản dịch VI, cùng ngắt đoạn/speaker với transcript
@@ -210,10 +210,10 @@ finishSession (transaction / batch):
 ### 7.1 CLI
 
 ```
-python -m toeic_tools ingest-audio --dir "de-mau/LISTENING/Audio/Audio" --test-id E26-T01 [--transcribe]
+python -m toeic_tools ingest-audio --dir "de-mau/LISTENING/Audio/Audio" --test-id T01 [--transcribe]
 python -m toeic_tools split        --input data/t01/audio/full.mp3 --test-id t01   # nguồn audio NGUYÊN đề
-python -m toeic_tools extract-pdf  --input "de-mau/LISTENING/LISTENING ETS 2026.pdf" --test-id E26-T01 [--pages 1-40]
-python -m toeic_tools extract-pdf  --input "de-mau/READING/READING ETS 2026.pdf" --part 5-7
+python -m toeic_tools extract-pdf  --input "de-mau/LISTENING/LISTENING.pdf" --test-id T01 [--pages 1-40]
+python -m toeic_tools extract-pdf  --input "de-mau/READING/READING.pdf" --part 5-7
 python -m toeic_tools extract-pdf  --input "de-mau/LISTENING/TRANSCRIPT.pdf" --transcript-only
 python -m toeic_tools merge        --test-id t01
 python -m toeic_tools validate     --test-id t01
@@ -228,7 +228,7 @@ Output trung gian ở `data/<testId>/build/` (JSON + clip + ảnh), để chạy
 
 ### 7.2a `ingest-audio` — đề mẫu đã cắt sẵn (nguồn chính)
 
-Bộ `de-mau` đã có clip riêng từng câu/bộ theo pattern `E26-T{tt}-{nn}(-{mm})?.mp3`
+Bộ `de-mau` đã có clip riêng từng câu/bộ theo pattern `T{tt}-{nn}(-{mm})?.mp3`
 (1 câu: P1/P2; dải `nn-mm`: bộ 3 câu P3/P4). Cho mỗi `--test-id`:
 
 1. Lọc file theo tiền tố, phân loại part theo số câu: 1–6 → P1, 7–31 → P2, 32–69 → P3, 70–100 → P4.
@@ -266,9 +266,9 @@ Thực tế với bộ `de-mau`: cả 3 PDF đều là **scan** → nhánh **vis
   - Scan (de-mau): render ~150 DPI (đủ đọc, ít token hơn) → model **vision** → JSON.
 - **Phân loại trang trước khi đọc**: quét nhanh bằng text layer hoặc 1 ảnh nhỏ → loại trang (đề P1–P4 / đề P5–P7 / answer key / transcript). 10 đề trong 1 PDF → cần map trang ↔ testId trước (mỗi đề bắt đầu trang "LISTENING TEST"/"READING TEST").
 - **Nguồn:**
-  - `LISTENING ETS 2026.pdf` (144 tr, 10 đề): câu hỏi + phương án P1–P4, ảnh P1, biểu đồ P3/P4, answer key.
+  - `LISTENING.pdf` (144 tr, 10 đề): câu hỏi + phương án P1–P4, ảnh P1, biểu đồ P3/P4, answer key.
   - `TRANSCRIPT.pdf` (296 tr): script P1–P4 (điền `transcript`, text phương án P1/P2), gợi ý dịch.
-  - `READING ETS 2026.pdf` (304 tr, 10 đề): P5/P6/P7 — câu hỏi, phương án, passages, ảnh P7, answer key.
+  - `READING.pdf` (304 tr, 10 đề): P5/P6/P7 — câu hỏi, phương án, passages, ảnh P7, answer key.
 - Ảnh P1 / biểu đồ / ảnh P7: lấy **bbox** từ model vision (grounding) → crop từ trang gốc 300 DPI; kiểm tra kích thước/tỉ lệ hợp lý, sai thì sửa trong admin.
 - Xử lý theo trang / khối câu để context nhỏ (≤ 8k token, hợp 8 GB VRAM). Scan 100% → throughput thấp: gói trang theo batch, có checkpoint resume theo trang trong `build/`.
 - Structured output: Ollama `format=<JSON schema>` sinh từ pydantic. Validate fail → retry tối đa 2 lần, kèm thông báo lỗi.
@@ -285,9 +285,9 @@ Thực tế với bộ `de-mau`: cả 3 PDF đều là **scan** → nhánh **vis
 
 ### 7.5 `generate` / `explain` (LLM local)
 
-- `generate`: prompt template theo part, bám format ETS (P5: ngữ pháp/từ vựng; P6: passage 4 chỗ trống, có 1 câu chèn câu; P7: email/notice/article/chat + 2–5 câu, có dạng double/triple passage). Sinh theo batch nhỏ, validate, khử trùng lặp (so prompt chuẩn hoá) → import `draft` (`source.kind = "generated"`).
+- `generate`: prompt template theo part, bám format đề chuẩn (P5: ngữ pháp/từ vựng; P6: passage 4 chỗ trống, có 1 câu chèn câu; P7: email/notice/article/chat + 2–5 câu, có dạng double/triple passage). Sinh theo batch nhỏ, validate, khử trùng lặp (so prompt chuẩn hoá) → import `draft` (`source.kind = "generated"`).
 - `explain`: pipeline **offline/batch**, không gọi LLM từ client. Output mặc định vào `data/explain/` để inspect; chỉ ghi Firestore khi có `--write`.
-  1. **Transcript listening (P1–P4)**: lấy EN từ transcript đã trích nếu có; với bộ ETS hiện tại dùng faster-whisper trên từng clip làm nguồn chính, đối chiếu số câu/tên file và độ dài audio để phát hiện lỗi. Sau đó model text dịch sang VI, giữ ngắt dòng tương ứng; nếu transcript nguồn có speaker labels (`W:`, `M:`) thì giữ nguyên, không tự suy đoán speaker khi Whisper không tách được.
+  1. **Transcript listening (P1–P4)**: lấy EN từ transcript đã trích nếu có; với bộ đề hiện tại dùng faster-whisper trên từng clip làm nguồn chính, đối chiếu số câu/tên file và độ dài audio để phát hiện lỗi. Sau đó model text dịch sang VI, giữ ngắt dòng tương ứng; nếu transcript nguồn có speaker labels (`W:`, `M:`) thì giữ nguyên, không tự suy đoán speaker khi Whisper không tách được.
   2. **Giải thích**: P3/P4/P5/P6/P7 sinh `explanation` (EN) + `explanationVi` cho từng câu; input gồm transcript/passage, prompt, options và đáp án đúng. Có thể kèm `vocab`, `tags` như hiện tại. Multi-question group sinh 1 call/group để giữ context; P5 có thể batch 5–10 câu/call rồi tách ra cache từng group.
   3. Validate structured output: đủ question number, EN/VI không rỗng, giải thích phải khớp `answer` (nhắc đúng option hoặc quote answer text, không mâu thuẫn), `transcriptVi` giữ số đoạn và speaker labels (nếu có) trong ngưỡng cho phép; fail → retry tối đa 2 lần rồi đánh dấu lỗi.
   4. Chạy theo phase để tránh tranh VRAM: Whisper transcribe batch trước (skip clip đã có transcript cache), unload Whisper; sau đó mới chạy Ollama translate/explain. Không chạy hai phase song song.
@@ -541,7 +541,7 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M0 Setup** | Firebase project (Blaze, bucket US, budget alert, Auth Google); cài CLI; venv; Ollama + model; test Whisper GPU + LLM với mẫu nhỏ; `flutter create --platforms android,web` + `flutterfire configure` | App trống chạy Android + Chrome; Whisper CUDA OK; Ollama trả JSON đúng schema | Firebase console, môi trường GPU |
 | **M1 Core** | Models (freezed), repositories, theme/tokens, router, Google login (Android + Web), rules + emulator, Hosting deploy bản trống | Login → Home rỗng trên Android, Chrome, Safari iPhone | Riverpod, go_router, rules |
 | **M2 Audio ingest** | `ingest-audio` (đề cắt sẵn) + báo cáo; `split` chỉ là stub/later | 1 đề → 54 file chuẩn hoá + manifest | ffmpeg, pipeline xử lý batch |
-| **M3 PDF + import** | `extract-pdf` (đề L/R + transcript), `merge`, `validate`, `import`, `set-admin`, `usage` (báo cáo quota), set CORS | Đề E26-T01 đầy đủ (P1–P7) lên Firestore dev | LLM vision local, structured output, firebase-admin |
+| **M3 PDF + import** | `extract-pdf` (đề L/R + transcript), `merge`, `validate`, `import`, `set-admin`, `usage` (báo cáo quota), set CORS | Đề T01 đầy đủ (P1–P7) lên Firestore dev | LLM vision local, structured output, firebase-admin |
 | **M4 App: Listening** | Home, session setup, random + progress, player, P1–P4, Result | Luyện P1–P4 dữ liệu thật trên Android + iPhone web | Audio, state, transaction |
 | **M5 App: Reading** | P5/P6/P7, split view desktop, Test mode, resume, PWA | Đủ 7 part trên Android + Web | Responsive, PWA |
 | **M6 Admin** | Import review (waveform), bank, editor, publish/archive + partIndex, reports; deploy site admin | Duyệt + publish 1 đề hoàn toàn bằng UI | Flutter web, CustomPainter |
@@ -566,7 +566,7 @@ M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 ## 15. Còn mở
 
 - ~~PDF đề là text layer hay scan?~~ → Đã kiểm tra: **cả 3 đều là scan** (144/296/304 trang, không font, không text layer).
-- ~~Có đề mẫu?~~ → Có: ETS 2026, 10 đề L + 10 đề R trong `de-mau/`.
+- ~~Có đề mẫu?~~ → Có: 10 đề L + 10 đề R trong `de-mau/`.
 - Dùng 1 hay 2 project Firebase (dev/prod)?
 - Tên model Ollama cụ thể: chốt ở M0 sau benchmark.
 - Repo Git: `origin` = https://github.com/minhduc074/toeic-lerning.git

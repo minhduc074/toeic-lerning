@@ -5,12 +5,12 @@
 ## Cấu trúc PDF đã xác minh (bằng mắt, qua data/inspect/*.png)
 
 ### Chung
-- Sách Hàn Quốc, ETS 2026, 10 đề. Trang scan 612x792pt, không text layer.
+- Bộ sách Hàn Quốc gồm 10 đề scan. Trang scan 612x792pt, không text layer.
 - Mỗi đề trong mỗi PDF bắt đầu bằng trang bìa: chữ lớn "LC/RC 기출 TEST NN".
 - Tab lề phải ghi "TEST n", số trang in dưới đáy dạng "TEST 1  21" (listening) hoặc số trang thuần (transcript/reading bắt đầu từ 20).
 - **Đánh số câu hỏi: listening 1-100, reading 101-200** (P5 bắt đầu câu 101).
 
-### LISTENING ETS 2026.pdf (144 trang, ~14.4 trang/đề)
+### LISTENING.pdf (144 trang, ~14.4 trang/đề)
 - p+0: bìa "LC 기출 TEST NN"
 - p+1: hướng dẫn + ảnh VÍ DỤ (bỏ qua)
 - p+2..p+4: **P1 photos** — 2 ảnh lớn mỗi trang, đánh số "1.".."6." ở góc trên trái ảnh. Ảnh chiếm phần lớn trang.
@@ -22,7 +22,7 @@
 - Trang transcript body: mỗi câu hỏi in lại EN Q+options, **đáp án đúng tô màu đỏ/hồng**, kèm dịch Hàn + 해설 (giải thích) + 어휘 (từ vựng) + khung script có superscript số câu (vd ⁸⁹I've scheduled...). Phức tạp, trộn Hàn-Anh.
 - **QUYẾT ĐỊNH: MVP bỏ qua trích transcript body.** Lấy đáp án từ bảng key (sạch, rẻ). Transcript/explain bổ sung ở M7 theo DESIGN §7.5/§8.5 — nguồn chính là Whisper trên clip + LLM dịch/giải thích song ngữ, không cần parse các trang trộn Hàn–Anh trong MVP.
 
-### READING ETS 2026.pdf (304 trang, ~30 trang/đề)
+### READING.pdf (304 trang, ~30 trang/đề)
 - Bìa "RC 기출 TEST NN", rồi READING TEST directions + PART 5 directions.
 - P5 (101-130): **2 cột, 4 câu/cột = 8 câu/trang**, format `NNN. câu hỏi ------` + (A)-(D) xuống dòng. ~4 trang.
 - P6 (131-146): 4 đoạn × 4 câu, đoạn văn có chỗ trống đánh số.
@@ -107,8 +107,8 @@ import          → ghi Firestore questionGroups (status draft) + upload ảnh P
   (2) t02+ extraction unverified at this commit point.
 
 ## Collection grouping (2026-12-05 ~19:00)
-- All 10 tests on this machine belong to the **ETS 2026** collection. Every questionGroup
-  doc carries `collection: "ets2026"` (top-level field, queryable) - merge_import writes it
+- All 10 tests on this machine belong to the **practice** collection. Every questionGroup
+  doc carries `collection: "practice"` (top-level field, queryable) - merge_import writes it
   automatically; the 113 already-imported t01 docs were backfilled via Firestore REST PATCH.
-- testId naming inside source stays `E26-T01..T10` (E26 = ETS 2026); audio/image storage paths
-  unchanged (t01..t10). When new books arrive, use a new collection slug (e.g. `ets2024`).
+- testId naming inside source stays `T01..T10`; audio/image storage paths
+  unchanged (t01..t10). When new books arrive, use a new collection slug (e.g. `practice2024`).

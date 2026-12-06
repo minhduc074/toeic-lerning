@@ -78,15 +78,10 @@ class ExamTestInfo {
 
 String examTestTitle(String testId) {
   final normalized = testId.toUpperCase();
-  final ets = RegExp(r'^E26-T(\d+)$').firstMatch(normalized);
-  if (ets != null) {
-    final n = int.parse(ets.group(1)!);
-    return 'ETS 2026 · Test ${n.toString().padLeft(2, '0')}';
-  }
   final generic = RegExp(r'(?:^|-)T?(\d+)$').firstMatch(normalized);
   if (generic != null) {
     final n = int.parse(generic.group(1)!);
-    return 'Test ${n.toString().padLeft(2, '0')}';
+    return 'Đề luyện ${n.toString().padLeft(2, '0')}';
   }
   return testId;
 }

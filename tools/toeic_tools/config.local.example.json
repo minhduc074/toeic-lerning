@@ -1,4 +1,6 @@
 {
   "project": "<your-firebase-project-id>",
-  "bucket": "<your-project-id>.firebasestorage.app"
+  "bucket": "<your-project-id>.firebasestorage.app",
+  "sourceCollection": "practice",
+  "testIdPattern": "T{n:02d}"
 }

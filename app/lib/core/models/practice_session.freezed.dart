@@ -17,7 +17,7 @@ T _$identity<T>(T value) => value;
 mixin _$PracticeSession {
 
  String get id; int get part; SessionMode get mode; SessionSource get source;/// For full-exam sessions: `listening`/`reading` and the source exam id
-/// (e.g. `E26-T01`). Null for ordinary part practice.
+/// (e.g. `T01`). Null for ordinary part practice.
  String? get section; String? get testId;/// Parts actually represented in [groupIds] (normally just `[part]`).
  List<int> get parts; List<String> get groupIds;/// `groupId#questionNo` → chosen option key.
  Map<String, String> get answers; int get correct; int get total; int get durationSec;@TimestampConverter() DateTime? get startedAt;@TimestampConverter() DateTime? get finishedAt;
@@ -240,7 +240,7 @@ class _PracticeSession implements PracticeSession {
 @override final  SessionMode mode;
 @override final  SessionSource source;
 /// For full-exam sessions: `listening`/`reading` and the source exam id
-/// (e.g. `E26-T01`). Null for ordinary part practice.
+/// (e.g. `T01`). Null for ordinary part practice.
 @override final  String? section;
 @override final  String? testId;
 /// Parts actually represented in [groupIds] (normally just `[part]`).

@@ -1,6 +1,6 @@
 """Parse TRANSCRIPT.pdf indra line cache -> transcripts + P1/P2 option texts.
 
-Layout facts (ETS 2026 answer/explanation book):
+Layout facts (answer/explanation book):
 - P1 (q1-6): accent label line (`W-Am`, often with mangled big-numeral prefix),
   then 4 EN lines `(A)..(D)` -- the statements ARE transcript + option texts.
 - P2 (q7-31): dual-accent line (`M-Cn/M-Au`), question line(s), then `(A)..(C)`.

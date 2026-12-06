@@ -74,9 +74,11 @@ class AdminRepository {
     }
     if (normalizedTest != null &&
         RegExp(r'^t\d{2}$').hasMatch(normalizedTest)) {
+      final prefix = '$normalizedTest-';
       query = query.where(
-        'source.testId',
-        isEqualTo: 'E26-${normalizedTest.toUpperCase()}',
+        FieldPath.documentId,
+        isGreaterThanOrEqualTo: prefix,
+        isLessThan: '$prefix\uf8ff',
       );
     } else if (normalizedTest == 'generated' && sourceKind == null) {
       query = query.where('source.kind', isEqualTo: 'generated');

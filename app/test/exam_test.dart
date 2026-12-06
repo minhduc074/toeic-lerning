@@ -7,7 +7,7 @@ QuestionGroup examGroup(
   String id,
   int part,
   List<int> qnos, {
-  String testId = 'E26-T01',
+  String testId = 'T01',
 }) => QuestionGroup(
   id: id,
   part: part,
@@ -27,13 +27,13 @@ void main() {
       examGroup('t01-p3-q032-034', 3, [32, 33, 34]),
       examGroup('t01-p5-q101', 5, [101]),
       examGroup('t01-p7-q147-148', 7, [147, 148]),
-      examGroup('t02-p5-q101', 5, [101], testId: 'E26-T02'),
+      examGroup('t02-p5-q101', 5, [101], testId: 'T02'),
       const QuestionGroup(id: 'gen-1', part: 5, questions: []),
     ]);
 
     expect(catalog, hasLength(2));
-    final t01 = catalog.firstWhere((t) => t.testId == 'E26-T01');
-    expect(t01.title, 'ETS 2026 · Test 01');
+    final t01 = catalog.firstWhere((t) => t.testId == 'T01');
+    expect(t01.title, 'Đề luyện 01');
     expect(t01.shortLabel, 'T01');
     expect(t01.statusFor(ExamSection.listening).questionCount, 4);
     expect(t01.statusFor(ExamSection.listening).partCount, 2);
@@ -42,6 +42,11 @@ void main() {
       t01.statusFor(ExamSection.reading).isComplete(ExamSection.reading),
       isFalse,
     );
+  });
+
+  test('exam titles use neutral labels even for prefixed source ids', () {
+    expect(examTestTitle('X26-T01'), 'Đề luyện 01');
+    expect(examTestShortLabel('X26-T01'), 'T01');
   });
 
   test('dedupeExamGroups prefers larger overlapping passage groups', () {
@@ -79,9 +84,13 @@ void main() {
   test('examCatalogFromMeta parses the cheap metadata document', () {
     final catalog = examCatalogFromMeta({
       'tests': {
-        'E26-T01': {
+        'T01': {
           'sections': {
-            'listening': {'groupCount': 54, 'questionCount': 100, 'partCount': 4},
+            'listening': {
+              'groupCount': 54,
+              'questionCount': 100,
+              'partCount': 4,
+            },
             'reading': {'groupCount': 49, 'questionCount': 100, 'partCount': 3},
           },
         },
@@ -89,10 +98,12 @@ void main() {
     });
 
     expect(catalog, hasLength(1));
-    expect(catalog.single.testId, 'E26-T01');
+    expect(catalog.single.testId, 'T01');
     expect(catalog.single.statusFor(ExamSection.listening).groupCount, 54);
     expect(
-      catalog.single.statusFor(ExamSection.reading).isComplete(ExamSection.reading),
+      catalog.single
+          .statusFor(ExamSection.reading)
+          .isComplete(ExamSection.reading),
       isTrue,
     );
   });

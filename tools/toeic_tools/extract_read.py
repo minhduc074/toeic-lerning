@@ -1,4 +1,4 @@
-"""extract-read: per test, extract P5/P6/P7 from READING ETS 2026.pdf.
+"""extract-read: per test, extract P5/P6/P7 from READING.pdf.
 
 P5: bare questions 101-130 (2 col x 4). P6: passages w/ numbered blanks 131-146.
 P7: passages + questions 147-200. Passages may span pages -> group by

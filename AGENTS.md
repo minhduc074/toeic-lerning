@@ -41,8 +41,8 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 
 ## Dữ liệu đề mẫu (de-mau/, gitignore)
 
-- `de-mau/LISTENING/Audio/Audio/`: 540 file `E26-T{tt}-{nn}(-{mm})?.mp3` — 10 đề × 54 file, đã cắt sẵn từng câu/bộ (P1: 01-06, P2: 07-31, P3: 32-69 bộ 3, P4: 70-100 bộ 3). Nguồn 128 kbps stereo.
-- `de-mau/LISTENING/LISTENING ETS 2026.pdf` (144 tr), `TRANSCRIPT.pdf` (296 tr), `de-mau/READING/READING ETS 2026.pdf` (304 tr): đều là **PDF scan** → trích bằng model vision.
+- `de-mau/LISTENING/Audio/Audio/`: 540 file `T{tt}-{nn}(-{mm})?.mp3` — 10 đề × 54 file, đã cắt sẵn từng câu/bộ (P1: 01-06, P2: 07-31, P3: 32-69 bộ 3, P4: 70-100 bộ 3). Nguồn 128 kbps stereo.
+- `de-mau/LISTENING/LISTENING.pdf` (144 tr), `TRANSCRIPT.pdf` (296 tr), `de-mau/READING/READING.pdf` (304 tr): đều là **PDF scan** → trích bằng model vision.
 
 ## Quy ước
 
@@ -69,6 +69,7 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 - `.venv/Scripts/python.exe -m toeic_tools.cli upload-audio --tests t01,t02,t03` — upload lên Storage `audio/tXX/pY/qZZZ(-ZZZ).mp3`, idempotent (skip file trùng size)
 - `.venv/Scripts/python.exe -m toeic_tools.cli sync-p1-images --tests t01,t02,t03` — sau khi upload ảnh P1 thay thế dạng `qNNN-v*.png`, patch `imagePaths` trong Firestore sang object mới nhất; thêm `--dry-run` để xem trước.
 - M9: `import-test2` giờ skip-unchanged qua `meta/import_<test>` contentHash (re-import không đổi ≈ 0 writes); `explain-write` skip qua `meta/explain_<test>`; `sync-exams` rebuild `meta/exams` cho exam picker (import tự cập nhật incremental). Practice đọc `meta/partIndex_<part>` — không xoá/sửa các meta doc này thủ công.
+- `.venv/Scripts/python.exe -m toeic_tools.cli neutralize-test-ids` — dry-run scan provenance ids; ghi production chỉ với `--no-dry-run --yes` (rewrite `source.testId`/`collection` sang dạng trung lập `Tnn`/`practice` + rebuild `meta/exams`).
 - `.venv/Scripts/python.exe -m toeic_tools.cli extract-visuals --tests t01,t02,t03` — crop graphic P3/P4 + TẤT CẢ passage P7 (q147-200, kể cả double/triple passage; spill sang trang sau thành ảnh `-passage2`) vào `data/de-mau-build/images/` + manifest `data/extract2/graphics_tNN.json`. Passage crop là `-v2` (geometry anchor header, xmerge header width). P7 passage text bị app ẩn khi group có imagePaths (text vẫn giữ trong Firestore).
 - `.venv/Scripts/python.exe -m toeic_tools.cli sync-graphics --tests t01,t02,t03 --dry-run` rồi bỏ `--dry-run` — upload visual assets immutable + merge `imagePaths`; `audit-visual --tests ... --remote` để kiểm tra.
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.

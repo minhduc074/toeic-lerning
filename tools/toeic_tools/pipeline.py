@@ -39,7 +39,7 @@ def reading_keys() -> None:
 import json
 from pathlib import Path
 from toeic_tools.extract_keys import extract_answer_keys
-keys = extract_answer_keys(Path('../de-mau/READING/READING ETS 2026.pdf'), Path('../data/extract/rkeys'), pages=(301,302,303))
+keys = extract_answer_keys(Path('../de-mau/READING/READING.pdf'), Path('../data/extract/rkeys'), pages=(301,302,303))
 out = Path('../data/extract/answers_reading.json')
 out.write_text(json.dumps({str(k): v for k, v in sorted(keys.items())}, indent=1), encoding='utf-8')
 for t in sorted(keys):

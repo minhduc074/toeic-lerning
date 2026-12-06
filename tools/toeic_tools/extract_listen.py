@@ -1,4 +1,4 @@
-"""extract-listen: per test, extract from LISTENING ETS 2026.pdf
+"""extract-listen: per test, extract from LISTENING.pdf
 - P1 photo bboxes (pages with 2 photos each) -> crop at 300dpi
 - P3/P4 printed questions + options
 

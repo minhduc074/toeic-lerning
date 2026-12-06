@@ -1,9 +1,9 @@
 """ingest-audio: map de-mau clip filenames to question groups, re-encode
 to 64k mono mp3, write per-test manifests.
 
-Filename grammar (ETS 2026 samples):
-  E26-T01-01.mp3       -> test t01, question 1   (P1/P2 single question)
-  E26-T01-32-34.mp3    -> test t01, questions 32-34 (P3/P4 shared audio group)
+Filename grammar:
+  T01-01.mp3       -> test t01, question 1   (P1/P2 single question)
+  T01-32-34.mp3    -> test t01, questions 32-34 (P3/P4 shared audio group)
 
 Question number -> part:
   1-6   P1 photographs        7-31  P2 question-response
@@ -22,7 +22,7 @@ import subprocess
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
-FILENAME_RE = re.compile(r"E26-T(\d{2})-(\d{2,3})(?:-(\d{2,3}))?\.mp3$", re.I)
+FILENAME_RE = re.compile(r"(?:[A-Z0-9]+-)?T(\d{2})-(\d{2,3})(?:-(\d{2,3}))?\.mp3$", re.I)
 
 EXPECTED_PER_TEST = 54  # 6 P1 + 25 P2 + 13 P3 groups + 10 P4 groups
 
@@ -63,9 +63,9 @@ def storage_path(test: str, part: int, q_start: int, q_end: int) -> str:
 
 
 def scan_audio_dir(audio_dir: Path) -> list[ClipEntry]:
-    """Parse every E26-*.mp3 into clip entries; raise on unparsable names."""
+    """Parse every mp3 into clip entries; raise on unparsable names."""
     entries, bad = [], []
-    for f in sorted(audio_dir.rglob("E26-T*-*.mp3")):
+    for f in sorted(audio_dir.rglob("*.mp3")):
         m = FILENAME_RE.search(f.name)
         if not m:
             bad.append(f.name)

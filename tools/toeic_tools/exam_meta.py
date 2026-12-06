@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from .gauth import FirebaseCliAuth
 from .merge_import import firestore_read, firestore_write
+from .settings import test_id as source_test_id_for
 
 
 def section_of_part(part: int) -> str | None:
@@ -70,7 +71,7 @@ def update_exam_catalog_for_import(test: str, groups: list[dict], auth: Firebase
     """
     cur = firestore_read("meta/exams", auth) or {}
     tests = dict(cur.get("tests") or {})
-    test_id = f"E26-T{int(test[1:]):02d}"
+    test_id = source_test_id_for(test)
     sections = summarize_test_groups(groups) if published else {}
     desired = {"sections": sections} if sections else None
     if desired is None and test_id not in tests:

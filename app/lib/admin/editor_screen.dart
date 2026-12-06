@@ -683,7 +683,7 @@ class _MetadataFields extends StatelessWidget {
             controller: draft.testId,
             decoration: const InputDecoration(
               labelText: 'testId',
-              hintText: 'E26-T01',
+              hintText: 'T01',
               border: OutlineInputBorder(),
             ),
           ),

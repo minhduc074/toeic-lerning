@@ -159,8 +159,8 @@ def extract_test_cmd(
     from .extract_listen import probe_covers, extract_p1_photos, extract_questions_range
     from .extract_read import probe_read_covers, extract_reading_test
     n = int(test[1:])
-    lis_pdf = REPO / "de-mau" / "LISTENING" / "LISTENING ETS 2026.pdf"
-    rea_pdf = REPO / "de-mau" / "READING" / "READING ETS 2026.pdf"
+    lis_pdf = REPO / "de-mau" / "LISTENING" / "LISTENING.pdf"
+    rea_pdf = REPO / "de-mau" / "READING" / "READING.pdf"
     covers = probe_covers(lis_pdf, out_dir, max_test=min(n + 1, 10))
     nxt = covers.get(n + 1, 10**9)
     end = min(nxt, pymupdf_page_count(lis_pdf))
@@ -430,6 +430,40 @@ def sync_partindex_cmd() -> None:
         console.print(f"partIndex_{part}: {len(ids)} groups")
 
 
+@app.command("neutralize-test-ids")
+def neutralize_test_ids_cmd(
+    dry_run: bool = typer.Option(True, help="scan and report without writing"),
+    yes: bool = typer.Option(False, "--yes", help="confirm production Firestore rewrite"),
+) -> None:
+    """Rewrite source test ids/collection labels to opaque neutral ids.
+
+    This maintenance command only touches provenance metadata (`source`,
+    `collection`, content hashes and `meta/exams`); question content, media
+    paths, statuses and explanations are left unchanged.
+    """
+    from .gauth import FirebaseCliAuth
+    from .neutralize import apply_neutralization, collect_neutralization_plan
+
+    auth = FirebaseCliAuth()
+    changes, all_groups = collect_neutralization_plan(auth)
+    by_id = {}
+    for c in changes:
+        by_id.setdefault((c.before_test_id, c.after_test_id), 0)
+        by_id[(c.before_test_id, c.after_test_id)] += 1
+    console.print(f"groups scanned: {len(all_groups)}; needing neutralization: {len(changes)}")
+    for (before, after), count in sorted(by_id.items()):
+        console.print(f"  {before or '<empty>'} -> {after or '<empty>'}: {count}")
+    if dry_run or not yes:
+        console.print("[cyan]dry run — pass --no-dry-run --yes to write[/]")
+        return
+    result = apply_neutralization(changes, all_groups, auth)
+    console.print(
+        f"[green]neutralized {result['groupWrites']} groups; "
+        f"import meta writes {result['importMetaWrites']}; "
+        f"exam catalog tests {result['examCount']}[/]"
+    )
+
+
 @app.command("sync-exams")
 def sync_exams_cmd() -> None:
     """Rebuild meta/exams from all published test-sourced questionGroups.
@@ -559,7 +593,7 @@ def p1_photos_cmd(
 ) -> None:
     """Crop P1 photos (vision bbox) without the v1 question extraction."""
     from .extract_listen import probe_covers, extract_p1_photos
-    lis_pdf = REPO / "de-mau" / "LISTENING" / "LISTENING ETS 2026.pdf"
+    lis_pdf = REPO / "de-mau" / "LISTENING" / "LISTENING.pdf"
     out_dir = REPO / "data" / "extract"
     crop_dir = REPO / "data" / "de-mau-build" / "images"
     covers = probe_covers(lis_pdf, out_dir, max_test=10)

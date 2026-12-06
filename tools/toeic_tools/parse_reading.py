@@ -1,4 +1,4 @@
-"""Parse marker-pdf OCR output of READING ETS 2026.pdf into per-test
+"""Parse marker-pdf OCR output of READING.pdf into per-test
 passages + questions. Deterministic: layout order is already correct in the
 marker JSON; we linearize, filter noise, and split by question numbers.
 
@@ -24,7 +24,7 @@ BARE_NUM_RE = re.compile(r"^\d{1,3}$")
 
 NOISE_LINE_RES = [
     re.compile(r"^GO ON TO THE NEXT PAGE", re.I),
-    re.compile(r"^N$"),  # stray margin artifact, one per page in ETS2026 print
+    re.compile(r"^N$"),  # stray margin artifact, one per page in the scanned print
     re.compile(r"^[A-Za-z؀-ۿ]$"),  # single-letter margin/interface artifacts
     re.compile(r"^(TE|IJE|Jー|IJ|IE)$"),  # scrollbar/interface icon misreads
     re.compile(r"^TEST\s+\d+\s+\d+$"),

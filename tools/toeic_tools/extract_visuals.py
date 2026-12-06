@@ -14,8 +14,8 @@ from .merge_import import group_key_listening
 from .ollama_client import run_cached, vision_json
 
 REPO = Path(__file__).resolve().parents[2]
-LISTEN_PDF = REPO / "de-mau" / "LISTENING" / "LISTENING ETS 2026.pdf"
-READ_PDF = REPO / "de-mau" / "READING" / "READING ETS 2026.pdf"
+LISTEN_PDF = REPO / "de-mau" / "LISTENING" / "LISTENING.pdf"
+READ_PDF = REPO / "de-mau" / "READING" / "READING.pdf"
 INDRA_LISTEN = REPO / "data" / "indralines" / "listening"
 INDRA_READ = REPO / "data" / "indralines" / "reading"
 EXTRACT = REPO / "data" / "extract"

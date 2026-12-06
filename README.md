@@ -63,8 +63,8 @@ Chi tiết kỹ thuật cho người phát triển: xem `AGENTS.md` và `docs/DE
 
 ### Dữ liệu đề thi
 
-Repo **không** chứa đề, audio hay PDF. Nội dung đề TOEIC thuộc bản quyền của
-ETS/nhà xuất bản và không được phân phối ở đây — app chỉ là vỏ luyện tập,
+Repo **không** chứa đề, audio hay PDF. Nội dung đề thuộc bản quyền của
+chủ sở hữu/nhà xuất bản và không được phân phối ở đây — app chỉ là vỏ luyện tập,
 người dùng tự chịu trách nhiệm về nguồn dữ liệu của mình.
 
 ### Giấy phép
@@ -134,8 +134,8 @@ Developer documentation: see `AGENTS.md` and `docs/DESIGN.md`.
 
 ### Exam content
 
-This repository does **not** contain any exam papers, audio or PDFs. TOEIC exam
-content is copyrighted by ETS/publishers and is not distributed here — the app is
+This repository does **not** contain any exam papers, audio or PDFs. Exam
+content is copyrighted by its owners/publishers and is not distributed here — the app is
 just a practice shell; users are responsible for their own data sources.
 
 ### License

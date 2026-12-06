@@ -1,7 +1,7 @@
 import '../core/models/question_group.dart';
 
 /// Test folder/id normalization. Imported docs use ids like `t01-p3-q032`,
-/// while `source.testId` is often the display form `E26-T01`.
+/// while `source.testId` can be a display form ending in `T01`.
 String normalizedTestId(QuestionGroup group) {
   final prefix = group.id.split('-').first.toLowerCase();
   if (RegExp(r'^t\d{2}$').hasMatch(prefix)) return prefix;
