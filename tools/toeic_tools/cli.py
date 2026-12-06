@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import typer
@@ -9,7 +10,7 @@ from rich.console import Console
 from rich.table import Table
 
 from .ingest_audio import ingest, EXPECTED_PER_TEST
-from .storage_io import upload_tree
+from .storage_io import list_objects, upload_tree
 
 app = typer.Typer(no_args_is_help=True)
 console = Console()
@@ -69,6 +70,69 @@ def upload_audio_cmd(
     console.print("note: each upload is a class A operation "
                   "(free quota 5k/day on Blaze)")
 
+
+_P1_IMAGE_RE = re.compile(r"(?:^|/)q(\d{3})(?:-v(\d+))?\.(jpe?g|png|webp)$", re.IGNORECASE)
+
+
+def _latest_p1_images(object_names: list[str]) -> dict[int, str]:
+    best: dict[int, tuple[tuple[int, int, str], str]] = {}
+    for name in object_names:
+        m = _P1_IMAGE_RE.search(name)
+        if not m:
+            continue
+        qno = int(m.group(1))
+        if not 1 <= qno <= 6:
+            continue
+        version = int(m.group(2) or -1)
+        ext_rank = 2 if m.group(3).lower() == "png" else 1
+        score = (version, ext_rank, name)
+        if qno not in best or score > best[qno][0]:
+            best[qno] = (score, name)
+    return {qno: name for qno, (_, name) in sorted(best.items())}
+
+
+@app.command("sync-p1-images")
+def sync_p1_images_cmd(
+    tests: str = typer.Option("t01,t02,t03", help="comma list of tests to sync"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="print changes without writing Firestore"),
+) -> None:
+    """Point P1 questionGroups at the newest versioned images in Storage."""
+    from .gauth import FirebaseCliAuth
+    from .merge_import import firestore_patch, firestore_read
+
+    auth = FirebaseCliAuth()
+    table = Table(title="sync-p1-images" + (" (dry run)" if dry_run else ""))
+    for col in ["test", "question", "old", "new", "action"]:
+        table.add_column(col)
+    updated = unchanged = missing = 0
+    for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
+        latest = _latest_p1_images(list(list_objects(auth, f"images/{test}/p1/")))
+        for qno in range(1, 7):
+            key = f"{test}-p1-q{qno:03d}"
+            new = latest.get(qno)
+            if not new:
+                missing += 1
+                table.add_row(test, f"q{qno:03d}", "", "", "[red]missing object[/]")
+                continue
+            cur = firestore_read(f"questionGroups/{key}", auth)
+            if cur is None:
+                missing += 1
+                table.add_row(test, f"q{qno:03d}", "", new, "[red]missing doc[/]")
+                continue
+            old_paths = cur.get("imagePaths") or []
+            old = ", ".join(p.rsplit("/", 1)[-1] for p in old_paths)
+            if old_paths == [new]:
+                unchanged += 1
+                action = "unchanged"
+            else:
+                updated += 1
+                action = "[yellow]would update[/]" if dry_run else "[green]updated[/]"
+                if not dry_run:
+                    firestore_patch(f"questionGroups/{key}", {"imagePaths": [new]}, auth)
+            table.add_row(test, f"q{qno:03d}", old, new.rsplit("/", 1)[-1], action)
+    console.print(table)
+    verb = "would update" if dry_run else "updated"
+    console.print(f"[bold]{updated} {verb}, {unchanged} unchanged, {missing} missing[/]")
 
 
 @app.command("extract-keys")
@@ -131,7 +195,7 @@ def import_test_cmd(
 ) -> None:
     """Merge extraction outputs + answers into Firestore questionGroups."""
     import json as j
-    from .merge_import import build_groups, validate_groups, firestore_write
+    from .merge_import import build_groups, validate_groups, firestore_write, preserve_p1_image_paths
     from .gauth import FirebaseCliAuth
     n = int(test[1:])
     answers = j.loads((out_dir / "answers_listening.json").read_text(encoding="utf-8")).get(str(n), {})
@@ -167,6 +231,7 @@ def import_test_cmd(
     for key, g in good:
         if publish:
             g["status"] = "published"
+        preserve_p1_image_paths(f"questionGroups/{key}", g, auth)
         firestore_write(f"questionGroups/{key}", g, auth)
         ok += 1
     console.print(f"[green]imported {ok}/{len(groups)} groups for {test} parts {sorted(wanted)}[/]")
@@ -182,7 +247,7 @@ def import_test2_cmd(
     """Import using the v2 indra-OCR extraction (data/extract2) incl. transcripts."""
     import json as j
     import urllib.request
-    from .merge_import import build_groups, validate_groups, firestore_write, firestore_write_preserving, fs_base
+    from .merge_import import build_groups, validate_groups, firestore_write, firestore_write_preserving, fs_base, preserve_p1_image_paths
     from .gauth import FirebaseCliAuth
     n = int(test[1:])
     ex2 = REPO / "data" / "extract2"
@@ -216,6 +281,7 @@ def import_test2_cmd(
     for key, g in good:
         if publish:
             g["status"] = "published"
+        preserve_p1_image_paths(f"questionGroups/{key}", g, auth)
         firestore_write_preserving(f"questionGroups/{key}", g, auth)
         ok += 1
     console.print(f"[green]imported {ok} groups for {test}[/]")

@@ -90,9 +90,29 @@ def firestore_write_preserving(doc_path: str, fields: dict, auth: FirebaseCliAut
     firestore_write(doc_path, fields, auth)
 
 
+def preserve_p1_image_paths(doc_path: str, fields: dict, auth: FirebaseCliAuth) -> None:
+    """Keep curated P1 image pointers when re-importing extracted question text."""
+    if fields.get("part") != 1:
+        return
+    cur = firestore_read(doc_path, auth)
+    if cur and cur.get("imagePaths"):
+        fields["imagePaths"] = cur["imagePaths"]
+
+
 def firestore_write(doc_path: str, fields: dict, auth: FirebaseCliAuth) -> None:
     """Create/replace a document via REST. doc_path e.g. 'questionGroups/t01-p1-q001'."""
     url = f"{fs_base()}/{doc_path}"
+    body = json.dumps({"fields": {k: fs_value(v) for k, v in fields.items()}}).encode()
+    req = urllib.request.Request(url, data=body, method="PATCH",
+                                 headers={"Authorization": f"Bearer {auth.access_token()}",
+                                          "Content-Type": "application/json"})
+    urllib.request.urlopen(req).read()
+
+
+def firestore_patch(doc_path: str, fields: dict, auth: FirebaseCliAuth) -> None:
+    """Patch only the given fields, leaving every other document field untouched."""
+    mask = urllib.parse.urlencode([("updateMask.fieldPaths", k) for k in fields])
+    url = f"{fs_base()}/{doc_path}?{mask}"
     body = json.dumps({"fields": {k: fs_value(v) for k, v in fields.items()}}).encode()
     req = urllib.request.Request(url, data=body, method="PATCH",
                                  headers={"Authorization": f"Bearer {auth.access_token()}",

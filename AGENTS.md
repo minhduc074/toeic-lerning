@@ -66,6 +66,7 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 ## Tools CLI (chạy từ tools/)
 - `.venv/Scripts/python.exe -m toeic_tools.cli ingest-audio --tests t01,t02` — re-encode clip de-mau → 64k mono + manifest + `<clip>.peaks.json` waveform vào `data/de-mau-build/` (gitignored)
 - `.venv/Scripts/python.exe -m toeic_tools.cli upload-audio --tests t01,t02,t03` — upload lên Storage `audio/tXX/pY/qZZZ(-ZZZ).mp3`, idempotent (skip file trùng size)
+- `.venv/Scripts/python.exe -m toeic_tools.cli sync-p1-images --tests t01,t02,t03` — sau khi upload ảnh P1 thay thế dạng `qNNN-v*.png`, patch `imagePaths` trong Firestore sang object mới nhất; thêm `--dry-run` để xem trước.
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.
 - Project id/bucket KHÔNG hardcode trong code — `toeic_tools/settings.py` đọc từ env `TOEIC_PROJECT`/`TOEIC_BUCKET` hoặc `tools/toeic_tools/config.local.json` (gitignored, mẫu ở `config.local.example.json`).
 - Đã upload: T01–T03 (162 clip, 61 MB). T04–T10 chờ extract xong mới upload.
