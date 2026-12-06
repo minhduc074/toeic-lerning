@@ -33,7 +33,7 @@ final highErrorStatsProvider = FutureProvider<List<QuestionErrorStat>>((
   if (groups.isEmpty) return const [];
   final sessions = await ref
       .watch(adminRepositoryProvider)
-      .recentSessions(limit: 500);
+      .recentSessions(limit: 150);
   final correct = <String, String>{
     for (final g in groups)
       for (final q in g.questions) '${g.id}#${q.no}': q.answer,

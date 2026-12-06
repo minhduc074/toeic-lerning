@@ -67,6 +67,7 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 - `.venv/Scripts/python.exe -m toeic_tools.cli ingest-audio --tests t01,t02` — re-encode clip de-mau → 64k mono + manifest + `<clip>.peaks.json` waveform vào `data/de-mau-build/` (gitignored)
 - `.venv/Scripts/python.exe -m toeic_tools.cli upload-audio --tests t01,t02,t03` — upload lên Storage `audio/tXX/pY/qZZZ(-ZZZ).mp3`, idempotent (skip file trùng size)
 - `.venv/Scripts/python.exe -m toeic_tools.cli sync-p1-images --tests t01,t02,t03` — sau khi upload ảnh P1 thay thế dạng `qNNN-v*.png`, patch `imagePaths` trong Firestore sang object mới nhất; thêm `--dry-run` để xem trước.
+- M9: `import-test2` giờ skip-unchanged qua `meta/import_<test>` contentHash (re-import không đổi ≈ 0 writes); `explain-write` skip qua `meta/explain_<test>`; `sync-exams` rebuild `meta/exams` cho exam picker (import tự cập nhật incremental). Practice đọc `meta/partIndex_<part>` — không xoá/sửa các meta doc này thủ công.
 - `.venv/Scripts/python.exe -m toeic_tools.cli extract-visuals --tests t01,t02,t03` — crop graphic P3/P4 + visual passage P7 vào `data/de-mau-build/images/` và manifest `data/extract2/graphics_tNN.json`.
 - `.venv/Scripts/python.exe -m toeic_tools.cli sync-graphics --tests t01,t02,t03 --dry-run` rồi bỏ `--dry-run` — upload visual assets immutable + merge `imagePaths`; `audit-visual --tests ... --remote` để kiểm tra.
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.

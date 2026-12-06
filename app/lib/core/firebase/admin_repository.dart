@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
+import '../models/exam.dart';
 import '../models/question_group.dart';
 import '../models/report.dart';
 
@@ -46,16 +47,46 @@ class AdminRepository {
   DocumentReference<Map<String, dynamic>> _partIndexRef(int part) =>
       _db.collection('meta').doc('partIndex_$part');
 
-  /// Live stream of the complete bank. The bank is small (a few thousand
-  /// groups even with generated content), and admin filtering is client-side.
-  Stream<List<QuestionGroup>> watchGroups() => _db
-      .collection('questionGroups')
-      .snapshots()
-      .map(
-        (snap) =>
-            snap.docs.map(QuestionGroup.fromDoc).toList()
-              ..sort((a, b) => a.id.compareTo(b.id)),
+  /// Live stream of bank groups. Hot admin screens should pass the active
+  /// test/part filters so opening the bank does not scan the whole collection.
+  Stream<List<QuestionGroup>> watchGroups({
+    int? part,
+    GroupStatus? status,
+    String? normalizedTest,
+    SourceKind? sourceKind,
+    int? difficulty,
+    ExplanationStatus? explanationStatus,
+  }) {
+    Query<Map<String, dynamic>> query = _db.collection('questionGroups');
+    if (part != null) query = query.where('part', isEqualTo: part);
+    if (status != null) query = query.where('status', isEqualTo: status.name);
+    if (sourceKind != null) {
+      query = query.where('source.kind', isEqualTo: sourceKind.name);
+    }
+    if (difficulty != null) {
+      query = query.where('difficulty', isEqualTo: difficulty);
+    }
+    if (explanationStatus != null) {
+      query = query.where(
+        'explanationStatus',
+        isEqualTo: explanationStatus.name,
       );
+    }
+    if (normalizedTest != null &&
+        RegExp(r'^t\d{2}$').hasMatch(normalizedTest)) {
+      query = query.where(
+        'source.testId',
+        isEqualTo: 'E26-${normalizedTest.toUpperCase()}',
+      );
+    } else if (normalizedTest == 'generated' && sourceKind == null) {
+      query = query.where('source.kind', isEqualTo: 'generated');
+    }
+    return query.snapshots().map(
+      (snap) =>
+          snap.docs.map(QuestionGroup.fromDoc).toList()
+            ..sort((a, b) => a.id.compareTo(b.id)),
+    );
+  }
 
   Stream<List<ContentReport>> watchReports() => _db
       .collection('reports')
@@ -64,8 +95,12 @@ class AdminRepository {
       .map((snap) => snap.docs.map(ContentReport.fromDoc).toList());
 
   /// Recent learner sessions for the dashboard's error-rate table.
-  Future<List<Map<String, dynamic>>> recentSessions({int limit = 500}) async {
-    final snap = await _db.collectionGroup('sessions').limit(limit).get();
+  Future<List<Map<String, dynamic>>> recentSessions({int limit = 150}) async {
+    final snap = await _db
+        .collectionGroup('sessions')
+        .orderBy('finishedAt', descending: true)
+        .limit(limit)
+        .get();
     return [for (final doc in snap.docs) doc.data()];
   }
 
@@ -167,6 +202,76 @@ class AdminRepository {
     }, SetOptions(merge: true));
   }
 
+  DocumentReference<Map<String, dynamic>> get _examCatalogRef =>
+      _db.collection('meta').doc('exams');
+
+  String? _examTestId(QuestionGroup group) {
+    final source = group.source;
+    final testId = source?.testId?.trim();
+    if (source?.kind != SourceKind.test || testId == null || testId.isEmpty) {
+      return null;
+    }
+    return testId;
+  }
+
+  /// Add a `meta/exams` update to [batch] after a publish/archive change.
+  ///
+  /// Admin writes are rare, so correctness is favoured over cost here: each
+  /// affected test is re-queried and its section summary is recomputed. The
+  /// metadata write itself is still atomic with the group status/content write.
+  /// [afterGroups] must represent the post-write state of the changed groups.
+  Future<void> _addExamCatalogUpdate(
+    WriteBatch batch,
+    List<QuestionGroup> afterGroups,
+  ) async {
+    final affected = <String>{
+      for (final g in afterGroups)
+        if (_examTestId(g) case final testId?) testId,
+    };
+    if (affected.isEmpty) return;
+
+    final metaSnap = await _examCatalogRef.get();
+    final rawTests = metaSnap.data()?['tests'];
+    final tests = <String, dynamic>{
+      if (rawTests is Map)
+        for (final entry in rawTests.entries) entry.key.toString(): entry.value,
+    };
+
+    for (final testId in affected) {
+      final snap = await _db
+          .collection('questionGroups')
+          .where('source.kind', isEqualTo: 'test')
+          .where('source.testId', isEqualTo: testId)
+          .where('status', isEqualTo: 'published')
+          .get();
+      final published = <String, QuestionGroup>{
+        for (final doc in snap.docs) doc.id: QuestionGroup.fromDoc(doc),
+      };
+      final changed = [
+        for (final g in afterGroups)
+          if (_examTestId(g) == testId) g,
+      ];
+      for (final g in changed) {
+        published.remove(g.id);
+      }
+      for (final g in changed) {
+        if (g.status == GroupStatus.published) published[g.id] = g;
+      }
+      final infos = buildExamCatalog(published.values);
+      if (infos.isEmpty) {
+        tests.remove(testId);
+      } else {
+        tests[testId] = examCatalogToMetaTests(infos)[testId];
+      }
+    }
+
+    batch.set(_examCatalogRef, {
+      'tests': tests,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'schemaVersion': 1,
+    }, SetOptions(merge: true));
+  }
+
   /// Create or update a group. If the group is/was published, its partIndex
   /// membership is updated in the same batch as the content write.
   Future<void> saveGroup(QuestionGroup group) async {
@@ -194,6 +299,7 @@ class AdminRepository {
         ids.remove(group.id);
       }
       _writeIndex(batch, group.part, ids);
+      await _addExamCatalogUpdate(batch, [group]);
     }
     await batch.commit();
   }
@@ -237,6 +343,13 @@ class AdminRepository {
         for (final part in affectedParts) {
           _writeIndex(batch, part, indexIds[part]!);
         }
+        final examChanged = [
+          for (final g in groups)
+            if (g.status == GroupStatus.published ||
+                status == GroupStatus.published)
+              g.copyWith(status: status),
+        ];
+        await _addExamCatalogUpdate(batch, examChanged);
       }
       await batch.commit();
     }
@@ -267,6 +380,9 @@ class AdminRepository {
       final ids = await _readIndexIds(group.part)
         ..remove(group.id);
       _writeIndex(batch, group.part, ids);
+      await _addExamCatalogUpdate(batch, [
+        group.copyWith(status: GroupStatus.review),
+      ]);
     }
     await batch.commit();
   }
@@ -330,6 +446,15 @@ class AdminRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     }
+    final published = [
+      for (final g in allGroups)
+        if (g.status == GroupStatus.published) g,
+    ];
+    batch.set(_examCatalogRef, {
+      'tests': examCatalogToMetaTests(buildExamCatalog(published)),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'schemaVersion': 1,
+    }, SetOptions(merge: true));
     await batch.commit();
   }
 }

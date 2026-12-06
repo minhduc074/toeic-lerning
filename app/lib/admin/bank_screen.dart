@@ -19,7 +19,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
   final _tagCtl = TextEditingController();
   int? _part;
   GroupStatus? _status;
-  String? _test;
+  String? _test = 't01';
   int? _difficulty;
   SourceKind? _sourceKind;
   ExplanationStatus? _explanationStatus;
@@ -117,12 +117,25 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final groupsAsync = ref.watch(adminGroupsProvider);
+    final filter = (
+      part: _part,
+      status: _status,
+      test: _test,
+      sourceKind: _sourceKind,
+      difficulty: _difficulty,
+      explanationStatus: _explanationStatus,
+    );
+    final groupsAsync = ref.watch(adminBankGroupsProvider(filter));
     return groupsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Không đọc được bank: $e')),
       data: (allGroups) {
-        final tests = allGroups.map(normalizedTestId).toSet().toList()..sort();
+        final tests = <String>{
+          for (var i = 1; i <= 10; i++) 't${i.toString().padLeft(2, '0')}',
+          'generated',
+          'khác',
+          ?_test,
+        }.toList()..sort();
         final filtered = _filter(allGroups);
         final selectedVisible = filtered
             .where((g) => _selected.contains(g.id))
@@ -142,7 +155,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Question bank · ${filtered.length}/${allGroups.length}',
+                            'Question bank · ${filtered.length} nhóm đang tải',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ),

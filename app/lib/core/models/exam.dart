@@ -144,6 +144,39 @@ List<QuestionGroup> dedupeExamGroups(Iterable<QuestionGroup> groups) {
   return result;
 }
 
+/// Parses the cheap exam picker metadata document (`meta/exams`).
+///
+/// Shape: `{tests: {<testId>: {sections: {<section>: {groupCount,
+/// questionCount, partCount}}}}}`. Unknown/malformed entries are ignored.
+List<ExamTestInfo> examCatalogFromMeta(Map<String, dynamic> data) {
+  int readInt(Object? v) => v is int ? v : int.tryParse('$v') ?? 0;
+  final rawTests = data['tests'];
+  if (rawTests is! Map) return const [];
+  final out = <ExamTestInfo>[];
+  for (final entry in rawTests.entries) {
+    final testId = entry.key.toString();
+    final test = entry.value;
+    if (testId.isEmpty || test is! Map) continue;
+    final rawSections = test['sections'];
+    if (rawSections is! Map) continue;
+    final sections = <ExamSection, ExamSectionStatus>{};
+    for (final section in ExamSection.values) {
+      final raw = rawSections[section.name];
+      if (raw is! Map) continue;
+      sections[section] = ExamSectionStatus(
+        groupCount: readInt(raw['groupCount']),
+        questionCount: readInt(raw['questionCount']),
+        partCount: readInt(raw['partCount']),
+      );
+    }
+    if (sections.isNotEmpty) {
+      out.add(ExamTestInfo(testId: testId, sections: sections));
+    }
+  }
+  out.sort((a, b) => a.testId.compareTo(b.testId));
+  return out;
+}
+
 /// Builds the exam picker catalog from published bank groups. Groups without
 /// `source.testId` (generated questions, malformed imports) are not exams.
 List<ExamTestInfo> buildExamCatalog(Iterable<QuestionGroup> groups) {
@@ -173,4 +206,21 @@ List<ExamTestInfo> buildExamCatalog(Iterable<QuestionGroup> groups) {
         },
       ),
   ];
+}
+
+/// Firestore-serializable `tests` map for `meta/exams`.
+Map<String, dynamic> examCatalogToMetaTests(List<ExamTestInfo> catalog) {
+  return {
+    for (final test in catalog)
+      test.testId: {
+        'sections': {
+          for (final entry in test.sections.entries)
+            entry.key.name: {
+              'groupCount': entry.value.groupCount,
+              'questionCount': entry.value.questionCount,
+              'partCount': entry.value.partCount,
+            },
+        },
+      },
+  };
 }

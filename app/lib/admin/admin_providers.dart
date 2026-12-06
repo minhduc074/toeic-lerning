@@ -29,10 +29,36 @@ final isAdminProvider = FutureProvider<bool>((ref) async {
   }
 });
 
+typedef AdminGroupFilter = ({
+  int? part,
+  GroupStatus? status,
+  String? test,
+  SourceKind? sourceKind,
+  int? difficulty,
+  ExplanationStatus? explanationStatus,
+});
+
 final adminGroupsProvider = StreamProvider<List<QuestionGroup>>((ref) {
   final isAdmin = ref.watch(isAdminProvider).value ?? false;
   if (!isAdmin) return Stream.value(const <QuestionGroup>[]);
   return ref.watch(adminRepositoryProvider).watchGroups();
+});
+
+/// Bank-screen query. Unlike [adminGroupsProvider], this pushes selective
+/// equality filters to Firestore so the default bank view stays bounded even
+/// when all ten exams/generated content are present.
+final adminBankGroupsProvider =
+    StreamProvider.family<List<QuestionGroup>, AdminGroupFilter>((ref, filter) {
+  final isAdmin = ref.watch(isAdminProvider).value ?? false;
+  if (!isAdmin) return Stream.value(const <QuestionGroup>[]);
+  return ref.watch(adminRepositoryProvider).watchGroups(
+    part: filter.part,
+    status: filter.status,
+    normalizedTest: filter.test,
+    sourceKind: filter.sourceKind,
+    difficulty: filter.difficulty,
+    explanationStatus: filter.explanationStatus,
+  );
 });
 
 final adminReportsProvider = StreamProvider<List<ContentReport>>((ref) {

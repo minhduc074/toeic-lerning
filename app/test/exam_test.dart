@@ -75,4 +75,25 @@ void main() {
     expect(outcomes[5]!.correct, 0);
     expect(outcomes[5]!.wrongQuestionKeys, {'t01-p5-q101#101'});
   });
+
+  test('examCatalogFromMeta parses the cheap metadata document', () {
+    final catalog = examCatalogFromMeta({
+      'tests': {
+        'E26-T01': {
+          'sections': {
+            'listening': {'groupCount': 54, 'questionCount': 100, 'partCount': 4},
+            'reading': {'groupCount': 49, 'questionCount': 100, 'partCount': 3},
+          },
+        },
+      },
+    });
+
+    expect(catalog, hasLength(1));
+    expect(catalog.single.testId, 'E26-T01');
+    expect(catalog.single.statusFor(ExamSection.listening).groupCount, 54);
+    expect(
+      catalog.single.statusFor(ExamSection.reading).isComplete(ExamSection.reading),
+      isTrue,
+    );
+  });
 }

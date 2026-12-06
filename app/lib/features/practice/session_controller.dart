@@ -112,12 +112,60 @@ class PracticeState {
   );
 }
 
-/// Picks [count] groups from [all] for a session. See DESIGN §6.
+/// Picks [count] group ids from [allIds] for a session. See DESIGN §6.
 ///
-/// - fresh: unseen first; if short, top up with seen ones and start a new
-///   cycle (`resetSeen`), so the bank is walked without repeats.
-/// - mixed: anything, uniformly.
-/// - wrong: groups that still hold a wrongly answered question.
+/// This id-only variant lets practice start read `meta/partIndex_<part>` and
+/// then fetch only the sampled groups, instead of scanning the whole part.
+({List<String> pickedIds, bool resetSeen}) pickGroupIds({
+  required List<String> allIds,
+  required PartProgress progress,
+  required int count,
+  required SessionSource source,
+  Random? random,
+}) {
+  final rnd = random ?? Random();
+  List<String> shuffled(Iterable<String> it) => [...it]..shuffle(rnd);
+
+  switch (source) {
+    case SessionSource.wrong:
+      final wrongIds = {
+        for (final k in progress.wrongQuestionKeys) k.split('#').first,
+      };
+      return (
+        pickedIds: shuffled(
+          allIds.where(wrongIds.contains),
+        ).take(count).toList(),
+        resetSeen: false,
+      );
+    case SessionSource.mixed:
+      return (
+        pickedIds: shuffled(allIds).take(count).toList(),
+        resetSeen: false,
+      );
+    case SessionSource.exam:
+      return (
+        pickedIds: shuffled(allIds).take(count).toList(),
+        resetSeen: false,
+      );
+    case SessionSource.fresh:
+      final unseen = shuffled(
+        allIds.where((id) => !progress.seenGroupIds.contains(id)),
+      );
+      if (unseen.length >= count) {
+        return (pickedIds: unseen.take(count).toList(), resetSeen: false);
+      }
+      final seen = shuffled(
+        allIds.where(progress.seenGroupIds.contains),
+      );
+      return (
+        pickedIds: [...unseen, ...seen].take(count).toList(),
+        resetSeen: true,
+      );
+  }
+}
+
+/// Object-level compatibility wrapper around [pickGroupIds] for tests and
+/// non-hot-path callers.
 ({List<QuestionGroup> picked, bool resetSeen}) pickGroups({
   required List<QuestionGroup> all,
   required PartProgress progress,
@@ -125,42 +173,18 @@ class PracticeState {
   required SessionSource source,
   Random? random,
 }) {
-  final rnd = random ?? Random();
-  List<QuestionGroup> shuffled(Iterable<QuestionGroup> it) =>
-      [...it]..shuffle(rnd);
-
-  switch (source) {
-    case SessionSource.wrong:
-      final ids = {
-        for (final k in progress.wrongQuestionKeys) k.split('#').first,
-      };
-      return (
-        picked: shuffled(
-          all.where((g) => ids.contains(g.id)),
-        ).take(count).toList(),
-        resetSeen: false,
-      );
-    case SessionSource.mixed:
-      return (picked: shuffled(all).take(count).toList(), resetSeen: false);
-    case SessionSource.exam:
-      // Exam sessions are loaded explicitly by test id in startExam; this
-      // branch only keeps the picker total if called accidentally.
-      return (picked: shuffled(all).take(count).toList(), resetSeen: false);
-    case SessionSource.fresh:
-      final unseen = shuffled(
-        all.where((g) => !progress.seenGroupIds.contains(g.id)),
-      );
-      if (unseen.length >= count) {
-        return (picked: unseen.take(count).toList(), resetSeen: false);
-      }
-      final seen = shuffled(
-        all.where((g) => progress.seenGroupIds.contains(g.id)),
-      );
-      return (
-        picked: [...unseen, ...seen].take(count).toList(),
-        resetSeen: true,
-      );
-  }
+  final byId = {for (final g in all) g.id: g};
+  final r = pickGroupIds(
+    allIds: [for (final g in all) g.id],
+    progress: progress,
+    count: count,
+    source: source,
+    random: random,
+  );
+  return (
+    picked: [for (final id in r.pickedIds) if (byId[id] case final g?) g],
+    resetSeen: r.resetSeen,
+  );
 }
 
 /// Scores [groups] against [answers], grouped by the part of each group.
@@ -227,26 +251,27 @@ class SessionController extends Notifier<PracticeState?> {
       var resetSeen = false;
       if (picked == null) {
         final uid = ref.read(authStateProvider).value!.uid;
-        final all = await ref
-            .read(groupRepositoryProvider)
-            .publishedGroups(part);
-        if (all.isEmpty) {
+        final groupRepo = ref.read(groupRepositoryProvider);
+        final indexFuture = groupRepo.publishedGroupIds(part);
+        final progressFuture = ref
+            .read(progressRepositoryProvider)
+            .get(uid, part);
+        final allIds = await indexFuture;
+        if (allIds.isEmpty) {
           _fail(
             'Chưa có câu hỏi nào cho Part $part. '
             'Dữ liệu đang được nhập — quay lại sau nhé.',
           );
           return;
         }
-        final progress = await ref
-            .read(progressRepositoryProvider)
-            .get(uid, part);
-        final r = pickGroups(
-          all: all,
+        final progress = await progressFuture;
+        final r = pickGroupIds(
+          allIds: allIds,
           progress: progress,
           count: count,
           source: source,
         );
-        picked = r.picked;
+        picked = await groupRepo.groupsByIds(r.pickedIds);
         resetSeen = r.resetSeen;
       }
       if (picked.isEmpty) {

@@ -592,23 +592,30 @@ dev-iteration. Free tier 50k reads/day: dev 1 ngày đã ăn ~27%. Khi bank đ�
 | `explain-write` mỗi pass | read-modify-write mỗi group (~300) | skip group đã có hash khớp |
 | Listener amplification | tab admin đang mở lúc import → mỗi doc bị ghi = +1 read về listener | đóng tab / không stream cả collection |
 
-### Việc cần làm (M9)
+### Việc cần làm (M9) — trạng thái: đã implement (2026-12-06)
 
-1. **Practice start đúng DESIGN §6** — implementation đang lệch design:
-   `GroupRepository.publishedGroups()` scan cả part (`session_controller.dart` dùng nó để pick).
-   Sửa: đọc `meta/partIndex_{part}` (1 read) + progress (1 read) → sample IDs theo thuật toán
-   §6 (fresh/mixed/wrong) → `groupsByIds` chỉ các group được chọn. Lưu ý: `source == wrong`
-   cần map wrongQuestionKeys → groupIds trước khi fetch, không cần scan.
-2. **`examCatalog` → `meta/exams`**: một doc tổng hợp (testId → parts có đủ data, số groups),
-   được cập nhật trong cùng batch khi publish/archive/import (giống cơ chế partIndex §9).
-   App đọc 1 doc thay vì scan 309→1000 groups.
-3. **`import-test2` skip-unchanged**: hash nội dung group (canonical JSON) lưu trong field
-   `contentHash` của doc; import so hash trước khi write. Tối ưu hơn: 1 meta doc/test chứa
-   map id→hash (1 read/test) thay vì pre-read từng group. Áp dụng cả `explain-write`.
-   (Lưu ý write_count cũng cao — 5.3k/ngày — vì rewrite toàn bộ dù không đổi.)
-4. **Admin bank không stream cả collection**: query theo filter test/part đang chọn
-   (hoặc paginate). Ít nhất: cảnh báo/khuyến khích đóng tab admin khi chạy import.
-   `recentSessions(limit: 500)` cũng nên siết limit/thêm order-by index khi sessions lớn dần.
+1. ✅ **Practice start đúng DESIGN §6** — `publishedGroupIds()` đọc `meta/partIndex_{part}`
+   (1 read, fallback scan nếu legacy chưa có index) + progress (1 read) → `pickGroupIds`
+   sample trên IDs → `groupsByIds` chỉ fetch các group được chọn. `source == wrong` map
+   wrongQuestionKeys → groupIds trước khi fetch, không scan.
+2. ✅ **`examCatalog` → `meta/exams`**: doc `meta/exams` dạng
+   `{tests: {<testId>: {sections: {listening|reading: {groupCount, questionCount, partCount}}}}}`.
+   App đọc 1 doc (fallback scan nếu doc chưa tồn tại). Được cập nhật: `import-test2`
+   (incremental, skip write nếu entry không đổi), admin save/publish/archive/markNeedsRecut
+   trong cùng batch (re-query test bị ảnh hưởng — admin writes hiếm), `sync-exams` CLI
+   cho repair scan toàn bộ.
+3. ✅ **`import-test2` skip-unchanged**: `contentHash` = sha256 canonical JSON (strip
+   status/imagePaths/explanation/vocab/transcriptVi/timestamps/recut). `meta/import_<test>`
+   giữ map id→hash — re-import đọc 1 meta doc; group không đổi bỏ qua cả read lẫn write.
+   Bootstrap: lần đầu với bank cũ, so hash remote doc (canonical strip cùng field) —
+   khớp thì ghi hash, không rewrite. Verify T01: wrote 0/103, partIndex 0 writes.
+   `explain-write` cũng có hash snapshot ở `meta/explain_<test>` — output không đổi thì
+   skip không cần đọc group; group fail thì không ghi snapshot để lần sau retry.
+4. ✅ **Admin bank query server-side**: bank mặc định lọc test đầu (t01) và push equality
+   filters (part/status/test/sourceKind/difficulty/explanationStatus) xuống Firestore query
+   thay vì stream toàn collection; chọn "Tất cả" vẫn scan như cũ (opt-in).
+   `recentSessions` siết 500→150 + orderBy finishedAt desc. Dashboard/import review/editor
+   vẫn stream cả collection — nên đóng tab admin khi chạy import batch lớn.
 
 ### Verify khi fix
 

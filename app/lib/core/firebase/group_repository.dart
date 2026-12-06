@@ -13,7 +13,29 @@ class GroupRepository {
 
   final _urlCache = <String, String>{};
 
+  /// Published group ids for a part from `meta/partIndex_<part>`.
+  ///
+  /// This is the cheap practice-start path (DESIGN §16): one metadata read
+  /// instead of scanning every published group in the part. Legacy databases
+  /// which predate the index fall back to the old scan once.
+  Future<List<String>> publishedGroupIds(int part) async {
+    final snap = await _db.collection('meta').doc('partIndex_$part').get();
+    if (snap.exists) {
+      final raw = snap.data()?['groupIds'];
+      return [
+        if (raw is List)
+          for (final id in raw)
+            if (id is String) id,
+      ];
+    }
+    final groups = await publishedGroups(part);
+    return [for (final g in groups) g.id];
+  }
+
   /// All published groups for a part, ordered by id (deterministic).
+  ///
+  /// Prefer [publishedGroupIds] + [groupsByIds] on learner hot paths; this
+  /// full scan is retained as a legacy/admin fallback.
   Future<List<QuestionGroup>> publishedGroups(int part) async {
     final snap = await _db
         .collection('questionGroups')
@@ -41,10 +63,14 @@ class GroupRepository {
     return groups;
   }
 
-  /// Scan published test-sourced groups once and summarize each available
-  /// exam. The bank is small (ten fixed exams), and the provider keeps this
-  /// catalog alive for the app session.
+  /// Read the exam picker catalog from `meta/exams` (one document read).
+  /// Legacy databases which predate the metadata document fall back to the
+  /// old collection scan once.
   Future<List<ExamTestInfo>> examCatalog() async {
+    final meta = await _db.collection('meta').doc('exams').get();
+    if (meta.exists) {
+      return examCatalogFromMeta(meta.data() ?? const {});
+    }
     final snap = await _db
         .collection('questionGroups')
         .where('status', isEqualTo: 'published')

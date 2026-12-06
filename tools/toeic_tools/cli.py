@@ -277,14 +277,23 @@ def import_test2_cmd(
         console.print("[cyan]dry run — nothing written[/]")
         return
     auth = FirebaseCliAuth()
-    ok = 0
-    for key, g in good:
+    from .import_meta import (partition_import_changes, sync_partindex_for_import,
+                              update_exam_meta, write_import_hashes)
+    for _, g in good:
         if publish:
             g["status"] = "published"
+        else:
+            g["status"] = "draft"
+    changed, unchanged, hashes, hash_meta_changed = partition_import_changes(test, good, auth)
+    ok = 0
+    for key, g in changed:
         preserve_p1_image_paths(f"questionGroups/{key}", g, auth)
         firestore_write_preserving(f"questionGroups/{key}", g, auth)
         ok += 1
-    console.print(f"[green]imported {ok} groups for {test}[/]")
+    if hash_meta_changed:
+        write_import_hashes(test, hashes, auth)
+    console.print(f"[green]{test}: wrote {ok} changed groups, skipped {len(unchanged)} unchanged[/]")
+    stale: list[str] = []
     if prune:
         new_keys = {k for k, _ in good}
         docs = []
@@ -305,6 +314,11 @@ def import_test2_cmd(
                                          headers={"Authorization": f"Bearer {auth.access_token()}"})
             urllib.request.urlopen(req).read()
         console.print(f"[red]pruned {len(stale)} stale groups: {stale[:8]}[/]")
+    index_reads, index_writes = sync_partindex_for_import(
+        good, auth, publish=publish, remove_ids=set(stale),
+    )
+    update_exam_meta(good, test, auth, publish=publish)
+    console.print(f"metadata: partIndex {index_reads} reads/{index_writes} writes; exams catalog checked")
 
 
 @app.command("explain-write")
@@ -315,28 +329,47 @@ def explain_write_cmd(
     """Merge data/explain/<test>/<groupId>.json into Firestore (as draft)."""
     from .explain_write import apply_explain
     from .gauth import FirebaseCliAuth
+    from .merge_import import firestore_patch, firestore_read
+    import hashlib
     import json as j
     from concurrent.futures import ThreadPoolExecutor
+
+    def output_hash(data: dict) -> str:
+        blob = j.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:24]
+
     auth = FirebaseCliAuth()
+    hash_meta = {}
     jobs = []
+    skipped_by_hash = 0
     for test in [t.strip() for t in tests.split(",") if t.strip()]:
         d = REPO / "data" / "explain" / test
         if not d.exists():
             console.print(f"[yellow]{test}: no explain dir[/]")
             continue
+        meta = firestore_read(f"meta/explain_{test}", auth) or {}
+        old_hashes = dict(meta.get("hashes") or {})
+        hash_meta[test] = {"old": old_hashes, "new": {}, "dirty": False}
         for fp in sorted(d.glob("*.json")):
-            jobs.append((fp.stem, j.loads(fp.read_text(encoding="utf-8"))))
+            data = j.loads(fp.read_text(encoding="utf-8"))
+            h = output_hash(data)
+            key = fp.stem
+            hash_meta[test]["new"][key] = h
+            if old_hashes.get(key) == h:
+                skipped_by_hash += 1
+                continue
+            jobs.append((test, key, data, h))
 
     def one(job):
-        key, data = job
+        test, key, data, h = job
         try:
-            return key, *apply_explain(key, data, auth, dry_run=dry_run)
+            return test, key, h, *apply_explain(key, data, auth, dry_run=dry_run)
         except Exception as e:  # noqa: BLE001 - report and continue batch
-            return key, False, f"error: {e}"
+            return test, key, h, False, f"error: {e}"
 
     ok = unchanged = failed = 0
     with ThreadPoolExecutor(max_workers=8) as ex:
-        for key, good, msg in ex.map(one, jobs):
+        for test, key, h, good, msg in ex.map(one, jobs):
             if good and msg == "unchanged":
                 unchanged += 1
             elif good:
@@ -344,7 +377,18 @@ def explain_write_cmd(
             else:
                 failed += 1
                 console.print(f"[red]{key}: {msg}[/]")
-    console.print(f"[green]written {ok}, unchanged {unchanged}, failed {failed} / {len(jobs)}[/]")
+            if good and not dry_run:
+                hash_meta[test]["dirty"] = True
+    written_meta = 0
+    # If any group failed, leave the whole hash snapshot untouched so the next
+    # run retries conservatively instead of marking failed output as synced.
+    if not dry_run and failed == 0:
+        for test, state in hash_meta.items():
+            if state["old"] != state["new"]:
+                firestore_patch(f"meta/explain_{test}", {"hashes": state["new"], "schemaVersion": 1}, auth)
+                written_meta += 1
+    console.print(f"[green]written {ok}, unchanged {unchanged}, hash-skipped {skipped_by_hash}, "
+                  f"failed {failed} / {len(jobs) + skipped_by_hash}; meta writes {written_meta}[/]")
 
 
 @app.command("sync-partindex")
@@ -384,6 +428,43 @@ def sync_partindex_cmd() -> None:
                                               "Content-Type": "application/json"})
         urllib.request.urlopen(req).read()
         console.print(f"partIndex_{part}: {len(ids)} groups")
+
+
+@app.command("sync-exams")
+def sync_exams_cmd() -> None:
+    """Rebuild meta/exams from all published test-sourced questionGroups.
+
+    This is a rare repair/maintenance scan. Normal `import-test2` updates the
+    same metadata incrementally without scanning the collection.
+    """
+    import json as j
+    import urllib.request
+    from .exam_meta import rebuild_exam_catalog
+    from .explain_write import fs_decode
+    from .merge_import import fs_base
+    from .gauth import FirebaseCliAuth
+    auth = FirebaseCliAuth()
+    docs = []
+    token = None
+    while True:
+        url = f"{fs_base()}/questionGroups?pageSize=300" + (f"&pageToken={token}" if token else "")
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {auth.access_token()}"})
+        r = j.loads(urllib.request.urlopen(req).read())
+        docs += r.get("documents", [])
+        token = r.get("nextPageToken")
+        if not token:
+            break
+    groups = [
+        {k: fs_decode(v) for k, v in d.get("fields", {}).items()}
+        for d in docs
+    ]
+    tests = rebuild_exam_catalog(groups, auth)
+    console.print(f"meta/exams: {len(tests)} tests")
+    for test_id, entry in tests.items():
+        bits = []
+        for section, s in entry.get("sections", {}).items():
+            bits.append(f"{section}: {s['questionCount']}q/{s['groupCount']}g")
+        console.print(f"  {test_id}: {', '.join(bits)}")
 
 
 @app.command("transcript-parse")
