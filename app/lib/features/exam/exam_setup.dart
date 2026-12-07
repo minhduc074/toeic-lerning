@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -40,18 +41,69 @@ Future<void> showExamSetup(BuildContext context, ExamSection section) {
   );
 }
 
-class _ExamSetupSheet extends ConsumerWidget {
+class _ExamSetupSheet extends ConsumerStatefulWidget {
   const _ExamSetupSheet({required this.section});
 
   final ExamSection section;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ExamSetupSheet> createState() => _ExamSetupSheetState();
+}
+
+class _ExamSetupSheetState extends ConsumerState<_ExamSetupSheet> {
+  late final _fromCtrl = TextEditingController(
+    text: '${widget.section.firstQuestionNo}',
+  );
+  late final _toCtrl = TextEditingController(
+    text: '${widget.section.lastQuestionNo}',
+  );
+
+  @override
+  void dispose() {
+    _fromCtrl.dispose();
+    _toCtrl.dispose();
+    super.dispose();
+  }
+
+  ExamSection get section => widget.section;
+
+  int get _from => int.tryParse(_fromCtrl.text) ?? 0;
+  int get _to => int.tryParse(_toCtrl.text) ?? 0;
+  bool get _isFull =>
+      _from == section.firstQuestionNo && _to == section.lastQuestionNo;
+
+  /// Why the chosen range cannot start, or null when it can.
+  String? get _rangeError {
+    final lo = section.firstQuestionNo;
+    final hi = section.lastQuestionNo;
+    if (_from < lo || _to > hi) return 'Chọn trong khoảng câu $lo–$hi.';
+    if (_from > _to) return 'Câu bắt đầu phải nhỏ hơn hoặc bằng câu kết thúc.';
+    return null;
+  }
+
+  void _resetRange() {
+    _fromCtrl.text = '${section.firstQuestionNo}';
+    _toCtrl.text = '${section.lastQuestionNo}';
+    setState(() {});
+  }
+
+  Widget _rangeField(TextEditingController controller, String label) =>
+      TextField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(labelText: label, isDense: true),
+        onChanged: (_) => setState(() {}),
+      );
+
+  @override
+  Widget build(BuildContext context) {
     final catalog = ref.watch(examCatalogProvider);
     final tokens = context.tokens;
     final accent = section == ExamSection.listening
         ? tokens.listening
         : tokens.reading;
+    final rangeError = _rangeError;
 
     return SafeArea(
       child: ConstrainedBox(
@@ -92,6 +144,37 @@ class _ExamSetupSheet extends ConsumerWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
+              Text(
+                'Phạm vi câu',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: _rangeField(_fromCtrl, 'Từ câu')),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('–'),
+                  ),
+                  Expanded(child: _rangeField(_toCtrl, 'Đến câu')),
+                  TextButton(
+                    onPressed: _isFull ? null : _resetRange,
+                    child: const Text('Cả đề'),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
+                child: Text(
+                  rangeError ??
+                      (_isFull
+                          ? 'Làm toàn bộ ${section.label}.'
+                          : 'Chỉ làm câu $_from–$_to. Chọn đề bên dưới để bắt đầu.'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: rangeError == null ? null : tokens.wrong,
+                  ),
+                ),
+              ),
               catalog.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(32),
@@ -133,7 +216,9 @@ class _ExamSetupSheet extends ConsumerWidget {
                           test: test,
                           section: section,
                           accent: accent,
-                          onTap: () => _start(context, ref, test),
+                          onTap: rangeError == null
+                              ? () => _start(context, test)
+                              : null,
                           onLeaderboard: () => _openLeaderboard(context, test),
                         ),
                     ],
@@ -147,20 +232,17 @@ class _ExamSetupSheet extends ConsumerWidget {
     );
   }
 
-  Future<void> _start(
-    BuildContext context,
-    WidgetRef ref,
-    ExamTestInfo test,
-  ) async {
+  Future<void> _start(BuildContext context, ExamTestInfo test) async {
     final status = test.statusFor(section);
-    if (!status.isComplete(section)) {
+    final need = _to - _from + 1;
+    if (status.questionCount < need) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Đề chưa đủ dữ liệu'),
           content: Text(
-            '${test.title} mới có ${status.questionCount}/'
-            '${section.expectedQuestions} câu ở phần ${section.label}. '
+            '${test.title} mới có ${status.questionCount}/$need '
+            'câu ở phần ${section.label}. '
             'Bạn sẽ làm các câu hiện có và điểm vẫn tính trên số câu đó.',
           ),
           actions: [
@@ -181,7 +263,12 @@ class _ExamSetupSheet extends ConsumerWidget {
     final router = GoRouter.of(context);
     ref
         .read(sessionControllerProvider.notifier)
-        .startExam(testId: test.testId, section: section);
+        .startExam(
+          testId: test.testId,
+          section: section,
+          qStart: _isFull ? null : _from,
+          qEnd: _isFull ? null : _to,
+        );
     Navigator.of(context).pop();
     router.push('/practice/${section.parts.first}');
   }
@@ -205,7 +292,7 @@ class _ExamTile extends StatelessWidget {
   final ExamTestInfo test;
   final ExamSection section;
   final Color accent;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final VoidCallback onLeaderboard;
 
   @override

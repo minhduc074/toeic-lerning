@@ -49,7 +49,7 @@ class ResultScreen extends ConsumerWidget {
         ref.watch(questionStatsProvider(statKeys.join(','))).value ??
         const <String, QuestionStat>{};
     final title = s.isExam
-        ? 'Kết quả ${s.section!.label} · ${examTestShortLabel(s.testId)}'
+        ? 'Kết quả ${s.section!.label} · ${s.examLabel}'
         : 'Kết quả Part ${s.part}';
     final modeLabel = s.isExam
         ? 'Làm theo đề'

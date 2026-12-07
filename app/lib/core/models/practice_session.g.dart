@@ -14,6 +14,8 @@ _PracticeSession _$PracticeSessionFromJson(Map<String, dynamic> json) =>
       source: $enumDecode(_$SessionSourceEnumMap, json['source']),
       section: json['section'] as String?,
       testId: json['testId'] as String?,
+      qStart: (json['qStart'] as num?)?.toInt(),
+      qEnd: (json['qEnd'] as num?)?.toInt(),
       parts:
           (json['parts'] as List<dynamic>?)
               ?.map((e) => (e as num).toInt())
@@ -44,6 +46,8 @@ Map<String, dynamic> _$PracticeSessionToJson(_PracticeSession instance) =>
       'source': _$SessionSourceEnumMap[instance.source]!,
       'section': instance.section,
       'testId': instance.testId,
+      'qStart': instance.qStart,
+      'qEnd': instance.qEnd,
       'parts': instance.parts,
       'groupIds': instance.groupIds,
       'answers': instance.answers,

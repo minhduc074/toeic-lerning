@@ -28,6 +28,11 @@ extension ExamSectionX on ExamSection {
 
   int get expectedQuestions => 100;
 
+  /// TOEIC numbering: Listening 1–100, Reading 101–200.
+  int get firstQuestionNo => this == ExamSection.listening ? 1 : 101;
+
+  int get lastQuestionNo => firstQuestionNo + expectedQuestions - 1;
+
   /// Real-test budget for a complete reading section. Listening is paced by
   /// the audio, so it has no independent countdown.
   int? get budgetSec => this == ExamSection.reading ? 75 * 60 : null;
@@ -137,6 +142,23 @@ List<QuestionGroup> dedupeExamGroups(Iterable<QuestionGroup> groups) {
     result.add(group);
   }
   return result;
+}
+
+/// Keeps only questions numbered [from]..[to] (inclusive) and drops groups
+/// left without any. A group straddling the range keeps its media but only
+/// the in-range questions. Null bounds keep everything.
+List<QuestionGroup> groupsInRange(
+  Iterable<QuestionGroup> groups, {
+  int? from,
+  int? to,
+}) {
+  if (from == null || to == null) return groups.toList();
+  bool inRange(Question q) => q.no >= from && q.no <= to;
+  return [
+    for (final g in groups)
+      if (g.questions.any(inRange))
+        g.copyWith(questions: g.questions.where(inRange).toList()),
+  ];
 }
 
 /// Parses the cheap exam picker metadata document (`meta/exams`).

@@ -32,6 +32,8 @@ class PracticeState {
     this.saveFailed = false,
     this.section,
     this.testId,
+    this.qStart,
+    this.qEnd,
   });
 
   final PracticePhase phase;
@@ -54,9 +56,17 @@ class PracticeState {
   final ExamSection? section;
   final String? testId;
 
+  /// Inclusive question-number range of a partial exam; null = whole section.
+  final int? qStart;
+  final int? qEnd;
+
   bool get finished => phase == PracticePhase.finished;
   bool get isTest => mode == SessionMode.test;
   bool get isExam => section != null;
+  String? get rangeLabel => qStart == null ? null : 'câu $qStart–$qEnd';
+
+  /// e.g. `T01 · câu 1–49` for exam headers.
+  String get examLabel => [examTestShortLabel(testId), ?rangeLabel].join(' · ');
 
   QuestionGroup? get currentGroup =>
       groupIndex < groups.length ? groups[groupIndex] : null;
@@ -111,6 +121,8 @@ class PracticeState {
     saveFailed: saveFailed ?? this.saveFailed,
     section: section ?? this.section,
     testId: testId ?? this.testId,
+    qStart: qStart,
+    qEnd: qEnd,
   );
 }
 
@@ -304,11 +316,14 @@ class SessionController extends Notifier<PracticeState?> {
     }
   }
 
-  /// Start a full exam section for one source test. Answers stay hidden until
-  /// the whole section is submitted, regardless of how many groups it has.
+  /// Start a full exam section for one source test, or only questions
+  /// [qStart]..[qEnd] of it. Answers stay hidden until the whole session is
+  /// submitted, regardless of how many groups it has.
   Future<void> startExam({
     required String testId,
     required ExamSection section,
+    int? qStart,
+    int? qEnd,
   }) async {
     state = PracticeState(
       phase: PracticePhase.loading,
@@ -318,16 +333,23 @@ class SessionController extends Notifier<PracticeState?> {
       count: 0,
       section: section,
       testId: testId,
+      qStart: qStart,
+      qEnd: qEnd,
     );
     try {
-      final picked = dedupeExamGroups(
-        await ref
-            .read(groupRepositoryProvider)
-            .publishedExamGroups(testId, section),
+      final picked = groupsInRange(
+        dedupeExamGroups(
+          await ref
+              .read(groupRepositoryProvider)
+              .publishedExamGroups(testId, section),
+        ),
+        from: qStart,
+        to: qEnd,
       );
       if (picked.isEmpty) {
+        final range = qStart == null ? '' : 'câu $qStart–$qEnd ';
         _fail(
-          'Chưa có dữ liệu ${section.label} cho ${examTestTitle(testId)}. '
+          'Chưa có dữ liệu ${section.label} ${range}cho ${examTestTitle(testId)}. '
           'Dữ liệu đang được nhập — quay lại sau nhé.',
         );
         return;
@@ -401,6 +423,8 @@ class SessionController extends Notifier<PracticeState?> {
         resetSeen: s.resetSeen,
         section: s.section,
         testId: s.testId,
+        qStart: s.qStart,
+        qEnd: s.qEnd,
       ),
     );
   }
@@ -424,11 +448,15 @@ class SessionController extends Notifier<PracticeState?> {
       count: p.groupIds.length,
       section: p.section,
       testId: p.testId,
+      qStart: p.qStart,
+      qEnd: p.qEnd,
     );
     try {
-      final groups = await ref
-          .read(groupRepositoryProvider)
-          .groupsByIds(p.groupIds);
+      final groups = groupsInRange(
+        await ref.read(groupRepositoryProvider).groupsByIds(p.groupIds),
+        from: p.qStart,
+        to: p.qEnd,
+      );
       if (groups.length != p.groupIds.length) {
         await _clearPending(); // a group was removed from the bank meanwhile
         state = null;
@@ -487,6 +515,8 @@ class SessionController extends Notifier<PracticeState?> {
       source: s.source,
       section: s.section?.name,
       testId: s.testId,
+      qStart: s.qStart,
+      qEnd: s.qEnd,
       parts: partIds,
       groupIds: [for (final g in s.groups) g.id],
       answers: s.answers,

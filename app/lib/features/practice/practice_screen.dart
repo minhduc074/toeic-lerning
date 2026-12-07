@@ -68,7 +68,7 @@ class PracticeScreen extends ConsumerWidget {
     final accent = part <= 4
         ? context.tokens.listening
         : context.tokens.reading;
-    final examPrefix = s.isExam ? '${examTestShortLabel(s.testId)} · ' : '';
+    final examPrefix = s.isExam ? '${s.examLabel} · ' : '';
     return _Shortcuts(
       group: group,
       review: review,
@@ -499,7 +499,11 @@ class _NavBar extends ConsumerWidget {
 /// (75 min / 100 questions: P5 ≈ 22 s, P6 ≈ 30 s, P7 ≈ 60 s per question).
 /// Listening has none: the audio sets the pace.
 int? readingBudgetSec(PracticeState s) {
-  if (s.section == ExamSection.reading) return ExamSection.reading.budgetSec;
+  if (s.section == ExamSection.reading) {
+    final full = ExamSection.reading.budgetSec!;
+    if (s.qStart == null) return full;
+    return full * s.totalQuestions ~/ ExamSection.reading.expectedQuestions;
+  }
   return switch (s.part) {
     5 => s.totalQuestions * 22,
     6 => s.totalQuestions * 30,

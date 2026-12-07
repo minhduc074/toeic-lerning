@@ -22,6 +22,8 @@ class PendingSession {
     required this.resetSeen,
     this.section,
     this.testId,
+    this.qStart,
+    this.qEnd,
   });
 
   final String uid;
@@ -36,6 +38,8 @@ class PendingSession {
   final bool resetSeen;
   final ExamSection? section;
   final String? testId;
+  final int? qStart;
+  final int? qEnd;
 
   Map<String, Object?> toJson() => {
     'uid': uid,
@@ -50,6 +54,8 @@ class PendingSession {
     'resetSeen': resetSeen,
     'section': section?.name,
     'testId': testId,
+    'qStart': qStart,
+    'qEnd': qEnd,
   };
 
   factory PendingSession.fromJson(Map<String, dynamic> j) => PendingSession(
@@ -67,6 +73,8 @@ class PendingSession {
         ? null
         : ExamSection.values.byName(j['section'] as String),
     testId: j['testId'] as String?,
+    qStart: j['qStart'] as int?,
+    qEnd: j['qEnd'] as int?,
   );
 }
 

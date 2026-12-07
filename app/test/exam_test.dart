@@ -61,6 +61,41 @@ void main() {
     expect(groups.expand((g) => g.questions.map((q) => q.no)), [151, 152, 153]);
   });
 
+  test('groupsInRange keeps in-range questions and drops empty groups', () {
+    final groups = groupsInRange(
+      [
+        examGroup('t01-p3-q032-034', 3, [32, 33, 34]),
+        examGroup('t01-p3-q047-049', 3, [47, 48, 49]),
+        examGroup('t01-p3-q050-052', 3, [50, 51, 52]),
+      ],
+      from: 33,
+      to: 49,
+    );
+
+    expect(groups.map((g) => g.id), ['t01-p3-q032-034', 't01-p3-q047-049']);
+    expect(groups.first.questions.map((q) => q.no), [33, 34]);
+    expect(groups.last.questions.map((q) => q.no), [47, 48, 49]);
+  });
+
+  test('groupsInRange without bounds keeps the whole section', () {
+    final groups = [
+      examGroup('t01-p1-q001', 1, [1]),
+      examGroup('t01-p5-q101', 5, [101]),
+    ];
+
+    expect(groupsInRange(groups).map((g) => g.id), [
+      't01-p1-q001',
+      't01-p5-q101',
+    ]);
+  });
+
+  test('exam sections use TOEIC question numbering', () {
+    expect(ExamSection.listening.firstQuestionNo, 1);
+    expect(ExamSection.listening.lastQuestionNo, 100);
+    expect(ExamSection.reading.firstQuestionNo, 101);
+    expect(ExamSection.reading.lastQuestionNo, 200);
+  });
+
   test('outcomesByPart scores mixed-part sessions independently', () {
     final groups = [
       examGroup('t01-p1-q001', 1, [1, 2]),
