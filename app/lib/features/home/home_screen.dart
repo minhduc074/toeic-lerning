@@ -53,6 +53,22 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  static const _unlockTaps = 10;
+  static const _unlockTapGap = Duration(seconds: 2);
+  int _taps = 0;
+  DateTime? _lastTap;
+
+  void _onTitleTap() {
+    final now = DateTime.now();
+    final last = _lastTap;
+    _lastTap = now;
+    final consecutive = last != null && now.difference(last) <= _unlockTapGap;
+    _taps = consecutive ? _taps + 1 : 1;
+    if (_taps < _unlockTaps) return;
+    _taps = 0;
+    ref.read(examsUnlockedProvider.notifier).unlock();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -63,7 +79,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       });
     }
     final exam = widget.setupExam;
-    if (exam != null) {
+    if (exam != null && ref.read(examsUnlockedProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) showExamSetup(context, exam);
       });
@@ -86,10 +102,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final name = (appUser?.displayName ?? user?.displayName ?? '')
         .split(' ')
         .last;
+    final examsUnlocked = ref.watch(examsUnlockedProvider);
+    final pending = ref.watch(pendingSessionProvider).value;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(name.isEmpty ? 'TOEIC Practice' : 'Chào $name'),
+        title: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _onTitleTap,
+          child: Text(name.isEmpty ? 'TOEIC Practice' : 'Chào $name'),
+        ),
         actions: [
           if (streak > 0)
             Padding(
@@ -137,19 +159,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (ref.watch(pendingSessionProvider).value
-                  case final pending?) ...[
+              if (pending != null &&
+                  (examsUnlocked || pending.section == null)) ...[
                 _ResumeCard(pending: pending),
                 const SizedBox(height: 12),
               ],
               _TodayCard(today: today),
               const SizedBox(height: 20),
-              _SectionHeader(
-                'LÀM THEO ĐỀ',
-                Theme.of(context).colorScheme.primary,
-              ),
-              const _ExamCards(),
-              const SizedBox(height: 20),
+              if (examsUnlocked) ...[
+                _SectionHeader(
+                  'LÀM THEO ĐỀ',
+                  Theme.of(context).colorScheme.primary,
+                ),
+                const _ExamCards(),
+                const SizedBox(height: 20),
+              ],
               _SectionHeader('LISTENING', tokens.listening),
               _PartGrid(parts: _parts.where((p) => p.isListening).toList()),
               const SizedBox(height: 20),

@@ -14,6 +14,17 @@ final examCatalogProvider = FutureProvider<List<ExamTestInfo>>((ref) async {
   return ref.watch(groupRepositoryProvider).examCatalog();
 });
 
+final examsUnlockedProvider = NotifierProvider<ExamsUnlocked, bool>(
+  ExamsUnlocked.new,
+);
+
+class ExamsUnlocked extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void unlock() => state = true;
+}
+
 /// Bottom sheet to pick one exam and do its full listening/reading section.
 Future<void> showExamSetup(BuildContext context, ExamSection section) {
   return showModalBottomSheet(
