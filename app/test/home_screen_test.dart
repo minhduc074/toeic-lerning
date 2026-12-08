@@ -18,42 +18,50 @@ Widget home() => ProviderScope(
 void main() {
   const title = 'TOEIC Practice';
   const examHeader = 'LÀM THEO ĐỀ';
+  final accountName = find.byKey(const ValueKey('account-name'));
 
-  testWidgets('exam section is hidden until the title is tapped 10 times', (
+  Future<void> tapAccountName(WidgetTester t, int times) async {
+    await t.tap(find.byIcon(Icons.account_circle_outlined));
+    await t.pumpAndSettle();
+    for (var i = 0; i < times; i++) {
+      await t.tap(accountName);
+    }
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('ten taps on the account name in the menu unlock exams', (
     t,
   ) async {
     await t.pumpWidget(home());
     await t.pumpAndSettle();
     expect(find.text(examHeader), findsNothing);
 
-    for (var i = 0; i < 9; i++) {
+    await tapAccountName(t, 9);
+    expect(find.text(examHeader), findsNothing);
+
+    await t.tap(accountName);
+    await t.pumpAndSettle();
+    expect(find.text(examHeader), findsOneWidget);
+    expect(find.text('LISTENING'), findsOneWidget);
+  });
+
+  testWidgets('taps on the title do not unlock exams', (t) async {
+    await t.pumpWidget(home());
+    await t.pumpAndSettle();
+    for (var i = 0; i < 10; i++) {
       await t.tap(find.text(title));
     }
     await t.pumpAndSettle();
     expect(find.text(examHeader), findsNothing);
-
-    await t.tap(find.text(title));
-    await t.pumpAndSettle();
-    expect(find.text(examHeader), findsOneWidget);
   });
 
-  testWidgets('account menu unlocks the exam section on any platform', (
-    t,
-  ) async {
+  testWidgets('unlock entry is not shown in the account menu', (t) async {
     await t.pumpWidget(home());
     await t.pumpAndSettle();
-    expect(find.text(examHeader), findsNothing);
-
     await t.tap(find.byIcon(Icons.account_circle_outlined));
     await t.pumpAndSettle();
-    await t.tap(find.text('Mở khóa làm theo đề'));
-    await t.pumpAndSettle();
-    expect(find.text(examHeader), findsOneWidget);
-    expect(find.text('LISTENING'), findsOneWidget);
-
-    await t.tap(find.byIcon(Icons.account_circle_outlined));
-    await t.pumpAndSettle();
-    expect(find.text('Mở khóa làm theo đề'), findsNothing);
+    expect(find.text('Đăng xuất'), findsOneWidget);
+    expect(find.textContaining('Mở khóa'), findsNothing);
   });
 
   testWidgets('locked accounts see no practice content', (t) async {
@@ -70,11 +78,9 @@ void main() {
   ) async {
     await t.pumpWidget(home());
     await t.pumpAndSettle();
-    for (var i = 0; i < 9; i++) {
-      await t.tap(find.text(title));
-    }
+    await tapAccountName(t, 9);
     await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
-    await t.tap(find.text(title));
+    await t.tap(accountName);
     await t.pumpAndSettle();
     expect(find.text(examHeader), findsNothing);
   });
