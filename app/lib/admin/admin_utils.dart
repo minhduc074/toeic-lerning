@@ -8,6 +8,8 @@ String normalizedTestId(QuestionGroup group) {
   final source = group.source?.testId ?? '';
   final m = RegExp(r't(\d{2})$', caseSensitive: false).firstMatch(source);
   if (m != null) return 't${m.group(1)}'.toLowerCase();
+  final h = RegExp(r'^h\d{3}$', caseSensitive: false).firstMatch(source);
+  if (h != null) return source.toLowerCase();
   return group.source?.kind == SourceKind.generated ? 'generated' : 'khác';
 }
 

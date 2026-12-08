@@ -132,6 +132,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
       data: (allGroups) {
         final tests = <String>{
           for (var i = 1; i <= 10; i++) 't${i.toString().padLeft(2, '0')}',
+          for (var i = 1; i <= 10; i++) 'h2${i.toString().padLeft(2, '0')}',
           'generated',
           'khác',
           ?_test,

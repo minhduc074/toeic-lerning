@@ -83,6 +83,8 @@ class ExamTestInfo {
 
 String examTestTitle(String testId) {
   final normalized = testId.toUpperCase();
+  final hacker = RegExp(r'^H2(\d{2})$').firstMatch(normalized);
+  if (hacker != null) return 'Đề H2 ${hacker.group(1)}';
   final generic = RegExp(r'(?:^|-)T?(\d+)$').firstMatch(normalized);
   if (generic != null) {
     final n = int.parse(generic.group(1)!);
@@ -94,6 +96,8 @@ String examTestTitle(String testId) {
 String examTestShortLabel(String? testId) {
   if (testId == null) return '';
   final normalized = testId.toUpperCase();
+  final hacker = RegExp(r'^H2(\d{2})$').firstMatch(normalized);
+  if (hacker != null) return 'H2-${hacker.group(1)}';
   final m = RegExp(r'(?:^|-)T?(\d+)$').firstMatch(normalized);
   return m == null
       ? testId

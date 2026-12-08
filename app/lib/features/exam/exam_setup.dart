@@ -319,12 +319,14 @@ class _ExamTile extends StatelessWidget {
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: accent.withValues(alpha: 0.14),
-          child: Text(
-            test.shortLabel,
-            style: TextStyle(
-              color: accent,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
+          child: FittedBox(
+            child: Text(
+              test.shortLabel,
+              style: TextStyle(
+                color: accent,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
             ),
           ),
         ),

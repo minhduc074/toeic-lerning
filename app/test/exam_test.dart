@@ -49,6 +49,12 @@ void main() {
     expect(examTestShortLabel('X26-T01'), 'T01');
   });
 
+  test('H2 test ids keep their own labels and do not map to T01', () {
+    expect(examTestTitle('H201'), 'Đề H2 01');
+    expect(examTestShortLabel('H201'), 'H2-01');
+    expect(examTestTitle('H210'), 'Đề H2 10');
+  });
+
   test('dedupeExamGroups prefers larger overlapping passage groups', () {
     final groups = dedupeExamGroups([
       examGroup('t01-p7-q151', 7, [151]),
