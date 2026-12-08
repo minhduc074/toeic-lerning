@@ -49,10 +49,20 @@ void main() {
     await t.tap(find.text('Mở khóa làm theo đề'));
     await t.pumpAndSettle();
     expect(find.text(examHeader), findsOneWidget);
+    expect(find.text('LISTENING'), findsOneWidget);
 
     await t.tap(find.byIcon(Icons.account_circle_outlined));
     await t.pumpAndSettle();
     expect(find.text('Mở khóa làm theo đề'), findsNothing);
+  });
+
+  testWidgets('locked accounts see no practice content', (t) async {
+    await t.pumpWidget(home());
+    await t.pumpAndSettle();
+    expect(find.text('Tài khoản chưa được mở khóa'), findsOneWidget);
+    expect(find.text('LISTENING'), findsNothing);
+    expect(find.text('READING'), findsNothing);
+    expect(find.text('P1'), findsNothing);
   });
 
   testWidgets('taps separated by a pause do not count as consecutive', (

@@ -10,11 +10,14 @@ import '../../features/practice/result_screen.dart';
 import '../firebase/providers.dart';
 import '../models/exam.dart';
 
+const _lockedRoutes = ['/practice/', '/review/', '/result', '/leaderboard/'];
+
 /// One router for the app lifetime; auth changes only re-run [redirect]
 /// (re-creating the router would drop the current URL, e.g. on web reload).
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref.listen(authStateProvider, (_, _) => refresh.value++);
+  ref.listen(appUserProvider, (_, _) => refresh.value++);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -35,6 +38,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               ).toString();
       }
       if (loggedIn && onLogin) return state.uri.queryParameters['from'] ?? '/';
+      // locked accounts: learning screens are reachable only after unlock
+      final appUser = ref.read(appUserProvider);
+      final locked = !appUser.isLoading && appUser.value?.examsUnlocked != true;
+      if (loggedIn &&
+          locked &&
+          _lockedRoutes.any(state.matchedLocation.startsWith)) {
+        return '/';
+      }
       return null;
     },
     routes: [

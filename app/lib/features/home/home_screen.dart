@@ -103,6 +103,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .split(' ')
         .last;
     final examsUnlocked = ref.watch(examsUnlockedProvider);
+    final loading = ref.watch(appUserProvider).isLoading;
     final pending = ref.watch(pendingSessionProvider).value;
 
     return Scaffold(
@@ -113,7 +114,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Text(name.isEmpty ? 'TOEIC Practice' : 'Chào $name'),
         ),
         actions: [
-          if (streak > 0)
+          if (streak > 0 && examsUnlocked)
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: Chip(
@@ -163,39 +164,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 960),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (pending != null &&
-                  (examsUnlocked || pending.section == null)) ...[
-                _ResumeCard(pending: pending),
-                const SizedBox(height: 12),
-              ],
-              _TodayCard(today: today),
-              const SizedBox(height: 20),
-              if (examsUnlocked) ...[
-                _SectionHeader(
-                  'LÀM THEO ĐỀ',
-                  Theme.of(context).colorScheme.primary,
+          child: loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    if (!examsUnlocked)
+                      const _LockedNotice()
+                    else ...[
+                      if (pending != null) ...[
+                        _ResumeCard(pending: pending),
+                        const SizedBox(height: 12),
+                      ],
+                      _TodayCard(today: today),
+                      const SizedBox(height: 20),
+                      _SectionHeader(
+                        'LÀM THEO ĐỀ',
+                        Theme.of(context).colorScheme.primary,
+                      ),
+                      const _ExamCards(),
+                      const SizedBox(height: 20),
+                      _SectionHeader('LISTENING', tokens.listening),
+                      _PartGrid(
+                        parts: _parts.where((p) => p.isListening).toList(),
+                      ),
+                      const SizedBox(height: 20),
+                      _SectionHeader('READING', tokens.reading),
+                      _PartGrid(
+                        parts: _parts.where((p) => !p.isListening).toList(),
+                      ),
+                      if (totalWrong > 0) ...[
+                        const SizedBox(height: 20),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.replay),
+                          label: Text('Ôn câu sai ($totalWrong)'),
+                          onPressed: () => _pickWrongPart(context, appUser!),
+                        ),
+                      ],
+                    ],
+                  ],
                 ),
-                const _ExamCards(),
-                const SizedBox(height: 20),
-              ],
-              _SectionHeader('LISTENING', tokens.listening),
-              _PartGrid(parts: _parts.where((p) => p.isListening).toList()),
-              const SizedBox(height: 20),
-              _SectionHeader('READING', tokens.reading),
-              _PartGrid(parts: _parts.where((p) => !p.isListening).toList()),
-              if (totalWrong > 0) ...[
-                const SizedBox(height: 20),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.replay),
-                  label: Text('Ôn câu sai ($totalWrong)'),
-                  onPressed: () => _pickWrongPart(context, appUser!),
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );
@@ -227,6 +235,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       showSessionSetup(context, part, source: SessionSource.wrong);
     }
   }
+}
+
+/// Shown instead of all learning content until the account is unlocked.
+class _LockedNotice extends StatelessWidget {
+  const _LockedNotice();
+
+  @override
+  Widget build(BuildContext context) => const Card(
+    child: Padding(
+      padding: EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.lock_outline, size: 40),
+          SizedBox(height: 12),
+          Text(
+            'Tài khoản chưa được mở khóa',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          SizedBox(height: 4),
+          Text(
+            'Mở khóa từ menu tài khoản (góc trên bên phải) để luyện tập.',
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ResumeCard extends ConsumerWidget {
