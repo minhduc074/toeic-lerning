@@ -248,16 +248,16 @@ class _LockedNotice extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.lock_outline, size: 40),
+          Icon(Icons.inbox_outlined, size: 40),
           SizedBox(height: 12),
           Text(
-            'Tài khoản chưa được mở khóa',
+            'Chưa có dữ liệu',
             textAlign: TextAlign.center,
             style: TextStyle(fontWeight: FontWeight.w600),
           ),
           SizedBox(height: 4),
           Text(
-            'Mở khóa từ menu tài khoản (góc trên bên phải) để luyện tập.',
+            'Dữ liệu đang được nhập — quay lại sau nhé.',
             textAlign: TextAlign.center,
           ),
         ],

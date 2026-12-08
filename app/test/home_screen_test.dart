@@ -59,7 +59,7 @@ void main() {
   testWidgets('locked accounts see no practice content', (t) async {
     await t.pumpWidget(home());
     await t.pumpAndSettle();
-    expect(find.text('Tài khoản chưa được mở khóa'), findsOneWidget);
+    expect(find.text('Chưa có dữ liệu'), findsOneWidget);
     expect(find.text('LISTENING'), findsNothing);
     expect(find.text('READING'), findsNothing);
     expect(find.text('P1'), findsNothing);
