@@ -60,6 +60,7 @@ _AppUser _$AppUserFromJson(Map<String, dynamic> json) => _AppUser(
   settings: json['settings'] == null
       ? const UserSettings()
       : UserSettings.fromJson(json['settings'] as Map<String, dynamic>),
+  examsUnlocked: json['examsUnlocked'] as bool? ?? false,
   stats: json['stats'] == null
       ? const UserStats()
       : UserStats.fromJson(json['stats'] as Map<String, dynamic>),
@@ -70,6 +71,7 @@ Map<String, dynamic> _$AppUserToJson(_AppUser instance) => <String, dynamic>{
   'displayName': instance.displayName,
   'photoUrl': instance.photoUrl,
   'settings': instance.settings,
+  'examsUnlocked': instance.examsUnlocked,
   'stats': instance.stats,
 };
 

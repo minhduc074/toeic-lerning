@@ -440,6 +440,12 @@ class SessionController extends Notifier<PracticeState?> {
     if (uid == null) return false;
     final p = await SessionStore.load(uid);
     if (p == null) return false;
+    if (p.section != null) {
+      // exam sessions need the hidden section unlocked; keep the snapshot
+      final unlocked =
+          (await ref.read(appUserProvider.future))?.examsUnlocked ?? false;
+      if (!unlocked) return false;
+    }
     state = PracticeState(
       phase: PracticePhase.loading,
       part: p.part,

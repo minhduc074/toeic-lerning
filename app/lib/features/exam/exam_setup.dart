@@ -15,15 +15,24 @@ final examCatalogProvider = FutureProvider<List<ExamTestInfo>>((ref) async {
   return ref.watch(groupRepositoryProvider).examCatalog();
 });
 
+/// Hidden exam section. Unlocked per account (`users/{uid}.examsUnlocked`),
+/// so it survives reloads and applies only to the account that unlocked it.
 final examsUnlockedProvider = NotifierProvider<ExamsUnlocked, bool>(
   ExamsUnlocked.new,
 );
 
 class ExamsUnlocked extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() => ref.watch(appUserProvider).value?.examsUnlocked ?? false;
 
-  void unlock() => state = true;
+  void unlock() {
+    if (state) return;
+    state = true;
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid != null) {
+      ref.read(userRepositoryProvider).setExamsUnlocked(uid).ignore();
+    }
+  }
 }
 
 /// Bottom sheet to pick one exam and do its full listening/reading section.

@@ -575,7 +575,8 @@ as int,
 /// @nodoc
 mixin _$AppUser {
 
- String get uid; String? get displayName; String? get photoUrl; UserSettings get settings;/// Stats keyed by part as string in Firestore: '1'..'7'.
+ String get uid; String? get displayName; String? get photoUrl; UserSettings get settings;/// Hidden "Làm theo đề" section, unlocked once per account (Home title tap).
+ bool get examsUnlocked;/// Stats keyed by part as string in Firestore: '1'..'7'.
 @JsonKey(name: 'stats') UserStats get stats;
 /// Create a copy of AppUser
 /// with the given fields replaced by the non-null parameter values.
@@ -590,20 +591,20 @@ $AppUserCopyWith<AppUser> get copyWith => _$AppUserCopyWithImpl<AppUser>(this as
 @override
 bool operator ==(Object other) {
   final _this = this as AppUser;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppUser&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.photoUrl, _this.photoUrl) || other.photoUrl == _this.photoUrl)&&(identical(other.settings, _this.settings) || other.settings == _this.settings)&&(identical(other.stats, _this.stats) || other.stats == _this.stats));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppUser&&(identical(other.uid, _this.uid) || other.uid == _this.uid)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.photoUrl, _this.photoUrl) || other.photoUrl == _this.photoUrl)&&(identical(other.settings, _this.settings) || other.settings == _this.settings)&&(identical(other.examsUnlocked, _this.examsUnlocked) || other.examsUnlocked == _this.examsUnlocked)&&(identical(other.stats, _this.stats) || other.stats == _this.stats));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as AppUser;
-  return Object.hash(runtimeType,_this.uid,_this.displayName,_this.photoUrl,_this.settings,_this.stats);
+  return Object.hash(runtimeType,_this.uid,_this.displayName,_this.photoUrl,_this.settings,_this.examsUnlocked,_this.stats);
 }
 
 @override
 String toString() {
   final _this = this as AppUser;
-  return 'AppUser(uid: ${_this.uid}, displayName: ${_this.displayName}, photoUrl: ${_this.photoUrl}, settings: ${_this.settings}, stats: ${_this.stats})';
+  return 'AppUser(uid: ${_this.uid}, displayName: ${_this.displayName}, photoUrl: ${_this.photoUrl}, settings: ${_this.settings}, examsUnlocked: ${_this.examsUnlocked}, stats: ${_this.stats})';
 }
 
 
@@ -614,7 +615,7 @@ abstract mixin class $AppUserCopyWith<$Res>  {
   factory $AppUserCopyWith(AppUser value, $Res Function(AppUser) _then) = _$AppUserCopyWithImpl;
 @useResult
 $Res call({
- String uid, String? displayName, String? photoUrl, UserSettings settings,@JsonKey(name: 'stats') UserStats stats
+ String uid, String? displayName, String? photoUrl, UserSettings settings, bool examsUnlocked,@JsonKey(name: 'stats') UserStats stats
 });
 
 
@@ -631,13 +632,14 @@ class _$AppUserCopyWithImpl<$Res>
 
 /// Create a copy of AppUser
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? displayName = freezed,Object? photoUrl = freezed,Object? settings = null,Object? stats = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? uid = null,Object? displayName = freezed,Object? photoUrl = freezed,Object? settings = null,Object? examsUnlocked = null,Object? stats = null,}) {
   return _then(AppUser(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
 as String,displayName: freezed == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String?,photoUrl: freezed == photoUrl ? _self.photoUrl : photoUrl // ignore: cast_nullable_to_non_nullable
 as String?,settings: null == settings ? _self.settings : settings // ignore: cast_nullable_to_non_nullable
-as UserSettings,stats: null == stats ? _self.stats : stats // ignore: cast_nullable_to_non_nullable
+as UserSettings,examsUnlocked: null == examsUnlocked ? _self.examsUnlocked : examsUnlocked // ignore: cast_nullable_to_non_nullable
+as bool,stats: null == stats ? _self.stats : stats // ignore: cast_nullable_to_non_nullable
 as UserStats,
   ));
 }
@@ -741,10 +743,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String uid,  String? displayName,  String? photoUrl,  UserSettings settings, @JsonKey(name: 'stats')  UserStats stats)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String uid,  String? displayName,  String? photoUrl,  UserSettings settings,  bool examsUnlocked, @JsonKey(name: 'stats')  UserStats stats)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppUser() when $default != null:
-return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.stats);case _:
+return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.examsUnlocked,_that.stats);case _:
   return orElse();
 
 }
@@ -762,10 +764,10 @@ return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String uid,  String? displayName,  String? photoUrl,  UserSettings settings, @JsonKey(name: 'stats')  UserStats stats)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String uid,  String? displayName,  String? photoUrl,  UserSettings settings,  bool examsUnlocked, @JsonKey(name: 'stats')  UserStats stats)  $default,) {final _that = this;
 switch (_that) {
 case _AppUser():
-return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.stats);case _:
+return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.examsUnlocked,_that.stats);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -782,10 +784,10 @@ return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String uid,  String? displayName,  String? photoUrl,  UserSettings settings, @JsonKey(name: 'stats')  UserStats stats)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String uid,  String? displayName,  String? photoUrl,  UserSettings settings,  bool examsUnlocked, @JsonKey(name: 'stats')  UserStats stats)?  $default,) {final _that = this;
 switch (_that) {
 case _AppUser() when $default != null:
-return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.stats);case _:
+return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.examsUnlocked,_that.stats);case _:
   return null;
 
 }
@@ -797,13 +799,15 @@ return $default(_that.uid,_that.displayName,_that.photoUrl,_that.settings,_that.
 @JsonSerializable()
 
 class _AppUser implements AppUser {
-  const _AppUser({required this.uid, this.displayName, this.photoUrl, this.settings = const UserSettings(), @JsonKey(name: 'stats') this.stats = const UserStats()});
+  const _AppUser({required this.uid, this.displayName, this.photoUrl, this.settings = const UserSettings(), this.examsUnlocked = false, @JsonKey(name: 'stats') this.stats = const UserStats()});
   factory _AppUser.fromJson(Map<String, dynamic> json) => _$AppUserFromJson(json);
 
 @override final  String uid;
 @override final  String? displayName;
 @override final  String? photoUrl;
 @override@JsonKey() final  UserSettings settings;
+/// Hidden "Làm theo đề" section, unlocked once per account (Home title tap).
+@override@JsonKey() final  bool examsUnlocked;
 /// Stats keyed by part as string in Firestore: '1'..'7'.
 @override@JsonKey(name: 'stats') final  UserStats stats;
 
@@ -820,18 +824,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppUser&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.photoUrl, photoUrl) || other.photoUrl == photoUrl)&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.stats, stats) || other.stats == stats));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppUser&&(identical(other.uid, uid) || other.uid == uid)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.photoUrl, photoUrl) || other.photoUrl == photoUrl)&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.examsUnlocked, examsUnlocked) || other.examsUnlocked == examsUnlocked)&&(identical(other.stats, stats) || other.stats == stats));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,uid,displayName,photoUrl,settings,stats);
+    return Object.hash(runtimeType,uid,displayName,photoUrl,settings,examsUnlocked,stats);
 }
 
 @override
 String toString() {
-    return 'AppUser(uid: $uid, displayName: $displayName, photoUrl: $photoUrl, settings: $settings, stats: $stats)';
+    return 'AppUser(uid: $uid, displayName: $displayName, photoUrl: $photoUrl, settings: $settings, examsUnlocked: $examsUnlocked, stats: $stats)';
 }
 
 
@@ -842,7 +846,7 @@ abstract mixin class _$AppUserCopyWith<$Res> implements $AppUserCopyWith<$Res> {
   factory _$AppUserCopyWith(_AppUser value, $Res Function(_AppUser) _then) = __$AppUserCopyWithImpl;
 @override @useResult
 $Res call({
- String uid, String? displayName, String? photoUrl, UserSettings settings,@JsonKey(name: 'stats') UserStats stats
+ String uid, String? displayName, String? photoUrl, UserSettings settings, bool examsUnlocked,@JsonKey(name: 'stats') UserStats stats
 });
 
 
@@ -859,13 +863,14 @@ class __$AppUserCopyWithImpl<$Res>
 
 /// Create a copy of AppUser
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? displayName = freezed,Object? photoUrl = freezed,Object? settings = null,Object? stats = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? uid = null,Object? displayName = freezed,Object? photoUrl = freezed,Object? settings = null,Object? examsUnlocked = null,Object? stats = null,}) {
   return _then(_AppUser(
 uid: null == uid ? _self.uid : uid // ignore: cast_nullable_to_non_nullable
 as String,displayName: freezed == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String?,photoUrl: freezed == photoUrl ? _self.photoUrl : photoUrl // ignore: cast_nullable_to_non_nullable
 as String?,settings: null == settings ? _self.settings : settings // ignore: cast_nullable_to_non_nullable
-as UserSettings,stats: null == stats ? _self.stats : stats // ignore: cast_nullable_to_non_nullable
+as UserSettings,examsUnlocked: null == examsUnlocked ? _self.examsUnlocked : examsUnlocked // ignore: cast_nullable_to_non_nullable
+as bool,stats: null == stats ? _self.stats : stats // ignore: cast_nullable_to_non_nullable
 as UserStats,
   ));
 }

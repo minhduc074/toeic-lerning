@@ -52,6 +52,9 @@ abstract class AppUser with _$AppUser {
     String? photoUrl,
     @Default(UserSettings()) UserSettings settings,
 
+    /// Hidden "Làm theo đề" section, unlocked once per account (Home title tap).
+    @Default(false) bool examsUnlocked,
+
     /// Stats keyed by part as string in Firestore: '1'..'7'.
     @JsonKey(name: 'stats') @Default(UserStats()) UserStats stats,
   }) = _AppUser;
