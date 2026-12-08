@@ -159,7 +159,8 @@ class _GroupViewState extends ConsumerState<GroupView> {
           );
         }
         // Mobile with scan images: images stay put, questions scroll beneath.
-        if (group.imagePaths.isNotEmpty) {
+        // Several P7 scans would each get a sliver of the screen, so they go to the tabs.
+        if (group.imagePaths.isNotEmpty && !(group.part == 7 && group.imagePaths.length > 1)) {
           return _ImageOnTop(
             imagePaths: group.imagePaths,
             questions: questions,
