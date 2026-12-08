@@ -37,6 +37,24 @@ void main() {
     expect(find.text(examHeader), findsOneWidget);
   });
 
+  testWidgets('account menu unlocks the exam section on any platform', (
+    t,
+  ) async {
+    await t.pumpWidget(home());
+    await t.pumpAndSettle();
+    expect(find.text(examHeader), findsNothing);
+
+    await t.tap(find.byIcon(Icons.account_circle_outlined));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mở khóa làm theo đề'));
+    await t.pumpAndSettle();
+    expect(find.text(examHeader), findsOneWidget);
+
+    await t.tap(find.byIcon(Icons.account_circle_outlined));
+    await t.pumpAndSettle();
+    expect(find.text('Mở khóa làm theo đề'), findsNothing);
+  });
+
   testWidgets('taps separated by a pause do not count as consecutive', (
     t,
   ) async {

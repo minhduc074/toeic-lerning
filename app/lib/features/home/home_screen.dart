@@ -133,6 +133,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ref.read(authRepositoryProvider).signOut();
               } else if (v == 'install') {
                 showInstallGuide(context);
+              } else if (v == 'unlock') {
+                ref.read(examsUnlockedProvider.notifier).unlock();
               }
             },
             itemBuilder: (_) => [
@@ -147,6 +149,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const PopupMenuItem(
                   value: 'install',
                   child: Text('Cài lên màn hình chính'),
+                ),
+              if (!examsUnlocked)
+                const PopupMenuItem(
+                  value: 'unlock',
+                  child: Text('Mở khóa làm theo đề'),
                 ),
               const PopupMenuItem(value: 'signout', child: Text('Đăng xuất')),
             ],
