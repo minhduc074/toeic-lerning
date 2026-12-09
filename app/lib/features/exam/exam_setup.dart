@@ -310,7 +310,7 @@ class _ExamTile extends StatelessWidget {
     final complete = status.isComplete(section);
     final tokens = context.tokens;
     final subtitle = complete
-        ? 'Đủ ${status.questionCount} câu · ${status.groupCount} bộ'
+        ? 'Đủ ${status.questionCount} câu thi'
         : 'Mới có ${status.questionCount}/${section.expectedQuestions} câu · '
               'đang nhập dữ liệu';
 

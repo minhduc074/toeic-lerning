@@ -46,6 +46,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Làm toàn bộ Listening.'), findsOneWidget);
     expect(find.text('Đề luyện 01'), findsOneWidget);
+    expect(find.text('Đủ 100 câu thi'), findsOneWidget);
+    expect(find.textContaining('54 bộ'), findsNothing);
 
     await t.enterText(find.widgetWithText(TextField, 'Đến câu'), '49');
     await t.pump();
