@@ -1,8 +1,9 @@
 """Merge data/explain/<test>/<groupId>.json outputs into Firestore questionGroups.
 
-Read-modify-write per group: transcriptVi on the group, explanation/explanationVi/
-vocab per question matched by `no`. Sets explanationStatus=draft (admin approves
-to reviewed), explanationModel, explanationUpdatedAt. Never touches `status`.
+Read-modify-write per group: transcript (when present) and transcriptVi on the
+group, explanation/explanationVi/vocab per question matched by `no`. Sets
+explanationStatus=draft (admin approves to reviewed), explanationModel,
+explanationUpdatedAt. Never touches `status`.
 """
 
 from __future__ import annotations
@@ -85,6 +86,9 @@ def apply_explain(key: str, data: dict, auth: FirebaseCliAuth,
         return False, "; ".join(problems[:3])
 
     changed = False
+    if data.get("transcript") and data["transcript"] != cur.get("transcript"):
+        cur["transcript"] = data["transcript"]
+        changed = True
     if data.get("transcriptVi") and data["transcriptVi"] != cur.get("transcriptVi"):
         cur["transcriptVi"] = data["transcriptVi"]
         changed = True
