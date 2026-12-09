@@ -35,9 +35,11 @@ hoặc làm nguyên đề Listening/Reading theo format thi thật. Mục đích
 | M7 Transcript + giải thích song ngữ | Xong | Đủ 10 đề: transcript EN/VI + giải thích reviewed; pipeline `explain-in` → subagent → `explain-check` → `explain-write` |
 | M8 Mở rộng | Một phần | Đã có: `recut`, APK update check, ảnh/biểu đồ P3/P4/P7, leaderboard + difficulty. Còn: `generate`, thống kê charts, màn câu sai chuyên biệt, settings/dark-mode toggle |
 | M9 Tối ưu Firestore | Xong | Practice đọc `partIndex`, `meta/exams`, import/explain skip unchanged qua contentHash |
+| M10 Cache & giảm request | Đã lên kế hoạch | Phase 0 đo baseline, Phase 1 content version + cache-first + cache media/kết quả/leaderboard (xem `docs/DESIGN.md` §17) |
 
 ### TODO ưu tiên
 
+- [ ] M10: đo baseline reads/writes trên Web + APK, rồi triển khai Phase 1 (`docs/DESIGN.md` §17)
 - [ ] M8 còn lại: `generate` (sinh câu mới), thống kê charts, màn câu sai chuyên biệt, settings/dark-mode toggle
 - [ ] Hoàn thiện admin/editor cho M7: edit `transcriptVi`, approve từng group, preserve explanation fields khi lưu
 - [ ] Patch các transcript P3/P4 còn thiếu lượt thoại do capture boundary (quy trình `MANUAL_TRANSCRIPT_PATCHES`)
@@ -106,9 +108,11 @@ bank, or sit a full Listening/Reading test in the real exam format. Built for se
 | M7 Bilingual transcripts + explanations | Done | All 10 exams: EN/VI transcripts + reviewed explanations; pipeline `explain-in` → subagent → `explain-check` → `explain-write` |
 | M8 Expansion | Partial | Done: `recut`, APK update check, P3/P4/P7 images/graphics, leaderboard + difficulty. Remaining: `generate`, charted stats, dedicated wrong-answer screen, settings/dark-mode toggle |
 | M9 Firestore optimization | Done | Practice reads `partIndex`, `meta/exams` catalog, import/explain skip unchanged writes via contentHash |
+| M10 Caching & request reduction | Planned | Phase 0 measure baseline, Phase 1 content version + cache-first + media/result/leaderboard caching (see `docs/DESIGN.md` §17) |
 
 ### Priority TODO
 
+- [ ] M10: measure baseline reads/writes on Web + APK, then implement Phase 1 (`docs/DESIGN.md` §17)
 - [ ] Remaining M8 items: `generate` (new question synthesis), charted stats, dedicated wrong-answer screen, settings/dark-mode toggle
 - [ ] Finish the M7 admin/editor flow: edit `transcriptVi`, approve individual groups, preserve explanation fields on save
 - [ ] Patch remaining P3/P4 transcript truncations caused by capture boundaries (`MANUAL_TRANSCRIPT_PATCHES` workflow)
