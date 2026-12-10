@@ -25,9 +25,13 @@ final firebaseStorageProvider = Provider<FirebaseStorage>(
   (_) => FirebaseStorage.instance,
 );
 
-/// Current signed-in user, `null` when signed out.
+/// Current signed-in user, `null` when signed out. Anonymous sessions do not
+/// count as signed in: they cannot read content and must use a real account.
 final authStateProvider = StreamProvider<User?>(
-  (ref) => ref.watch(firebaseAuthProvider).authStateChanges(),
+  (ref) => ref
+      .watch(firebaseAuthProvider)
+      .authStateChanges()
+      .map((user) => user?.isAnonymous == true ? null : user),
 );
 
 final authRepositoryProvider = Provider<AuthRepository>(

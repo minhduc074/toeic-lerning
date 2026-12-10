@@ -120,13 +120,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed:
-                    _busy ? null : () => _run(repo.signInAnonymously),
-                icon: const Icon(Icons.person_outline),
-                label: const Text('Tiếp tục ẩn danh'),
-              ),
               if (_busy) ...[
                 const SizedBox(height: 16),
                 const Center(child: CircularProgressIndicator()),

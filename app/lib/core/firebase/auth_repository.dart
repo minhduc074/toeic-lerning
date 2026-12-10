@@ -22,8 +22,6 @@ class AuthRepository {
         GoogleAuthProvider.credential(idToken: idToken));
   }
 
-  Future<UserCredential> signInAnonymously() => _auth.signInAnonymously();
-
   Future<UserCredential> signInWithEmail(String email, String password,
           {bool createAccount = false}) =>
       createAccount
