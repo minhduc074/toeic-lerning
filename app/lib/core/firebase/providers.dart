@@ -42,12 +42,16 @@ final userRepositoryProvider = Provider<UserRepository>(
   (ref) => UserRepository(ref.watch(firestoreProvider)),
 );
 
-final groupRepositoryProvider = Provider<GroupRepository>(
-  (ref) => GroupRepository(
+final groupRepositoryProvider = Provider<GroupRepository>((ref) {
+  final repository = GroupRepository(
     ref.watch(firestoreProvider),
     ref.watch(firebaseStorageProvider),
-  ),
-);
+  );
+  ref.onDispose(() {
+    repository.dispose();
+  });
+  return repository;
+});
 
 final progressRepositoryProvider = Provider<ProgressRepository>(
   (ref) => ProgressRepository(ref.watch(firestoreProvider)),

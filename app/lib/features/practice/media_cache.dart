@@ -13,8 +13,9 @@ import 'audio_media_store_factory.dart';
 
 /// Session media cache shared by practice screens. Audio is stored by the
 /// platform implementation (Blob URL on web, cache file on native); images
-/// are kept as compressed bytes in memory. Storage objects are immutable, so
-/// entries are keyed by Storage path and never revalidated.
+/// are kept as bytes in memory and, on native, persisted by the same store.
+/// Storage objects are immutable, so entries are keyed by Storage path and
+/// never revalidated.
 final practiceMediaCacheProvider = Provider<PracticeMediaCache>((ref) {
   final repository = ref.watch(groupRepositoryProvider);
   final cache = PracticeMediaCache(resolveUrl: repository.downloadUrl);
@@ -225,11 +226,14 @@ class PracticeMediaCache {
     final remoteUrl = await _resolveUrl(job.path);
     return job.kind == _MediaKind.audio
         ? _downloadAudio(job.path, remoteUrl)
-        : _downloadImage(remoteUrl);
+        : _downloadImage(job.path, remoteUrl);
   }
 
+  static String _storeKey(String path, String ext) =>
+      '${sha256.convert(utf8.encode(path))}.$ext';
+
   Future<PreparedAudio> _downloadAudio(String path, String remoteUrl) async {
-    final key = sha256.convert(utf8.encode(path)).toString();
+    final key = _storeKey(path, 'mp3');
     try {
       final cached = await _audioStore.get(key);
       if (cached != null) return PreparedAudio(cached, cached: true);
@@ -245,9 +249,15 @@ class PracticeMediaCache {
     }
   }
 
-  Future<PreparedImage> _downloadImage(String remoteUrl) async {
+  Future<PreparedImage> _downloadImage(String path, String remoteUrl) async {
+    final key = _storeKey(path, 'img');
     try {
-      return PreparedImage.bytes(await _getBytes(remoteUrl));
+      final cached = await _audioStore.getBytes(key);
+      if (cached != null) return PreparedImage.bytes(cached);
+
+      final bytes = await _getBytes(remoteUrl);
+      await _audioStore.putBytes(key, bytes).catchError((_) {});
+      return PreparedImage.bytes(bytes);
     } catch (_) {
       return PreparedImage.remote(remoteUrl);
     }

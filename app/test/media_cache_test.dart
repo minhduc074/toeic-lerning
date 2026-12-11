@@ -9,6 +9,7 @@ import 'package:toeic_app/features/practice/media_cache.dart';
 
 class _MemoryAudioStore implements AudioMediaStore {
   final entries = <String, String>{};
+  final bytes = <String, Uint8List>{};
 
   @override
   Future<String?> get(String key) async => entries[key];
@@ -17,6 +18,12 @@ class _MemoryAudioStore implements AudioMediaStore {
   Future<String> put(String key, Uint8List bytes, String contentType) async {
     return entries[key] = 'memory:$key';
   }
+
+  @override
+  Future<Uint8List?> getBytes(String key) async => bytes[key];
+
+  @override
+  Future<void> putBytes(String key, Uint8List data) async => bytes[key] = data;
 }
 
 class _Client extends http.BaseClient {
@@ -94,6 +101,33 @@ void main() {
     expect(prepared.uri, 'https://media.test/audio/broken.mp3');
     cache.dispose();
   });
+
+  test(
+    'image bytes persist in the store and skip the network next time',
+    () async {
+      final store = _MemoryAudioStore();
+      final first = _Client();
+      final cold = PracticeMediaCache(
+        resolveUrl: (path) async => 'https://media.test/$path',
+        client: first,
+        audioStore: store,
+      );
+      await cold.prepareImage('images/x.jpg');
+      expect(first.requestedUrls, hasLength(1));
+      cold.dispose();
+
+      final second = _Client();
+      final warm = PracticeMediaCache(
+        resolveUrl: (path) async => 'https://media.test/$path',
+        client: second,
+        audioStore: store,
+      );
+      final image = await warm.prepareImage('images/x.jpg');
+      expect(second.requestedUrls, isEmpty);
+      expect(image.bytes, orderedEquals([1, 2, 3]));
+      warm.dispose();
+    },
+  );
 
   test('successful audio download returns a platform cache URI', () async {
     final cache = PracticeMediaCache(

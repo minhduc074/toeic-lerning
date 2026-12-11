@@ -10,7 +10,7 @@ from rich.console import Console
 from rich.table import Table
 
 from .ingest_audio import ingest, EXPECTED_PER_TEST
-from .storage_io import list_objects, upload_tree
+from .storage_io import list_objects, patch_cache_control, upload_tree
 
 app = typer.Typer(no_args_is_help=True)
 console = Console()
@@ -71,6 +71,20 @@ def upload_audio_cmd(
                   "(free quota 5k/day on Blaze)")
 
 
+@app.command("set-cache-control")
+def set_cache_control_cmd(
+    prefixes: str = typer.Option("audio/,images/", help="comma list of object prefixes"),
+    apply: bool = typer.Option(False, "--apply", help="patch objects (default: dry run)"),
+) -> None:
+    """Set immutable Cache-Control on existing media objects that lack it."""
+    for prefix in [p.strip() for p in prefixes.split(",") if p.strip()]:
+        to_patch, patched = patch_cache_control(prefix, apply=apply)
+        verb = "patched" if apply else "would patch"
+        console.print(f"{prefix}: {verb} {patched if apply else to_patch} of {to_patch} objects")
+    if not apply:
+        console.print("dry run: re-run with --apply to write (each PATCH is one class A op)")
+
+
 _P1_IMAGE_RE = re.compile(r"(?:^|/)q(\d{3})(?:-v(\d+))?\.(jpe?g|png|webp)$", re.IGNORECASE)
 
 
@@ -98,9 +112,10 @@ def sync_p1_images_cmd(
 ) -> None:
     """Point P1 questionGroups at the newest versioned images in Storage."""
     from .gauth import FirebaseCliAuth
-    from .merge_import import firestore_patch, firestore_read
+    from .merge_import import bump_content_version, firestore_patch, firestore_read
 
     auth = FirebaseCliAuth()
+    changed = False
     table = Table(title="sync-p1-images" + (" (dry run)" if dry_run else ""))
     for col in ["test", "question", "old", "new", "action"]:
         table.add_column(col)
@@ -129,10 +144,13 @@ def sync_p1_images_cmd(
                 action = "[yellow]would update[/]" if dry_run else "[green]updated[/]"
                 if not dry_run:
                     firestore_patch(f"questionGroups/{key}", {"imagePaths": [new]}, auth)
+                    changed = True
             table.add_row(test, f"q{qno:03d}", old, new.rsplit("/", 1)[-1], action)
     console.print(table)
     verb = "would update" if dry_run else "updated"
     console.print(f"[bold]{updated} {verb}, {unchanged} unchanged, {missing} missing[/]")
+    if changed:
+        bump_content_version(auth)
 
 
 @app.command("extract-keys")
@@ -195,7 +213,13 @@ def import_test_cmd(
 ) -> None:
     """Merge extraction outputs + answers into Firestore questionGroups."""
     import json as j
-    from .merge_import import build_groups, validate_groups, firestore_write, preserve_p1_image_paths
+    from .merge_import import (
+        build_groups,
+        bump_content_version,
+        validate_groups,
+        firestore_write,
+        preserve_p1_image_paths,
+    )
     from .gauth import FirebaseCliAuth
     n = int(test[1:])
     answers = j.loads((out_dir / "answers_listening.json").read_text(encoding="utf-8")).get(str(n), {})
@@ -234,6 +258,8 @@ def import_test_cmd(
         preserve_p1_image_paths(f"questionGroups/{key}", g, auth)
         firestore_write(f"questionGroups/{key}", g, auth)
         ok += 1
+    if ok:
+        bump_content_version(auth)
     console.print(f"[green]imported {ok}/{len(groups)} groups for {test} parts {sorted(wanted)}[/]")
 
 
@@ -247,7 +273,14 @@ def import_test2_cmd(
     """Import using the v2 indra-OCR extraction (data/extract2) incl. transcripts."""
     import json as j
     import urllib.request
-    from .merge_import import build_groups, validate_groups, firestore_write, firestore_write_preserving, fs_base, preserve_p1_image_paths
+    from .merge_import import (
+        build_groups,
+        bump_content_version,
+        validate_groups,
+        firestore_write_preserving,
+        fs_base,
+        preserve_p1_image_paths,
+    )
     from .gauth import FirebaseCliAuth
     n = int(test[1:])
     ex2 = REPO / "data" / "extract2"
@@ -286,6 +319,7 @@ def import_test2_cmd(
             g["status"] = "draft"
     changed, unchanged, hashes, hash_meta_changed = partition_import_changes(test, good, auth)
     ok = 0
+    version_bumped = bool(changed)
     for key, g in changed:
         preserve_p1_image_paths(f"questionGroups/{key}", g, auth)
         firestore_write_preserving(f"questionGroups/{key}", g, auth)
@@ -309,15 +343,29 @@ def import_test2_cmd(
         stale = [d["name"].split("/")[-1] for d in docs
                  if d["name"].split("/")[-1].startswith(f"{test}-p")
                  and d["name"].split("/")[-1] not in new_keys]
+        if stale and not version_bumped:
+            version_bumped = True
         for key in stale:
             req = urllib.request.Request(f"{fs_base()}/questionGroups/{key}", method="DELETE",
                                          headers={"Authorization": f"Bearer {auth.access_token()}"})
             urllib.request.urlopen(req).read()
         console.print(f"[red]pruned {len(stale)} stale groups: {stale[:8]}[/]")
     index_reads, index_writes = sync_partindex_for_import(
-        good, auth, publish=publish, remove_ids=set(stale),
+        good,
+        auth,
+        publish=publish,
+        remove_ids=set(stale),
+        content_version_bumped=version_bumped,
     )
-    update_exam_meta(good, test, auth, publish=publish)
+    update_exam_meta(
+        good,
+        test,
+        auth,
+        publish=publish,
+        content_version_bumped=version_bumped,
+    )
+    if version_bumped:
+        bump_content_version(auth)
     console.print(f"metadata: partIndex {index_reads} reads/{index_writes} writes; exams catalog checked")
 
 
@@ -329,7 +377,7 @@ def explain_write_cmd(
     """Merge data/explain/<test>/<groupId>.json into Firestore (as draft)."""
     from .explain_write import apply_explain
     from .gauth import FirebaseCliAuth
-    from .merge_import import firestore_patch, firestore_read
+    from .merge_import import bump_content_version, firestore_patch, firestore_read
     import hashlib
     import json as j
     from concurrent.futures import ThreadPoolExecutor
@@ -379,6 +427,8 @@ def explain_write_cmd(
                 console.print(f"[red]{key}: {msg}[/]")
             if good and not dry_run:
                 hash_meta[test]["dirty"] = True
+    if ok and not dry_run:
+        bump_content_version(auth)
     written_meta = 0
     # If any group failed, leave the whole hash snapshot untouched so the next
     # run retries conservatively instead of marking failed output as synced.
@@ -396,7 +446,7 @@ def sync_partindex_cmd() -> None:
     """Rebuild meta/partIndex_1..7 from all published questionGroups."""
     import json as j
     import urllib.request
-    from .merge_import import fs_base, fs_value
+    from .merge_import import bump_content_version, fs_base, fs_value
     from .gauth import FirebaseCliAuth
     auth = FirebaseCliAuth()
     docs = []
@@ -428,6 +478,7 @@ def sync_partindex_cmd() -> None:
                                               "Content-Type": "application/json"})
         urllib.request.urlopen(req).read()
         console.print(f"partIndex_{part}: {len(ids)} groups")
+    bump_content_version(auth)
 
 
 @app.command("neutralize-test-ids")
@@ -442,6 +493,7 @@ def neutralize_test_ids_cmd(
     paths, statuses and explanations are left unchanged.
     """
     from .gauth import FirebaseCliAuth
+    from .merge_import import bump_content_version
     from .neutralize import apply_neutralization, collect_neutralization_plan
 
     auth = FirebaseCliAuth()
@@ -457,6 +509,8 @@ def neutralize_test_ids_cmd(
         console.print("[cyan]dry run — pass --no-dry-run --yes to write[/]")
         return
     result = apply_neutralization(changes, all_groups, auth)
+    if result["groupWrites"]:
+        bump_content_version(auth)
     console.print(
         f"[green]neutralized {result['groupWrites']} groups; "
         f"import meta writes {result['importMetaWrites']}; "
@@ -475,7 +529,7 @@ def sync_exams_cmd() -> None:
     import urllib.request
     from .exam_meta import rebuild_exam_catalog
     from .explain_write import fs_decode
-    from .merge_import import fs_base
+    from .merge_import import bump_content_version, fs_base
     from .gauth import FirebaseCliAuth
     auth = FirebaseCliAuth()
     docs = []
@@ -493,6 +547,7 @@ def sync_exams_cmd() -> None:
         for d in docs
     ]
     tests = rebuild_exam_catalog(groups, auth)
+    bump_content_version(auth)
     console.print(f"meta/exams: {len(tests)} tests")
     for test_id, entry in tests.items():
         bits = []
@@ -822,9 +877,10 @@ def sync_graphics_cmd(
     """
     import json as j
     from .gauth import FirebaseCliAuth
-    from .merge_import import firestore_read, firestore_patch
+    from .merge_import import bump_content_version, firestore_read, firestore_patch
     from .storage_io import content_type_for, list_objects, upload_file
     auth = FirebaseCliAuth()
+    changed = False
     for test in [t.strip().lower() for t in tests.split(",") if t.strip()]:
         mpath = REPO / "data" / "extract2" / f"graphics_{test}.json"
         if not mpath.exists():
@@ -871,8 +927,11 @@ def sync_graphics_cmd(
             console.print(f"  {gid}: {len(old)} -> {len(new)} images")
             if not dry_run:
                 firestore_patch(f"questionGroups/{gid}", {"imagePaths": new}, auth)
+                changed = True
             patched += 1
         console.print(f"{test}: {patched} groups patched, {merged_missing} missing docs")
+    if changed:
+        bump_content_version(auth)
 
 
 @app.command("approve-explain")
@@ -887,7 +946,7 @@ def approve_explain_cmd(
     """
     import json as j
     import urllib.request
-    from .merge_import import fs_base, firestore_patch
+    from .merge_import import bump_content_version, fs_base, firestore_patch
     from .gauth import FirebaseCliAuth
     auth = FirebaseCliAuth()
     wanted = {t.strip().lower() for t in tests.split(",") if t.strip()}
@@ -916,6 +975,8 @@ def approve_explain_cmd(
         flipped += 1
     verb = "would flip" if dry_run else "flipped to reviewed"
     console.print(f"[green]{flipped} {verb}, {skipped} not draft[/]")
+    if flipped and not dry_run:
+        bump_content_version(auth)
 
 
 @app.command("recut")

@@ -41,3 +41,7 @@ __pycache__/
 app/firebase.json
 tools/toeic_tools/config.local.json
 AGENTS.local.md
+
+# Local verification artifacts
+verify-shots/
+nul

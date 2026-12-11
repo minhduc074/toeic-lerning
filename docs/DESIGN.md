@@ -557,7 +557,7 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M7 Giải thích theo yêu cầu** | `explain` offline: transcript EN/VI cho P1–P4 + giải thích EN/VI cho P3–P7; `explanationStatus` + approve ở admin; UI reveal theo yêu cầu và toggle ngôn ngữ | T01 có transcript/giải thích reviewed; user chỉ thấy sau khi bấm; verify Android + Web | Prompt/validation song ngữ |
 | **M8 Mở rộng** | `generate`, Thống kê (fl_chart), Câu sai, dark mode, `recut`, Android APK update check (§8.6), ảnh/biểu đồ P3/P4/P7 (§7.7) | — | Prompt engineering |
 | **M9 Tối ưu Firestore reads** | Fix 4 điểm amplification ở §16 — **nên làm trước khi import đủ 10 đề / có user thật** | Practice start ≤ ~15 reads; mở chọn đề ~1 read; re-import pass không đổi gì ≈ 0 writes | Firestore billing, query design |
-| **M10 Cache & giảm request** | Phase 0 đo baseline; Phase 1 content version, cache-first cho content, cache media/kết quả/leaderboard (§17) | Đếm reads 5 kịch bản giảm rõ rệt trên Web + Android; không stale sau khi admin publish | Firestore cache semantics, Storage quota |
+| **M10 Cache & giảm request** | Phase 1 Firestore content version + cache-first đã triển khai; đo baseline/so sánh reads và cache media/kết quả/leaderboard còn lại (§17) | Đo reads 5 kịch bản trên Web + Android; không stale sau khi admin publish | Firestore cache semantics, Storage quota |
 
 M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 
@@ -638,9 +638,19 @@ dev-iteration. Free tier 50k reads/day: dev 1 ngày đã ăn ~27%. Khi bank đ�
 
 **Mục tiêu:** giảm Firestore reads/writes và Storage ops/egress cho APK và Web, nhưng nội dung đã publish không được cũ kéo dài.
 
+**Tình trạng triển khai (2026-12-10):** Phase 1 mục 1–3 đã làm. `meta/contentVersion`
+được tăng nguyên tử cùng batch ở admin; CLI tăng version sau khi hoàn tất các
+ghi nội dung. Listener version cập nhật cache policy ngay khi có publish mới.
+`meta/partIndex_*`, `meta/exams` và nhóm câu được đọc cache-first khi
+cache stamp khớp version; cache miss/version mới thì đọc server rồi cập nhật stamp.
+Nếu server không tới được, dùng version đã lưu và dữ liệu cache đã xác nhận trước
+đó. Khi `meta/contentVersion` chưa tồn tại, client coi version ban đầu là `0`.
+Progress, stats, leaderboard và user doc giữ `get()` mặc định: server-first khi
+online, dùng persistent cache khi offline; transaction vẫn chạy server-side.
+
 **Đính chính:** bật persistence không giảm lượt đọc khi online — `get()` mặc định lấy từ server và tính phí từng document. Chỉ đọc với `Source.cache` mới không tốn lượt đọc. Storage bucket `*.firebasestorage.app` ở `us-west1` nằm trong vùng free: 50K download ops và 100 GB egress/**tháng** (không theo ngày). Mỗi file audio/ảnh là 1 op.
 
-### Nguồn request hiện tại (ước lượng từ code)
+### Nguồn request baseline trước cache-first (ước lượng từ code; chưa đo)
 
 - Practice start: 1 partIndex + 1 progress + N groups (N = số câu trong phiên).
 - Resume: N groups mỗi lần mở app. Đề full section: ~54–100 groups mỗi lần chạy.
@@ -651,24 +661,25 @@ dev-iteration. Free tier 50k reads/day: dev 1 ngày đã ăn ~27%. Khi bank đ�
 
 **Lưu ý:** chọn ngẫu nhiên trên pool ~1000 group nên cache theo group ít trúng ở phiên mới. Lợi ích chính: đề full lặp lại, resume, retry, màn kết quả, leaderboard. Persistence dùng chung cho mọi tài khoản trên máy → xóa khi đăng xuất/đổi tài khoản, hoặc không cache dữ liệu theo user.
 
-### Phase 0 — đo trước
+### Phase 0 — đo trước (chưa làm)
 
 - Bộ đếm reads/writes theo thao tác (debug build), đối chiếu Cloud Monitoring `document/read_count`. Baseline riêng cho Web và APK.
 - Kịch bản: practice lạnh, practice ấm, đề full lặp lại, mở leaderboard, kết thúc phiên.
 
 ### Phase 1 — không đổi kiến trúc
 
-1. **Content version:** `meta/contentVersion` = `{version: int}`. Mọi writer của `questionGroups`/`partIndex`/`exams` tăng version trong cùng batch: admin Dart (`admin_repository`) và CLI `import-test2`, `explain-write`, `sync-graphics`, `recut`, `sync-p1-images`, `sync-exams`, `neutralize-test-ids`. App đọc một lần mỗi lần mở app.
-2. **Cache-first** (`Source.cache`, fallback server) cho `partIndex`, `meta/exams` và groups theo id (practice, resume, đề full), chỉ khi version khớp. Khi version đổi: `terminate()` + `clearPersistence()` hoặc đọc từ server. Cần prototype trước: `Source.cache` với document chưa có trong cache có thể throw; kiểm tra trên cả Web và Android.
-3. **`users/{uid}/*` luôn đọc từ server** (progress, stats, sessions) — ~2 reads/phiên, tránh lệch giữa các thiết bị.
-4. **Màn kết quả:** giữ `questionStats` trong bộ nhớ theo phiên, TTL ngắn, không tải lại khi quay về.
-5. **Leaderboard:** giữ top 20 khoảng 5 phút; invalidate sau submit.
-6. **`ensureUserDoc`:** bỏ ghi `lastActiveAt` nếu đã ghi trong ngày (lưu prefs).
+1. **Content version — xong:** `meta/contentVersion` = `{version: int}`. Admin Dart tăng trong cùng batch; CLI writers `import-test`, `import-test2`, `explain-write`, `sync-graphics`, `recut`, `sync-p1-images`, `approve-explain`, `sync-partindex`, `sync-exams`, và `neutralize-test-ids` tăng version sau khi nội dung/metadata được ghi.
+2. **Cache-first — xong:** `Source.cache` cho `partIndex`, `meta/exams`, groups theo id, fallback scan và đề full. Lưu version stamp cục bộ theo document/query; chỉ cache hit nếu version khớp và query result đầy đủ, nếu cache thiếu/evicted thì fallback server. Không cần `clearPersistence()`.
+3. **User data — xong:** progress, question stats, leaderboard và `ensureUserDoc` không dùng cache-first; `get()` vẫn lấy server khi online và fallback cache khi offline. Transaction yêu cầu server.
+4. **Màn kết quả:** giữ `questionStats` trong bộ nhớ theo phiên, TTL ngắn, không tải lại khi quay về. **Chưa làm.**
+5. **Leaderboard:** giữ top 20 khoảng 5 phút; invalidate sau submit. **Chưa làm.**
+6. **`ensureUserDoc`:** bỏ ghi `lastActiveAt` nếu đã ghi trong ngày (lưu prefs). **Chưa làm.**
 7. **Media:**
    - Android: lưu ảnh xuống đĩa như audio. Thêm LRU giới hạn dung lượng (đề xuất 300 MB, cần chốt).
    - Lưu bền URL từ `getDownloadURL` (token ổn định trừ khi revoke).
    - Web: xác nhận HTTP cache hoạt động với header `immutable` qua CORS. Revoke Blob URL khi evict.
-8. **Writes** (ưu tiên thấp): gom marker `questionStats` theo group thay vì theo câu. Ngân sách ghi hiện đủ cho ~800 phiên/ngày.
+   **Chưa được kiểm chứng end-to-end.**
+8. **Writes** (ưu tiên thấp): gom marker `questionStats` theo group thay vì theo câu. Ngân sách ghi hiện đủ cho ~800 phiên/ngày. **Chưa làm.**
 
 ### Phase 2 — chỉ làm nếu Phase 1 chưa đủ
 
@@ -689,13 +700,15 @@ Wrapper đếm reads và giới hạn cục bộ mỗi phiên. Không chặn đ�
 
 - Chrome + emulator `merge_dev35`: offline, đổi version, đăng xuất/đăng nhập tài khoản khác.
 - So sánh số reads trước/sau cho 5 kịch bản Phase 0.
+- **Chưa chạy sau khi triển khai cache-first;** cần verify Web + Android và đo reads trước khi coi M10 hoàn tất.
 
 ### Ngoài phạm vi
 
-- Hosting đang `no-cache` cho bundle web — theo dõi băng thông Hosting riêng.
+- Theo dõi băng thông Hosting riêng; cấu hình `firebase.json` giữ shell Flutter
+  revalidate, còn asset tĩnh (ảnh/font/shader/WASM) cache 1 giờ trên app/admin.
+  Header production cập nhật sau lần deploy Hosting tiếp theo.
 
 ### Còn mở
 
 - Giới hạn cache media Android (đề xuất 300 MB).
 - Có làm Phase 2 hay không, quyết định sau khi có số liệu Phase 0/1.
-

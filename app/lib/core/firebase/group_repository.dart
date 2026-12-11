@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/exam.dart';
 import '../models/question_group.dart';
+import 'content_cache.dart';
 
 /// Reads `questionGroups` and resolves Storage download URLs.
 class GroupRepository {
@@ -10,8 +12,11 @@ class GroupRepository {
 
   final FirebaseFirestore _db;
   final FirebaseStorage _storage;
+  late final _contentCache = FirestoreContentCache(_db);
 
   final _urlCache = <String, String>{};
+
+  Future<void> dispose() => _contentCache.dispose();
 
   /// Published group ids for a part from `meta/partIndex_<part>`.
   ///
@@ -19,7 +24,10 @@ class GroupRepository {
   /// instead of scanning every published group in the part. Legacy databases
   /// which predate the index fall back to the old scan once.
   Future<List<String>> publishedGroupIds(int part) async {
-    final snap = await _db.collection('meta').doc('partIndex_$part').get();
+    final snap = await _contentCache.getDocument(
+      _db.collection('meta').doc('partIndex_$part'),
+      cacheKey: 'meta/partIndex_$part',
+    );
     if (snap.exists) {
       final raw = snap.data()?['groupIds'];
       return [
@@ -37,11 +45,13 @@ class GroupRepository {
   /// Prefer [publishedGroupIds] + [groupsByIds] on learner hot paths; this
   /// full scan is retained as a legacy/admin fallback.
   Future<List<QuestionGroup>> publishedGroups(int part) async {
-    final snap = await _db
-        .collection('questionGroups')
-        .where('part', isEqualTo: part)
-        .where('status', isEqualTo: 'published')
-        .get();
+    final snap = await _contentCache.getQuery(
+      _db
+          .collection('questionGroups')
+          .where('part', isEqualTo: part)
+          .where('status', isEqualTo: 'published'),
+      cacheKey: 'publishedGroups:$part',
+    );
     final groups = snap.docs.map(QuestionGroup.fromDoc).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
     return groups;
@@ -52,12 +62,14 @@ class GroupRepository {
     String testId,
     ExamSection section,
   ) async {
-    final snap = await _db
-        .collection('questionGroups')
-        .where('status', isEqualTo: 'published')
-        .where('source.testId', isEqualTo: testId)
-        .where('part', whereIn: section.parts)
-        .get();
+    final snap = await _contentCache.getQuery(
+      _db
+          .collection('questionGroups')
+          .where('status', isEqualTo: 'published')
+          .where('source.testId', isEqualTo: testId)
+          .where('part', whereIn: section.parts),
+      cacheKey: 'exam:$testId:${section.name}',
+    );
     final groups = snap.docs.map(QuestionGroup.fromDoc).toList()
       ..sort(_compareExamGroups);
     return groups;
@@ -67,15 +79,20 @@ class GroupRepository {
   /// Legacy databases which predate the metadata document fall back to the
   /// old collection scan once.
   Future<List<ExamTestInfo>> examCatalog() async {
-    final meta = await _db.collection('meta').doc('exams').get();
+    final meta = await _contentCache.getDocument(
+      _db.collection('meta').doc('exams'),
+      cacheKey: 'meta/exams',
+    );
     if (meta.exists) {
       return examCatalogFromMeta(meta.data() ?? const {});
     }
-    final snap = await _db
-        .collection('questionGroups')
-        .where('status', isEqualTo: 'published')
-        .where('source.kind', isEqualTo: 'test')
-        .get();
+    final snap = await _contentCache.getQuery(
+      _db
+          .collection('questionGroups')
+          .where('status', isEqualTo: 'published')
+          .where('source.kind', isEqualTo: 'test'),
+      cacheKey: 'legacyExamCatalog',
+    );
     return buildExamCatalog(snap.docs.map(QuestionGroup.fromDoc));
   }
 
@@ -89,17 +106,11 @@ class GroupRepository {
 
   /// Groups by id, in the given order (missing ids are dropped).
   Future<List<QuestionGroup>> groupsByIds(List<String> ids) async {
-    final byId = <String, QuestionGroup>{};
-    for (var i = 0; i < ids.length; i += 30) {
-      final chunk = ids.sublist(i, i + 30 > ids.length ? ids.length : i + 30);
-      final snap = await _db
-          .collection('questionGroups')
-          .where(FieldPath.documentId, whereIn: chunk)
-          .get();
-      for (final d in snap.docs) {
-        byId[d.id] = QuestionGroup.fromDoc(d);
-      }
-    }
+    final docs = await _contentCache.getDocumentsByIds(
+      _db.collection('questionGroups'),
+      ids,
+    );
+    final byId = {for (final doc in docs) doc.id: QuestionGroup.fromDoc(doc)};
     return [for (final id in ids) ?byId[id]];
   }
 
@@ -125,12 +136,19 @@ class GroupRepository {
     }
   }
 
-  /// Download URL for a storage path (audio/... or images/...), cached.
+  /// Download URL for a storage path (audio/... or images/...). Kept in memory
+  /// and in SharedPreferences: objects are immutable, so the token stays valid
+  /// and reopening the app does not need another Storage call.
   Future<String> downloadUrl(String storagePath) async {
     final cached = _urlCache[storagePath];
     if (cached != null) return cached;
-    final url = await _storage.ref(storagePath).getDownloadURL();
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'storageUrl:$storagePath';
+    final url =
+        prefs.getString(key) ??
+        await _storage.ref(storagePath).getDownloadURL();
     _urlCache[storagePath] = url;
+    if (prefs.getString(key) != url) await prefs.setString(key, url);
     return url;
   }
 }

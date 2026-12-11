@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/firebase/providers.dart';
 import '../../core/models/app_user.dart';
@@ -130,6 +131,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ref.read(authRepositoryProvider).signOut();
               } else if (v == 'install') {
                 showInstallGuide(context);
+              } else if (v == 'download-apk') {
+                launchUrl(
+                  Uri.parse(kReleaseUrl),
+                  mode: LaunchMode.externalApplication,
+                );
               }
             },
             itemBuilder: (_) => [
@@ -149,6 +155,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const PopupMenuItem(
                   value: 'install',
                   child: Text('Cài lên màn hình chính'),
+                ),
+              if (kIsWeb)
+                const PopupMenuItem(
+                  value: 'download-apk',
+                  child: Text('Tải APK Android'),
                 ),
               const PopupMenuItem(value: 'signout', child: Text('Đăng xuất')),
             ],

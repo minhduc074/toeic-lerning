@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from .exam_meta import update_exam_catalog_for_import
 from .gauth import FirebaseCliAuth
-from .merge_import import firestore_patch, firestore_read, group_content_hash
+from .merge_import import (
+    bump_content_version,
+    firestore_patch,
+    firestore_read,
+    group_content_hash,
+)
 
 
 def partition_import_changes(test: str, groups: list[tuple[str, dict]],
@@ -45,7 +50,8 @@ def write_import_hashes(test: str, hashes: dict[str, str], auth: FirebaseCliAuth
 
 def sync_partindex_for_import(groups: list[tuple[str, dict]], auth: FirebaseCliAuth,
                               publish: bool = True,
-                              remove_ids: set[str] | None = None) -> tuple[int, int]:
+                              remove_ids: set[str] | None = None,
+                              content_version_bumped: bool = False) -> tuple[int, int]:
     """Incrementally apply imported ids to meta/partIndex_1..7.
 
     Returns (reads, writes) for visibility in import output. Unchanged passes
@@ -56,6 +62,7 @@ def sync_partindex_for_import(groups: list[tuple[str, dict]], auth: FirebaseCliA
     for key, g in groups:
         ids_by_part[int(g["part"])].add(key)
     reads = writes = 0
+    version_bumped = content_version_bumped
     for part in range(1, 8):
         idx = firestore_read(f"meta/partIndex_{part}", auth) or {}
         reads += 1
@@ -73,9 +80,18 @@ def sync_partindex_for_import(groups: list[tuple[str, dict]], auth: FirebaseCliA
             "count": len(ids),
         }, auth)
         writes += 1
+    if writes and not version_bumped:
+        bump_content_version(auth)
     return reads, writes
 
 
 def update_exam_meta(groups: list[tuple[str, dict]], test: str,
-                     auth: FirebaseCliAuth, publish: bool = True) -> None:
-    update_exam_catalog_for_import(test, [g for _, g in groups], auth, published=publish)
+                     auth: FirebaseCliAuth, publish: bool = True,
+                     content_version_bumped: bool = False) -> None:
+    update_exam_catalog_for_import(
+        test,
+        [g for _, g in groups],
+        auth,
+        published=publish,
+        content_version_bumped=content_version_bumped,
+    )

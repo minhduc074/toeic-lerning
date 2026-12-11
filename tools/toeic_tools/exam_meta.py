@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .gauth import FirebaseCliAuth
-from .merge_import import firestore_read, firestore_write
+from .merge_import import bump_content_version, firestore_read, firestore_write
 from .settings import test_id as source_test_id_for
 
 
@@ -62,7 +62,8 @@ def write_exam_catalog(tests: dict[str, dict], auth: FirebaseCliAuth) -> None:
 
 
 def update_exam_catalog_for_import(test: str, groups: list[dict], auth: FirebaseCliAuth,
-                                   published: bool = True) -> None:
+                                   published: bool = True,
+                                   content_version_bumped: bool = False) -> None:
     """Update one test entry using the complete group set produced by an import.
 
     This costs one metadata read + one metadata write per test import, instead
@@ -83,6 +84,8 @@ def update_exam_catalog_for_import(test: str, groups: list[dict], auth: Firebase
     else:
         tests.pop(test_id, None)
     write_exam_catalog(tests, auth)
+    if not content_version_bumped:
+        bump_content_version(auth)
 
 
 def rebuild_exam_catalog(all_groups: list[dict], auth: FirebaseCliAuth) -> dict[str, dict]:

@@ -1,6 +1,5 @@
 import 'dart:io' show Platform;
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -49,7 +48,10 @@ class AndroidUpdateChecker {
   /// Read `meta/appConfig` once per process and, when the running Android APK
   /// is older than `latestAndroidVersion`, show a dismissible dialog linking
   /// to the GitHub release.  No-op on web/iOS, offline or malformed config.
-  static Future<void> promptIfNeeded(BuildContext context, WidgetRef ref) async {
+  static Future<void> promptIfNeeded(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     if (_shownThisProcess || kIsWeb) return;
     try {
       if (!Platform.isAndroid) return;

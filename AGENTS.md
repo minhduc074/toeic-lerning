@@ -54,6 +54,9 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 - Đơn vị random = question group (bộ câu dùng chung audio/passage).
 - Publish/archive phải cập nhật `meta/partIndex_{part}` trong cùng batch.
 - File trên Storage là immutable: sửa file thì đổi tên (`-v2`), không ghi đè.
+- **Mọi upload lên Storage phải gửi `Cache-Control: public, max-age=31536000, immutable`** (CLI `upload_file` đã mặc định; admin `admin_repository` đã có). Không ghi đè object đã publish (kể cả `upload-audio --force`): trình duyệt web giữ bản cũ tới 1 năm.
+- **Chưa chạy `set-cache-control --apply`** (~4050 PATCH, Class A ops; tính vào quota tháng). Chỉ chạy sau khi quota tháng mới reset (từ 2027-01) và đã kiểm tra mức dùng Class A của tháng đó.
+- **Không bật Rapid Cache / Anywhere Cache** trên bucket: tính phí, vi phạm rule FREE-ONLY.
 - Dữ liệu đề/audio/PDF để trong `data/` (gitignore), không commit.
 - Thiết kế UI: token màu ở DESIGN §10; font Be Vietnam Pro bundle trong assets.
 
@@ -130,11 +133,12 @@ thì import luôn, không chạy lại bước 2–3. `explain-in` skip file đ�
 - **faster-whisper CUDA**: ctranslate2 không tìm được cuBLAS/cuDNN qua PATH → đã copy `nvidia\{cublas,cudnn,cuda_nvrtc}\bin\*.dll` vào `tools/.venv/Lib/site-packages/ctranslate2/`. Làm lại sau khi recreate venv / reinstall ctranslate2. Đã verify `small.en` GPU (clip 19s → 2.8s).
 - Firebase: Firestore (default, nam5) + Storage rules đã deploy; hosting 2 site: app (**đã deploy bản M4+M5**) + admin — URL cụ thể xem `AGENTS.local.md`.
 - **Storage CORS đã set** (`cors.json`, PATCH bucket qua `storage.googleapis.com/storage/v1/b/<bucket>` — cần thiết cho Image.network trên web).
-- **Hosting cache**: KHÔNG cache immutable — file Flutter web không hash trong tên
-  (`main.dart.js` giữ nguyên tên qua các build) nên immutable làm browser kẹt bản cũ
-  vĩnh viễn. Hiện set `no-cache` cho mọi file + rescue `?v=2` trong index.html/
-  flutter_bootstrap.js (cache-key mới cho client đã kẹt; xoá được sau khi user đã
-  load bản mới). Lần đầu gặp: user thấy UI M1 "sắp ra mắt ở M4" dù hosting đã đúng.
+- **Hosting cache**: không dùng `immutable` vì file Flutter web không hash tên
+  (`main.dart.js` giữ nguyên qua các build). App và admin giữ `no-cache` mặc định;
+  ảnh, font, shader và WASM được cache 1 giờ (`public, max-age=3600,
+  must-revalidate`) theo cấu hình `firebase.json`. Entry points luôn revalidate
+  để nhận code mới sau deploy. Thay đổi header có hiệu lực sau khi deploy Hosting.
+  Rescue `?v=2` trong `index.html`/`flutter_bootstrap.js` xử lý browser kẹt bản cũ.
 - **Android cleartext**: `android/app/src/main/res/xml/network_security_config.xml` cho phép 127.0.0.1 — bắt buộc vì just_audio `LockCachingAudioSource` stream qua proxy loopback.
 
 ## Lệnh

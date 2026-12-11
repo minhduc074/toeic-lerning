@@ -47,6 +47,16 @@ class AdminRepository {
   DocumentReference<Map<String, dynamic>> _partIndexRef(int part) =>
       _db.collection('meta').doc('partIndex_$part');
 
+  DocumentReference<Map<String, dynamic>> get _contentVersionRef =>
+      _db.collection('meta').doc('contentVersion');
+
+  void _writeContentVersion(WriteBatch batch) {
+    batch.set(_contentVersionRef, {
+      'version': FieldValue.increment(1),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
   /// Live stream of bank groups. Hot admin screens should pass the active
   /// test/part filters so opening the bank does not scan the whole collection.
   Stream<List<QuestionGroup>> watchGroups({
@@ -302,6 +312,7 @@ class AdminRepository {
       }
       _writeIndex(batch, group.part, ids);
       await _addExamCatalogUpdate(batch, [group]);
+      _writeContentVersion(batch);
     }
     await batch.commit();
   }
@@ -352,6 +363,9 @@ class AdminRepository {
               g.copyWith(status: status),
         ];
         await _addExamCatalogUpdate(batch, examChanged);
+        if (groups.any((group) => group.status != status)) {
+          _writeContentVersion(batch);
+        }
       }
       await batch.commit();
     }
@@ -385,6 +399,7 @@ class AdminRepository {
       await _addExamCatalogUpdate(batch, [
         group.copyWith(status: GroupStatus.review),
       ]);
+      _writeContentVersion(batch);
     }
     await batch.commit();
   }
@@ -414,10 +429,12 @@ class AdminRepository {
     var count = 0;
     for (var i = 0; i < snap.docs.length; i += 400) {
       final batch = _db.batch();
-      for (final doc in snap.docs.skip(i).take(400)) {
+      final chunk = snap.docs.skip(i).take(400);
+      for (final doc in chunk) {
         batch.update(doc.reference, {'explanationStatus': 'reviewed'});
         count++;
       }
+      if (i + 400 >= snap.docs.length) _writeContentVersion(batch);
       await batch.commit();
     }
     return count;
@@ -426,11 +443,14 @@ class AdminRepository {
   /// Approve one group's explanation (draft -> reviewed) or send it back
   /// to draft when [unapprove] — used from the editor.
   Future<void> setExplanationStatus(String groupId, ExplanationStatus s) async {
-    await _db.collection('questionGroups').doc(groupId).update({
+    final batch = _db.batch();
+    batch.update(_db.collection('questionGroups').doc(groupId), {
       'explanationStatus': s.name,
       'updatedAt': FieldValue.serverTimestamp(),
       'updatedBy': _uid,
     });
+    _writeContentVersion(batch);
+    await batch.commit();
   }
 
   /// Rebuild all `meta/partIndex_*` documents from the current published bank.
@@ -457,6 +477,7 @@ class AdminRepository {
       'updatedAt': FieldValue.serverTimestamp(),
       'schemaVersion': 1,
     }, SetOptions(merge: true));
+    _writeContentVersion(batch);
     await batch.commit();
   }
 }

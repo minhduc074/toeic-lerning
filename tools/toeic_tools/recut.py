@@ -19,7 +19,12 @@ from pathlib import Path
 
 from .gauth import FirebaseCliAuth
 from .ingest_audio import group_id, peaks_file_for, scan_audio_dir, write_peaks
-from .merge_import import firestore_patch, firestore_read, fs_base
+from .merge_import import (
+    bump_content_version,
+    firestore_patch,
+    firestore_read,
+    fs_base,
+)
 from .storage_io import content_type_for, upload_file
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -121,4 +126,6 @@ def process_recuts(auth: FirebaseCliAuth, dry_run: bool = False) -> tuple[int, l
             print(f"{gid}: recut -> {new_path}")
         except Exception as e:  # keep processing other groups
             problems.append(f"{gid}: {e}")
+    if done and not dry_run:
+        bump_content_version(auth)
     return done, problems

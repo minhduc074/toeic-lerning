@@ -26,4 +26,11 @@ class AudioMediaStoreImpl implements AudioMediaStore {
     _urls[key] = url;
     return url;
   }
+
+  // Web images rely on the browser HTTP cache (immutable Cache-Control) instead.
+  @override
+  Future<Uint8List?> getBytes(String key) async => null;
+
+  @override
+  Future<void> putBytes(String key, Uint8List bytes) async {}
 }

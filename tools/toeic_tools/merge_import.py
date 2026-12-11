@@ -154,6 +154,37 @@ def firestore_patch(doc_path: str, fields: dict, auth: FirebaseCliAuth) -> None:
     urllib.request.urlopen(req).read()
 
 
+def bump_content_version(auth: FirebaseCliAuth) -> None:
+    """Atomically increment the published-content cache version."""
+    version_path = "meta/contentVersion"
+    if firestore_read(version_path, auth) is None:
+        firestore_write(version_path, {"version": 1}, auth)
+        return
+    root = fs_base().rsplit("/documents", 1)[0]
+    document = f"{fs_base()}/{version_path}"
+    body = json.dumps({
+        "writes": [{
+            "transform": {
+                "document": document,
+                "fieldTransforms": [{
+                    "fieldPath": "version",
+                    "increment": {"integerValue": "1"},
+                }],
+            },
+        }],
+    }).encode()
+    req = urllib.request.Request(
+        f"{root}/documents:commit",
+        data=body,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {auth.access_token()}",
+            "Content-Type": "application/json",
+        },
+    )
+    urllib.request.urlopen(req).read()
+
+
 def build_groups(test: str, answers: dict[str, str], questions: list[dict],
                  p1_photos: list[dict], read_data: dict | None,
                  read_answers: dict[str, str] | None,
