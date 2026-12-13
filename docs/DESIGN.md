@@ -758,7 +758,7 @@ studyGroups/{gid}/rounds/{rid}/participants/{uid}
 - Phiên cá nhân vẫn lưu `users/{uid}/sessions` (+ `studyGroupId`, `roundId`); progress/stats
   theo part không đổi. Bật lại "hiện điểm" sau khi mở lại app → đọc điểm từ session của mình.
 - Index: `studyGroups` `memberUids` CONTAINS + `updatedAt` DESC (Home/“Nhóm của tôi”).
-- Mã tham gia 6 ký tự, bảng chữ bỏ ký tự dễ nhầm (`I O 0 1`); tạo bằng transaction trên
+- Mã tham gia 6 chữ số (leading zero là một phần của mã); tạo bằng transaction trên
   `groupCodes/{code}`, trùng thì thử lại.
 
 ### Rules

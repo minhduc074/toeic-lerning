@@ -21,24 +21,25 @@ const maxGroupRounds = 20;
 
 const maxGroupNameLength = 60;
 
-/// Join code alphabet without look-alike characters (I, O, 0, 1).
-const joinCodeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/// Join codes are numeric so they are fast to type on phones. Leading zeroes
+/// are significant, so the code is always handled as a string.
+const joinCodeDigits = '0123456789';
 const joinCodeLength = 6;
 
 String generateJoinCode([Random? random]) {
   final rnd = random ?? Random.secure();
   return String.fromCharCodes([
     for (var i = 0; i < joinCodeLength; i++)
-      joinCodeAlphabet.codeUnitAt(rnd.nextInt(joinCodeAlphabet.length)),
+      joinCodeDigits.codeUnitAt(rnd.nextInt(joinCodeDigits.length)),
   ]);
 }
 
-/// Canonical form of a typed join code (case/spaces/dashes ignored), or null
-/// when it cannot be a valid code.
+/// Canonical form of a typed join code (spaces/dashes ignored), or null when
+/// it is not exactly six digits.
 String? normalizeJoinCode(String input) {
-  final code = input.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+  final code = input.replaceAll(RegExp(r'[\s-]'), '');
   if (code.length != joinCodeLength) return null;
-  return code.split('').every(joinCodeAlphabet.contains) ? code : null;
+  return code.split('').every(joinCodeDigits.contains) ? code : null;
 }
 
 /// Official TOEIC question numbers of each part, for quick range chips.

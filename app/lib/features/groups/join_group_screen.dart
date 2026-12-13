@@ -44,7 +44,7 @@ class _JoinGroupByCodeScreenState extends ConsumerState<JoinGroupByCodeScreen> {
                 ? const _InviteMessage(
                     icon: Icons.link_off,
                     title: 'Liên kết không hợp lệ',
-                    message: 'Mã tham gia phải có 6 ký tự.',
+                    message: 'Mã tham gia phải có 6 chữ số.',
                   )
                 : invite!.when(
                     loading: () =>

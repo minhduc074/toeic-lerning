@@ -23,27 +23,26 @@ RoundParticipant person(
 
 void main() {
   group('join code', () {
-    test('generated codes use the unambiguous alphabet', () {
+    test('generated codes use only digits', () {
       final rnd = Random(7);
       for (var i = 0; i < 200; i++) {
         final code = generateJoinCode(rnd);
         expect(code.length, joinCodeLength);
-        expect(code.split('').every(joinCodeAlphabet.contains), isTrue);
+        expect(code, matches(RegExp(r'^[0-9]{6}$')));
         expect(normalizeJoinCode(code), code);
       }
-      expect(joinCodeAlphabet, isNot(contains(RegExp('[IO01]'))));
     });
 
-    test('normalize ignores case, spaces and dashes', () {
-      expect(normalizeJoinCode(' ab-cd 23 '), 'ABCD23');
-      expect(normalizeJoinCode('abc-xyz'), 'ABCXYZ');
+    test('normalize ignores spaces and dashes', () {
+      expect(normalizeJoinCode(' 12-34 56 '), '123456');
+      expect(normalizeJoinCode('000001'), '000001');
     });
 
-    test('normalize rejects wrong length and look-alike characters', () {
-      expect(normalizeJoinCode('ABCDE'), isNull);
-      expect(normalizeJoinCode('ABCDEFG'), isNull);
-      expect(normalizeJoinCode('ABCD0O'), isNull);
-      expect(normalizeJoinCode('ABCDI1'), isNull);
+    test('normalize rejects wrong length and non-digits', () {
+      expect(normalizeJoinCode('12345'), isNull);
+      expect(normalizeJoinCode('1234567'), isNull);
+      expect(normalizeJoinCode('ABCD23'), isNull);
+      expect(normalizeJoinCode('12345A'), isNull);
       expect(normalizeJoinCode(''), isNull);
     });
   });

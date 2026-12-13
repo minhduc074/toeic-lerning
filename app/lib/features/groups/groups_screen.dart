@@ -523,10 +523,12 @@ Future<void> _joinGroup(BuildContext context, WidgetRef ref, User user) async {
     builder: (_) => const _TextPromptDialog(
       title: 'Tham gia nhóm',
       label: 'Mã tham gia',
-      hint: 'ABCD23',
+      hint: '123456',
       submitLabel: 'Tìm nhóm',
-      maxLength: joinCodeLength + 2,
-      capitalization: TextCapitalization.characters,
+      maxLength: joinCodeLength,
+      capitalization: TextCapitalization.none,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       prefixIcon: Icon(Icons.key_outlined),
       validator: _validJoinCode,
     ),
@@ -613,6 +615,8 @@ class _TextPromptDialog extends StatefulWidget {
     required this.submitLabel,
     required this.maxLength,
     required this.capitalization,
+    this.keyboardType,
+    this.inputFormatters,
     this.prefixIcon,
     this.validator,
     this.initialValue = '',
@@ -624,6 +628,8 @@ class _TextPromptDialog extends StatefulWidget {
   final String submitLabel;
   final int maxLength;
   final TextCapitalization capitalization;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
   final Widget? prefixIcon;
   final String? Function(String value)? validator;
   final String initialValue;
@@ -656,6 +662,8 @@ class _TextPromptDialogState extends State<_TextPromptDialog> {
       autofocus: true,
       maxLength: widget.maxLength,
       textCapitalization: widget.capitalization,
+      keyboardType: widget.keyboardType,
+      inputFormatters: widget.inputFormatters,
       decoration: InputDecoration(
         labelText: widget.label,
         hintText: widget.hint,
