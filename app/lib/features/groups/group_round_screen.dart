@@ -195,10 +195,10 @@ class _RoundBody extends ConsumerWidget {
         me?.submitted == true || round.status == RoundStatus.closed;
     final orderedPeople = showResults ? sortRoundResults(people) : people;
 
-    // Auto-enter after the owner presses Start. A post-frame callback is more
-    // reliable than reacting inside the stream listener itself: the owner's
-    // own client often rebuilds in the same frame that flips lobby → running.
-    if (round.status == RoundStatus.running &&
+    // Members auto-enter after the owner presses Start. The owner is launched
+    // directly by the Start action instead of waiting for this rebuild.
+    if (!isOwner &&
+        round.status == RoundStatus.running &&
         me?.status == ParticipantStatus.joined) {
       final key = '${round.id}:$uid';
       if (_autoLaunchKeys.add(key)) {
@@ -265,7 +265,8 @@ class _RoundBody extends ConsumerWidget {
             round.leaderAudio &&
             round.section == ExamSection.listening &&
             me != null &&
-            !isOwner)
+            !isOwner) ...[
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => _changeAudioMode(context, ref, user, me),
             icon: const Icon(Icons.headphones_outlined),
@@ -275,20 +276,24 @@ class _RoundBody extends ConsumerWidget {
                   : 'Đang tự nghe · Đổi cách nghe',
             ),
           ),
-        if (round.status == RoundStatus.lobby && isOwner)
+        ],
+        if (round.status == RoundStatus.lobby && isOwner && me != null) ...[
+          const SizedBox(height: 8),
           FilledButton.icon(
-            onPressed: () => _startRound(context, ref),
+            onPressed: () => _startRound(context, ref, user, me),
             icon: const Icon(Icons.play_arrow),
             label: const Text('Bắt đầu bài nhóm'),
           ),
-        if ((round.status == RoundStatus.running ||
-                (round.status == RoundStatus.closed && me != null)) &&
-            me?.submitted != true)
+        ],
+        if (me != null &&
+            (round.status == RoundStatus.running ||
+                round.status == RoundStatus.closed) &&
+            !me.submitted)
           FilledButton.icon(
             onPressed: () => _startSession(context, ref, user, me),
             icon: const Icon(Icons.play_arrow),
             label: Text(
-              me?.status == ParticipantStatus.doing
+              me.status == ParticipantStatus.doing
                   ? 'Mở lại bài đang làm'
                   : 'Bắt đầu làm bài',
             ),
@@ -408,9 +413,17 @@ class _RoundBody extends ConsumerWidget {
     }
   }
 
-  Future<void> _startRound(BuildContext context, WidgetRef ref) async {
+  Future<void> _startRound(
+    BuildContext context,
+    WidgetRef ref,
+    User user,
+    RoundParticipant participant,
+  ) async {
     try {
       await ref.read(studyGroupRepositoryProvider).startRound(gid, round.id);
+      if (context.mounted) {
+        await _launchSession(context, ref, user, participant.audioMode);
+      }
     } catch (error) {
       if (context.mounted) _showMessage(context, 'Không bắt đầu được: $error');
     }
