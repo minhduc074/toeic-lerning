@@ -183,6 +183,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ],
                       _TodayCard(today: today),
                       const SizedBox(height: 20),
+                      const _StudyGroupsCard(),
+                      const SizedBox(height: 20),
                       _SectionHeader(
                         'LÀM THEO ĐỀ',
                         Theme.of(context).colorScheme.primary,
@@ -240,6 +242,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       showSessionSetup(context, part, source: SessionSource.wrong);
     }
   }
+}
+
+class _StudyGroupsCard extends StatelessWidget {
+  const _StudyGroupsCard();
+
+  @override
+  Widget build(BuildContext context) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: () => context.push('/groups'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
+              child: Icon(
+                Icons.groups_2_outlined,
+                color: Theme.of(context).colorScheme.onTertiaryContainer,
+              ),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Học nhóm',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  SizedBox(height: 2),
+                  Text('Tạo nhóm hoặc tham gia bằng mã'),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios, size: 16),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Shown instead of all learning content until the account is unlocked.

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/firebase/providers.dart';
+import 'core/firebase/emulator_config.dart';
 import 'core/firebase/user_repository.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -13,6 +14,7 @@ import 'firebase_options.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await configureFirebaseEmulators();
   // Web: keep Firestore cache in IndexedDB (DESIGN §8.4); Android has it on.
   if (kIsWeb) {
     FirebaseFirestore.instance.settings = const Settings(

@@ -4,13 +4,20 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/login_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/groups/groups_screen.dart';
 import '../../features/leaderboard/leaderboard_screen.dart';
 import '../../features/practice/practice_screen.dart';
 import '../../features/practice/result_screen.dart';
 import '../firebase/providers.dart';
 import '../models/exam.dart';
 
-const _lockedRoutes = ['/practice/', '/review/', '/result', '/leaderboard/'];
+const _lockedRoutes = [
+  '/practice/',
+  '/review/',
+  '/result',
+  '/leaderboard/',
+  '/groups',
+];
 
 /// One router for the app lifetime; auth changes only re-run [redirect]
 /// (re-creating the router would drop the current URL, e.g. on web reload).
@@ -60,6 +67,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             _ => null,
           },
         ),
+      ),
+      GoRoute(path: '/groups', builder: (_, _) => const GroupsScreen()),
+      GoRoute(
+        path: '/groups/:gid',
+        builder: (_, state) =>
+            GroupDetailScreen(gid: state.pathParameters['gid']!),
       ),
       GoRoute(
         path: '/practice/:part',
