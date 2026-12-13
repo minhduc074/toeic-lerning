@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/groups/groups_screen.dart';
+import '../../features/groups/group_round_screen.dart';
+import '../../features/groups/join_group_screen.dart';
 import '../../features/leaderboard/leaderboard_screen.dart';
 import '../../features/practice/practice_screen.dart';
 import '../../features/practice/result_screen.dart';
@@ -70,9 +72,21 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/groups', builder: (_, _) => const GroupsScreen()),
       GoRoute(
+        path: '/groups/join/:code',
+        builder: (_, state) =>
+            JoinGroupByCodeScreen(code: state.pathParameters['code']!),
+      ),
+      GoRoute(
         path: '/groups/:gid',
         builder: (_, state) =>
             GroupDetailScreen(gid: state.pathParameters['gid']!),
+      ),
+      GoRoute(
+        path: '/groups/:gid/rounds/:rid',
+        builder: (_, state) => GroupRoundScreen(
+          gid: state.pathParameters['gid']!,
+          rid: state.pathParameters['rid']!,
+        ),
       ),
       GoRoute(
         path: '/practice/:part',

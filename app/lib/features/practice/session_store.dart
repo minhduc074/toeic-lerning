@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
+import '../../core/models/study_group.dart';
 
 /// In-progress session snapshot kept on the device, so leaving the app or
 /// reloading the web page can resume (DESIGN §6 step 7). Groups are
@@ -24,6 +25,10 @@ class PendingSession {
     this.testId,
     this.qStart,
     this.qEnd,
+    this.studyGroupId,
+    this.roundId,
+    this.groupAudioRole,
+    this.groupAutoAdvance = true,
   });
 
   final String uid;
@@ -40,6 +45,10 @@ class PendingSession {
   final String? testId;
   final int? qStart;
   final int? qEnd;
+  final String? studyGroupId;
+  final String? roundId;
+  final AudioRole? groupAudioRole;
+  final bool groupAutoAdvance;
 
   Map<String, Object?> toJson() => {
     'uid': uid,
@@ -56,6 +65,10 @@ class PendingSession {
     'testId': testId,
     'qStart': qStart,
     'qEnd': qEnd,
+    'studyGroupId': studyGroupId,
+    'roundId': roundId,
+    'groupAudioRole': groupAudioRole?.name,
+    'groupAutoAdvance': groupAutoAdvance,
   };
 
   factory PendingSession.fromJson(Map<String, dynamic> j) => PendingSession(
@@ -75,6 +88,12 @@ class PendingSession {
     testId: j['testId'] as String?,
     qStart: j['qStart'] as int?,
     qEnd: j['qEnd'] as int?,
+    studyGroupId: j['studyGroupId'] as String?,
+    roundId: j['roundId'] as String?,
+    groupAudioRole: j['groupAudioRole'] == null
+        ? null
+        : AudioRole.values.byName(j['groupAudioRole'] as String),
+    groupAutoAdvance: j['groupAutoAdvance'] as bool? ?? true,
   );
 }
 

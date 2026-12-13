@@ -716,7 +716,7 @@ Wrapper đếm reads và giới hạn cục bộ mỗi phiên. Không chặn đ�
 - Giới hạn cache media Android (đề xuất 300 MB).
 - Có làm Phase 2 hay không, quyết định sau khi có số liệu Phase 0/1.
 
-## 18. Làm bài theo nhóm (plan 2026-12-13, M11)
+## 18. Làm bài theo nhóm (M11, implement 2026-12-13)
 
 **Mục tiêu:** user tạo nhóm, người khác tham gia bằng mã; trưởng nhóm chọn đề + dải câu
 cho cả nhóm làm; thành viên tự nghe audio trên máy hoặc nghe loa máy trưởng nhóm (ngồi
@@ -815,9 +815,9 @@ studyGroups/{gid}/rounds/{rid}/participants/{uid}
 - `core/models/study_group.dart` (freezed: StudyGroup, GroupMember, GroupRound,
   RoundParticipant + mã tham gia, preset dải câu, sắp xếp kết quả).
 - `core/firebase/study_group_repository.dart`.
-- `features/groups/`: `groups_screen`, `join_group_screen`, `group_screen`,
-  `round_setup_sheet`, `round_lobby_screen`, `round_result_screen`.
-- `SessionController.startGroupRound()`; `PracticeState.round` (gid, rid, audioRole);
+- `features/groups/`: `groups_screen`, `join_group_screen`, `group_round_screen`,
+  `round_setup_sheet`, `group_providers`.
+- `SessionController.startGroupRound()`; `PracticeState` có `studyGroupId/roundId/groupAudioRole`;
   `finish()` ghi participant; preload bỏ audio khi `speaker`.
 - Router: `/groups`, `/groups/join/:code`, `/groups/:gid`, `/groups/:gid/rounds/:rid`;
   `/groups` thuộc `_lockedRoutes`.

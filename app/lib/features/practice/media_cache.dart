@@ -83,20 +83,24 @@ class PracticeMediaCache {
 
   /// Queue every media file in [groups]. Safe to call repeatedly; existing
   /// jobs are deduplicated and waiting jobs receive the newest priority.
-  void preloadGroups(List<QuestionGroup> groups, {required int currentIndex}) {
+  void preloadGroups(
+    List<QuestionGroup> groups, {
+    required int currentIndex,
+    bool includeAudio = true,
+  }) {
     final activeKeys = <String>{};
     _batching = true;
     for (final (index, group) in groups.indexed) {
       final base = _priorityFor(index, currentIndex) * 2;
       final audio = group.audioPath;
-      if (audio != null) {
+      if (audio != null && includeAudio) {
         activeKeys.add(_jobKey(_MediaKind.audio, audio));
       }
       for (final image in group.imagePaths) {
         activeKeys.add(_jobKey(_MediaKind.image, image));
       }
 
-      if (audio != null) {
+      if (audio != null && includeAudio) {
         _enqueue(audio, _MediaKind.audio, base, syncPriority: true);
       }
       for (final image in group.imagePaths) {

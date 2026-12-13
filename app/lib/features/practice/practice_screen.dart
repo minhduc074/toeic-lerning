@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/firebase/providers.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/question_group.dart';
+import '../../core/models/study_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
 import 'group_view.dart';
@@ -86,11 +87,32 @@ class PracticeScreen extends ConsumerWidget {
             '${part <= 2 || part == 5 ? 'Câu' : 'Bộ'} ${s.groupIndex + 1}/${s.groups.length}',
           ),
           actions: [
-            if (!review && s.section == ExamSection.reading)
+            if (!review &&
+                (s.section == ExamSection.reading ||
+                    s.groupAudioRole == AudioRole.speaker ||
+                    s.groupAudioRole == AudioRole.host))
               IconButton(
                 tooltip: 'Bảng câu hỏi',
                 icon: const Icon(Icons.grid_view_outlined),
                 onPressed: () => showQuestionMap(context, ref),
+              ),
+            if (!review && s.groupAudioRole == AudioRole.speaker)
+              IconButton(
+                tooltip: 'Chuyển sang tự nghe',
+                icon: const Icon(Icons.headphones_outlined),
+                onPressed: () => _switchToOwnAudio(context, ref),
+              ),
+            if (!review && s.groupAudioRole == AudioRole.host)
+              IconButton(
+                tooltip: s.groupAutoAdvance ? 'Tắt tự chuyển' : 'Bật tự chuyển',
+                icon: Icon(
+                  s.groupAutoAdvance
+                      ? Icons.skip_next
+                      : Icons.playlist_play_outlined,
+                ),
+                onPressed: () => ref
+                    .read(sessionControllerProvider.notifier)
+                    .setGroupAutoAdvance(!s.groupAutoAdvance),
               ),
             if (!review)
               _ElapsedClock(
@@ -119,6 +141,12 @@ class PracticeScreen extends ConsumerWidget {
           key: ValueKey('${group.id}-$review'),
           group: group,
           review: review,
+          onAudioCompleted:
+              !review &&
+                  s.groupAudioRole == AudioRole.host &&
+                  s.groupAutoAdvance
+              ? () => _scheduleGroupAdvance(ref, s.groupIndex)
+              : null,
         ),
         bottomNavigationBar: _NavBar(group: group, review: review),
       ),
@@ -227,6 +255,33 @@ class _Shortcuts extends ConsumerWidget {
 bool canAdvance(PracticeState s, QuestionGroup group) =>
     s.isTest || s.groupAnswered(group);
 
+void _scheduleGroupAdvance(WidgetRef ref, int groupIndex) {
+  Future<void>.delayed(const Duration(milliseconds: 1500), () {
+    final current = ref.read(sessionControllerProvider);
+    if (current?.phase == PracticePhase.ready &&
+        current?.groupAudioRole == AudioRole.host &&
+        current?.groupAutoAdvance == true &&
+        current?.groupIndex == groupIndex &&
+        current?.isLastGroup == false) {
+      ref.read(sessionControllerProvider.notifier).next();
+    }
+  });
+}
+
+Future<void> _switchToOwnAudio(BuildContext context, WidgetRef ref) async {
+  try {
+    await ref
+        .read(sessionControllerProvider.notifier)
+        .setGroupAudioRole(AudioRole.own);
+  } catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Không chuyển được audio: $error')),
+      );
+    }
+  }
+}
+
 int unansweredCount(PracticeState s) => s.groups
     .expand((g) => g.questions.where((q) => s.answerOf(g.id, q.no) == null))
     .length;
@@ -274,7 +329,9 @@ Future<void> onNext(
 ) async {
   final ctrl = ref.read(sessionControllerProvider.notifier);
   if (!s.isLastGroup) {
-    if (s.section == ExamSection.listening) {
+    if (s.section == ExamSection.listening &&
+        s.groupAudioRole != AudioRole.speaker &&
+        s.groupAudioRole != AudioRole.host) {
       final group = s.currentGroup!;
       final missing = group.questions
           .where((q) => s.answerOf(group.id, q.no) == null)
@@ -437,7 +494,11 @@ class _NavBar extends ConsumerWidget {
     // exams (and ordinary reading tests) may revisit and change answers.
     final readingTest =
         s.isTest && (s.section == ExamSection.reading || group.part >= 5);
-    final canBack = s.groupIndex > 0 && (review || readingTest);
+    final freeListeningNavigation =
+        s.groupAudioRole == AudioRole.speaker ||
+        s.groupAudioRole == AudioRole.host;
+    final canBack =
+        s.groupIndex > 0 && (review || readingTest || freeListeningNavigation);
 
     final Widget primary;
     if (review) {
@@ -458,6 +519,8 @@ class _NavBar extends ConsumerWidget {
         label: Text(
           s.isLastGroup
               ? (s.isTest ? 'Nộp bài' : 'Kết thúc & xem kết quả')
+              : s.groupAudioRole == AudioRole.host
+              ? 'Tiếp ngay'
               : 'Tiếp theo',
         ),
         onPressed: canAdvance(s, group) ? () => onNext(context, ref, s) : null,
@@ -469,7 +532,7 @@ class _NavBar extends ConsumerWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            if (review || readingTest) ...[
+            if (review || readingTest || freeListeningNavigation) ...[
               IconButton.outlined(
                 tooltip: 'Trước',
                 icon: const Icon(Icons.arrow_back),
@@ -585,10 +648,7 @@ class _ElapsedClockState extends State<_ElapsedClock> {
   }
 }
 
-Future<void> showReportDialog(
-  BuildContext context,
-  QuestionGroup group,
-) async {
+Future<void> showReportDialog(BuildContext context, QuestionGroup group) async {
   final sent = await showDialog<bool>(
     context: context,
     builder: (_) => _ReportDialog(group: group),

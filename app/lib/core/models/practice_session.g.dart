@@ -16,6 +16,9 @@ _PracticeSession _$PracticeSessionFromJson(Map<String, dynamic> json) =>
       testId: json['testId'] as String?,
       qStart: (json['qStart'] as num?)?.toInt(),
       qEnd: (json['qEnd'] as num?)?.toInt(),
+      studyGroupId: json['studyGroupId'] as String?,
+      roundId: json['roundId'] as String?,
+      groupAudioRole: json['groupAudioRole'] as String?,
       parts:
           (json['parts'] as List<dynamic>?)
               ?.map((e) => (e as num).toInt())
@@ -48,6 +51,9 @@ Map<String, dynamic> _$PracticeSessionToJson(_PracticeSession instance) =>
       'testId': instance.testId,
       'qStart': instance.qStart,
       'qEnd': instance.qEnd,
+      'studyGroupId': instance.studyGroupId,
+      'roundId': instance.roundId,
+      'groupAudioRole': instance.groupAudioRole,
       'parts': instance.parts,
       'groupIds': instance.groupIds,
       'answers': instance.answers,

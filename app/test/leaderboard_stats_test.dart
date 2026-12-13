@@ -10,6 +10,8 @@ PracticeSession session({
   String? section = 'listening',
   String? testId = 'T01',
   int total = 100,
+  String? studyGroupId,
+  String? groupAudioRole,
 }) => PracticeSession(
   id: 's',
   part: 1,
@@ -18,6 +20,8 @@ PracticeSession session({
   section: section,
   testId: testId,
   total: total,
+  studyGroupId: studyGroupId,
+  groupAudioRole: groupAudioRole,
 );
 
 LeaderboardEntry entry(int correct, int sec) => LeaderboardEntry(
@@ -32,8 +36,14 @@ void main() {
   group('difficulty', () {
     test('needs at least 3 learners before showing a band', () {
       expect(const QuestionStat(attempts: 2, correct: 2).band, isNull);
-      expect(const QuestionStat(attempts: 2, correct: 2).difficultyIndex, isNull);
-      expect(const QuestionStat(attempts: 3, correct: 3).band, DifficultyBand.easy);
+      expect(
+        const QuestionStat(attempts: 2, correct: 2).difficultyIndex,
+        isNull,
+      );
+      expect(
+        const QuestionStat(attempts: 3, correct: 3).band,
+        DifficultyBand.easy,
+      );
     });
 
     test('bands follow accuracy thresholds', () {
@@ -87,6 +97,24 @@ void main() {
       expect(isRankableSession(session(source: SessionSource.fresh)), isFalse);
       expect(isRankableSession(session(section: null)), isFalse);
       expect(isRankableSession(session(testId: null)), isFalse);
+    });
+
+    test('group rounds rank only when self-listening', () {
+      expect(
+        isRankableSession(session(studyGroupId: 'g1', groupAudioRole: 'own')),
+        isTrue,
+      );
+      expect(
+        isRankableSession(
+          session(studyGroupId: 'g1', groupAudioRole: 'speaker'),
+        ),
+        isFalse,
+      );
+      expect(
+        isRankableSession(session(studyGroupId: 'g1', groupAudioRole: 'host')),
+        isFalse,
+      );
+      expect(isRankableSession(session(studyGroupId: 'g1')), isFalse);
     });
 
     test('board id is per test and section', () {

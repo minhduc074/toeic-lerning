@@ -47,6 +47,9 @@ abstract class PracticeSession with _$PracticeSession {
     /// Question-number range of a partial exam session (null = whole section).
     int? qStart,
     int? qEnd,
+    String? studyGroupId,
+    String? roundId,
+    String? groupAudioRole,
 
     /// Parts actually represented in [groupIds] (normally just `[part]`).
     @Default([]) List<int> parts,

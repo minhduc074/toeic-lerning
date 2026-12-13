@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/firebase/providers.dart';
 import '../../core/models/app_user.dart';
 import '../../core/models/question_group.dart';
+import '../../core/models/study_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
 import 'media_cache.dart';
@@ -13,12 +14,18 @@ import 'session_controller.dart';
 /// Renders one question group for practice, test or review.
 /// Layout depends on the part (DESIGN §8.3).
 class GroupView extends ConsumerStatefulWidget {
-  const GroupView({super.key, required this.group, this.review = false});
+  const GroupView({
+    super.key,
+    required this.group,
+    this.review = false,
+    this.onAudioCompleted,
+  });
 
   final QuestionGroup group;
 
   /// Post-session review: everything revealed, no answering.
   final bool review;
+  final VoidCallback? onAudioCompleted;
 
   @override
   ConsumerState<GroupView> createState() => _GroupViewState();
@@ -67,7 +74,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
         ),
     ];
 
-    if (group.hasAudio) {
+    if (group.hasAudio && s.groupAudioRole != AudioRole.speaker) {
       // Listening: player pinned on top, content scrolls underneath.
       return Column(
         children: [
@@ -77,8 +84,43 @@ class _GroupViewState extends ConsumerState<GroupView> {
               child: _AudioLoader(
                 key: ValueKey('${group.id}-${review ? 'r' : 'p'}'),
                 storagePath: group.audioPath!,
-                limitOnePlay: s.isTest && !review,
+                limitOnePlay:
+                    s.isTest && !review && s.groupAudioRole != AudioRole.host,
                 autoPlay: !review,
+                onCompleted: widget.onAudioCompleted,
+              ),
+            ),
+          ),
+          Expanded(
+            child: _Constrained(
+              child: group.imagePaths.isNotEmpty
+                  ? _ImageOnTop(
+                      imagePaths: group.imagePaths,
+                      questions: questions,
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: questions,
+                    ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (group.hasAudio && s.groupAudioRole == AudioRole.speaker) {
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Card(
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              child: const ListTile(
+                leading: Icon(Icons.volume_up_outlined),
+                title: Text('Nghe loa trưởng nhóm'),
+                subtitle: Text(
+                  'Bạn tự chọn câu; audio không phát trên máy này.',
+                ),
               ),
             ),
           ),
@@ -160,7 +202,8 @@ class _GroupViewState extends ConsumerState<GroupView> {
         }
         // Mobile with scan images: images stay put, questions scroll beneath.
         // Several P7 scans would each get a sliver of the screen, so they go to the tabs.
-        if (group.imagePaths.isNotEmpty && !(group.part == 7 && group.imagePaths.length > 1)) {
+        if (group.imagePaths.isNotEmpty &&
+            !(group.part == 7 && group.imagePaths.length > 1)) {
           return _ImageOnTop(
             imagePaths: group.imagePaths,
             questions: questions,
@@ -450,11 +493,13 @@ class _AudioLoader extends ConsumerStatefulWidget {
     required this.storagePath,
     required this.limitOnePlay,
     required this.autoPlay,
+    this.onCompleted,
   });
 
   final String storagePath;
   final bool limitOnePlay;
   final bool autoPlay;
+  final VoidCallback? onCompleted;
 
   @override
   ConsumerState<_AudioLoader> createState() => _AudioLoaderState();
@@ -491,6 +536,7 @@ class _AudioLoaderState extends ConsumerState<_AudioLoader> {
           url: snap.data!.uri,
           limitOnePlay: widget.limitOnePlay,
           autoPlay: widget.autoPlay,
+          onCompleted: widget.onCompleted,
         );
       },
     );

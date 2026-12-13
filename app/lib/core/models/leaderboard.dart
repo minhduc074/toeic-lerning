@@ -56,5 +56,6 @@ bool isRankableSession(PracticeSession s) {
   final parsed = ExamSection.values.asNameMap()[section];
   return parsed != null &&
       s.testId != null &&
-      s.total == parsed.expectedQuestions;
+      s.total == parsed.expectedQuestions &&
+      (s.studyGroupId == null || s.groupAudioRole == 'own');
 }

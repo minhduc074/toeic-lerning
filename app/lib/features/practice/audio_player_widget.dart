@@ -47,6 +47,7 @@ class AudioPlayerWidget extends StatefulWidget {
     this.limitOnePlay = false,
     this.autoPlay = false,
     this.deferLoad = false,
+    this.onCompleted,
   });
 
   final String url;
@@ -56,6 +57,7 @@ class AudioPlayerWidget extends StatefulWidget {
   /// Do not open the media URL until the learner presses Play. Used by admin
   /// review lists where rows must stay cheap until explicitly played.
   final bool deferLoad;
+  final VoidCallback? onCompleted;
 
   @override
   State<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
@@ -102,6 +104,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
           _controls.blocked = widget.limitOnePlay;
           _player.pause();
           _player.seek(Duration.zero);
+          widget.onCompleted?.call();
         }
       });
       if (audioPending.value == this) audioPending.value = null;

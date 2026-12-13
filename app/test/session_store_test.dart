@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:toeic_app/core/models/exam.dart';
+import 'package:toeic_app/core/models/practice_session.dart';
+import 'package:toeic_app/core/models/study_group.dart';
+import 'package:toeic_app/features/practice/session_store.dart';
+
+void main() {
+  test('pending group session preserves round and audio preferences', () {
+    const pending = PendingSession(
+      uid: 'member-1',
+      part: 5,
+      mode: SessionMode.test,
+      source: SessionSource.exam,
+      groupIds: ['q101', 'q102', 'q103', 'q104', 'q105'],
+      groupIndex: 2,
+      answers: {'q101#101': 'A'},
+      sessionId: 'session-1',
+      elapsedSec: 48,
+      resetSeen: false,
+      section: ExamSection.reading,
+      testId: 'TG-EMU',
+      qStart: 101,
+      qEnd: 105,
+      studyGroupId: 'group-1',
+      roundId: 'round-1',
+      groupAudioRole: AudioRole.speaker,
+      groupAutoAdvance: false,
+    );
+
+    final restored = PendingSession.fromJson(pending.toJson());
+
+    expect(restored.studyGroupId, 'group-1');
+    expect(restored.roundId, 'round-1');
+    expect(restored.groupAudioRole, AudioRole.speaker);
+    expect(restored.groupAutoAdvance, isFalse);
+    expect(restored.groupIds, pending.groupIds);
+    expect(restored.answers, pending.answers);
+  });
+}

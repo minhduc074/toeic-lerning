@@ -8,6 +8,7 @@ import '../../core/firebase/providers.dart';
 import '../../core/models/app_user.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
+import '../../core/models/study_group.dart';
 import '../../core/theme/app_theme.dart';
 import '../exam/exam_setup.dart';
 import '../practice/session_controller.dart';
@@ -15,6 +16,7 @@ import '../practice/session_store.dart';
 import '../practice/setup_sheet.dart';
 import 'install_guide.dart';
 import '../../core/update/update_checker.dart';
+import '../groups/group_providers.dart';
 
 class _Part {
   const _Part(this.no, this.name, this.desc, this.isListening);
@@ -244,45 +246,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-class _StudyGroupsCard extends StatelessWidget {
+class _StudyGroupsCard extends ConsumerWidget {
   const _StudyGroupsCard();
 
   @override
-  Widget build(BuildContext context) => Card(
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: () => context.push('/groups'),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            CircleAvatar(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final uid = ref.watch(authStateProvider).value?.uid;
+    final groups = uid == null
+        ? const <StudyGroup>[]
+        : ref.watch(myStudyGroupsProvider(uid)).value ?? const [];
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ListTile(
+            onTap: () => context.push('/groups'),
+            leading: CircleAvatar(
               backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
               child: Icon(
                 Icons.groups_2_outlined,
                 color: Theme.of(context).colorScheme.onTertiaryContainer,
               ),
             ),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Học nhóm',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  SizedBox(height: 2),
-                  Text('Tạo nhóm hoặc tham gia bằng mã'),
-                ],
-              ),
+            title: const Text(
+              'Học nhóm',
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
-            const Icon(Icons.arrow_forward_ios, size: 16),
-          ],
-        ),
+            subtitle: Text(
+              groups.isEmpty
+                  ? 'Tạo nhóm hoặc tham gia bằng mã'
+                  : 'Nhóm đã lưu trên tài khoản của bạn',
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          ),
+          if (groups.isNotEmpty) const Divider(height: 1),
+          for (final group in groups.take(3))
+            ListTile(
+              dense: true,
+              onTap: () => context.push('/groups/${group.id}'),
+              title: Text(
+                group.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                group.activeRoundId == null
+                    ? '${group.memberUids.length} thành viên'
+                    : 'Có bài nhóm đang mở · ${group.memberUids.length} thành viên',
+              ),
+              trailing: group.activeRoundId == null
+                  ? const Icon(Icons.chevron_right)
+                  : const Icon(Icons.play_circle_outline),
+            ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Shown instead of all learning content until the account is unlocked.

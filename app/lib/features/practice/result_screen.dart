@@ -48,11 +48,15 @@ class ResultScreen extends ConsumerWidget {
     final stats =
         ref.watch(questionStatsProvider(statKeys.join(','))).value ??
         const <String, QuestionStat>{};
-    final title = s.isExam
+    final title = s.studyGroupId != null
+        ? 'Kết quả bài nhóm · ${s.examLabel}'
+        : s.isExam
         ? 'Kết quả ${s.section!.label} · ${s.examLabel}'
         : 'Kết quả Part ${s.part}';
     final modeLabel = s.isExam
-        ? 'Làm theo đề'
+        ? s.studyGroupId != null
+              ? 'Làm bài nhóm'
+              : 'Làm theo đề'
         : s.mode == SessionMode.test
         ? 'Thi thử'
         : 'Luyện tập';
@@ -135,7 +139,17 @@ class ResultScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 24),
-              if (s.isExam) ...[
+              if (s.studyGroupId != null && s.roundId != null) ...[
+                FilledButton.icon(
+                  icon: const Icon(Icons.groups_2_outlined),
+                  label: const Text('Kết quả nhóm'),
+                  onPressed: () => context.go(
+                    '/groups/${s.studyGroupId}/rounds/${s.roundId}',
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (s.isExam && s.studyGroupId == null) ...[
                 OutlinedButton.icon(
                   icon: const Icon(Icons.leaderboard_outlined),
                   label: const Text('Bảng xếp hạng'),

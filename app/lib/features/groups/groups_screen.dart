@@ -1,5 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,16 +7,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/firebase/providers.dart';
 import '../../core/models/study_group.dart';
-
-final myStudyGroupsProvider = StreamProvider.autoDispose
-    .family<List<StudyGroup>, String>((ref, uid) {
-      return ref.watch(studyGroupRepositoryProvider).watchMyGroups(uid);
-    });
-
-final studyGroupProvider = StreamProvider.autoDispose
-    .family<StudyGroup?, String>((ref, gid) {
-      return ref.watch(studyGroupRepositoryProvider).watchGroup(gid);
-    });
+import 'group_providers.dart';
+import 'group_round_screen.dart';
+import 'round_setup_sheet.dart';
 
 /// Group directory: create a group or join one by its short invite code.
 class GroupsScreen extends ConsumerWidget {
@@ -130,6 +123,20 @@ class GroupDetailScreen extends ConsumerWidget {
                     isOwner: isOwner,
                     onRename: () => _renameGroup(context, ref, group),
                     onRotateCode: () => _rotateCode(context, ref, group),
+                  ),
+                  const SizedBox(height: 20),
+                  if (group.activeRoundId case final roundId?)
+                    GroupRoundStatusCard(gid: group.id, rid: roundId)
+                  else if (isOwner)
+                    FilledButton.icon(
+                      onPressed: () => showGroupRoundSetup(context, group),
+                      icon: const Icon(Icons.playlist_add_outlined),
+                      label: const Text('Tạo bài nhóm'),
+                    ),
+                  if (group.activeRoundId != null) const SizedBox(height: 20),
+                  GroupRoundHistory(
+                    gid: group.id,
+                    activeRoundId: group.activeRoundId,
                   ),
                   const SizedBox(height: 20),
                   Row(
@@ -356,6 +363,24 @@ class _InviteCard extends StatelessWidget {
                 },
                 icon: const Icon(Icons.copy),
               ),
+              if (kIsWeb)
+                IconButton.filledTonal(
+                  tooltip: 'Sao chép liên kết mời',
+                  onPressed: () async {
+                    final link = Uri.base
+                        .resolve('/groups/join/${group.code}')
+                        .toString();
+                    await Clipboard.setData(ClipboardData(text: link));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Đã sao chép liên kết mời'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.link),
+                ),
             ],
           ),
           const SizedBox(height: 4),
@@ -565,8 +590,9 @@ Future<void> _joinGroup(BuildContext context, WidgetRef ref, User user) async {
       );
     }
   } catch (error) {
-    if (context.mounted)
+    if (context.mounted) {
       _showError(context, 'Không tham gia được nhóm: $error');
+    }
   }
 }
 
@@ -659,7 +685,7 @@ Future<void> _renameGroup(
       initialValue: group.name,
     ),
   );
-  if (name == null) return;
+  if (name == null || !context.mounted) return;
   await _runGroupAction(
     context,
     ref,
@@ -678,7 +704,7 @@ Future<void> _rotateCode(
     content: 'Mã cũ sẽ ngừng hoạt động. Người đã bị mời ra không vào lại được.',
     action: 'Đổi mã',
   );
-  if (ok != true) return;
+  if (ok != true || !context.mounted) return;
   await _runGroupAction(
     context,
     ref,
@@ -699,7 +725,7 @@ Future<void> _transferOwnership(
         '${group.memberName(uid)} sẽ trở thành trưởng nhóm. Bạn vẫn ở lại nhóm.',
     action: 'Chuyển quyền',
   );
-  if (ok != true) return;
+  if (ok != true || !context.mounted) return;
   await _runGroupAction(
     context,
     ref,
@@ -727,8 +753,9 @@ Future<void> _removeMember(
     await ref.read(studyGroupRepositoryProvider).removeMember(group.id, uid);
     if (!kick && context.mounted) context.go('/groups');
   } catch (error) {
-    if (context.mounted)
+    if (context.mounted) {
       _showError(context, 'Không cập nhật được thành viên: $error');
+    }
   }
 }
 
@@ -783,8 +810,9 @@ Future<void> _runGroupAction(
   try {
     await action();
   } catch (error) {
-    if (context.mounted)
+    if (context.mounted) {
       _showError(context, 'Không cập nhật được nhóm: $error');
+    }
   }
 }
 

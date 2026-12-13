@@ -3,11 +3,13 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase/providers.dart';
+import '../../core/firebase/study_group_repository.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/leaderboard.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
 import '../../core/models/question_stats.dart';
+import '../../core/models/study_group.dart';
 import 'media_cache.dart';
 import 'session_store.dart';
 
@@ -34,6 +36,10 @@ class PracticeState {
     this.testId,
     this.qStart,
     this.qEnd,
+    this.studyGroupId,
+    this.roundId,
+    this.groupAudioRole,
+    this.groupAutoAdvance = true,
   });
 
   final PracticePhase phase;
@@ -59,6 +65,10 @@ class PracticeState {
   /// Inclusive question-number range of a partial exam; null = whole section.
   final int? qStart;
   final int? qEnd;
+  final String? studyGroupId;
+  final String? roundId;
+  final AudioRole? groupAudioRole;
+  final bool groupAutoAdvance;
 
   bool get finished => phase == PracticePhase.finished;
   bool get isTest => mode == SessionMode.test;
@@ -103,6 +113,10 @@ class PracticeState {
     int? count,
     ExamSection? section,
     String? testId,
+    String? studyGroupId,
+    String? roundId,
+    AudioRole? groupAudioRole,
+    bool? groupAutoAdvance,
   }) => PracticeState(
     phase: phase ?? this.phase,
     part: part,
@@ -123,6 +137,10 @@ class PracticeState {
     testId: testId ?? this.testId,
     qStart: qStart,
     qEnd: qEnd,
+    studyGroupId: studyGroupId ?? this.studyGroupId,
+    roundId: roundId ?? this.roundId,
+    groupAudioRole: groupAudioRole ?? this.groupAudioRole,
+    groupAutoAdvance: groupAutoAdvance ?? this.groupAutoAdvance,
   );
 }
 
@@ -324,6 +342,11 @@ class SessionController extends Notifier<PracticeState?> {
     required ExamSection section,
     int? qStart,
     int? qEnd,
+    List<QuestionGroup>? groups,
+    String? studyGroupId,
+    String? roundId,
+    AudioRole? groupAudioRole,
+    bool groupAutoAdvance = true,
   }) async {
     state = PracticeState(
       phase: PracticePhase.loading,
@@ -335,17 +358,20 @@ class SessionController extends Notifier<PracticeState?> {
       testId: testId,
       qStart: qStart,
       qEnd: qEnd,
+      studyGroupId: studyGroupId,
+      roundId: roundId,
+      groupAudioRole: groupAudioRole,
+      groupAutoAdvance: groupAutoAdvance,
     );
     try {
-      final picked = groupsInRange(
-        dedupeExamGroups(
-          await ref
-              .read(groupRepositoryProvider)
-              .publishedExamGroups(testId, section),
-        ),
-        from: qStart,
-        to: qEnd,
-      );
+      final sourceGroups =
+          groups ??
+          dedupeExamGroups(
+            await ref
+                .read(groupRepositoryProvider)
+                .publishedExamGroups(testId, section),
+          );
+      final picked = groupsInRange(sourceGroups, from: qStart, to: qEnd);
       if (picked.isEmpty) {
         final range = qStart == null ? '' : 'câu $qStart–$qEnd ';
         _fail(
@@ -374,6 +400,89 @@ class SessionController extends Notifier<PracticeState?> {
     }
   }
 
+  /// Starts a fixed group round; the saved group IDs ensure every member gets
+  /// exactly the same questions even if the published bank changes later.
+  Future<void> startGroupRound({
+    required String gid,
+    required GroupRound round,
+    required GroupProfile me,
+    required AudioRole audioMode,
+  }) async {
+    try {
+      final studyGroups = ref.read(studyGroupRepositoryProvider);
+      await studyGroups.joinRound(
+        gid: gid,
+        rid: round.id,
+        me: me,
+        audioMode: audioMode,
+      );
+      final fixedGroups = await ref
+          .read(groupRepositoryProvider)
+          .groupsByIds(round.groupIds);
+      if (fixedGroups.length != round.groupIds.length) {
+        throw StateError('Một số câu hỏi của bài này không còn tồn tại.');
+      }
+      final selected = groupsInRange(
+        fixedGroups,
+        from: round.qStart,
+        to: round.qEnd,
+      );
+      final total = selected.fold(
+        0,
+        (sum, group) => sum + group.questions.length,
+      );
+      if (selected.isEmpty || total != round.questionCount) {
+        throw StateError('Số câu trong bài không khớp với dữ liệu đã chọn.');
+      }
+
+      await startExam(
+        testId: round.testId,
+        section: round.section,
+        qStart: round.qStart,
+        qEnd: round.qEnd,
+        groups: fixedGroups,
+        studyGroupId: gid,
+        roundId: round.id,
+        groupAudioRole: audioMode,
+      );
+      final current = state;
+      if (current?.phase == PracticePhase.ready) {
+        await studyGroups.markDoing(
+          gid: gid,
+          rid: round.id,
+          uid: me.uid,
+          sessionId: current!.sessionId,
+          total: current.totalQuestions,
+        );
+      }
+    } catch (error) {
+      _fail('Không mở được bài nhóm: $error');
+    }
+  }
+
+  Future<void> setGroupAudioRole(AudioRole role) async {
+    final s = state;
+    if (s == null || s.studyGroupId == null || s.roundId == null) return;
+    await ref
+        .read(studyGroupRepositoryProvider)
+        .setAudioMode(
+          s.studyGroupId!,
+          s.roundId!,
+          ref.read(authStateProvider).value!.uid,
+          role,
+        );
+    state = s.copyWith(groupAudioRole: role);
+    _syncMediaPreload();
+    await _persist();
+  }
+
+  void setGroupAutoAdvance(bool enabled) {
+    final s = state;
+    if (s == null) return;
+    state = s.copyWith(groupAutoAdvance: enabled);
+    _persist().ignore();
+  }
+
   void _fail(String msg) =>
       state = state?.copyWith(phase: PracticePhase.error, error: msg);
 
@@ -382,7 +491,11 @@ class SessionController extends Notifier<PracticeState?> {
     if (s == null) return;
     ref
         .read(practiceMediaCacheProvider)
-        .preloadGroups(s.groups, currentIndex: s.groupIndex);
+        .preloadGroups(
+          s.groups,
+          currentIndex: s.groupIndex,
+          includeAudio: s.groupAudioRole != AudioRole.speaker,
+        );
   }
 
   void answer(String groupId, int qno, String letter) {
@@ -425,6 +538,10 @@ class SessionController extends Notifier<PracticeState?> {
         testId: s.testId,
         qStart: s.qStart,
         qEnd: s.qEnd,
+        studyGroupId: s.studyGroupId,
+        roundId: s.roundId,
+        groupAudioRole: s.groupAudioRole,
+        groupAutoAdvance: s.groupAutoAdvance,
       ),
     );
   }
@@ -454,6 +571,10 @@ class SessionController extends Notifier<PracticeState?> {
       testId: p.testId,
       qStart: p.qStart,
       qEnd: p.qEnd,
+      studyGroupId: p.studyGroupId,
+      roundId: p.roundId,
+      groupAudioRole: p.groupAudioRole,
+      groupAutoAdvance: p.groupAutoAdvance,
     );
     try {
       final groups = groupsInRange(
@@ -521,6 +642,9 @@ class SessionController extends Notifier<PracticeState?> {
       testId: s.testId,
       qStart: s.qStart,
       qEnd: s.qEnd,
+      studyGroupId: s.studyGroupId,
+      roundId: s.roundId,
+      groupAudioRole: s.groupAudioRole?.name,
       parts: partIds,
       groupIds: [for (final g in s.groups) g.id],
       answers: s.answers,
@@ -543,6 +667,33 @@ class SessionController extends Notifier<PracticeState?> {
       // persistence failure must not block the result screen
       state = state?.copyWith(saveFailed: true);
       return;
+    }
+    if (s.studyGroupId != null && s.roundId != null) {
+      final user = ref.read(authStateProvider).value;
+      final profile = ref.read(appUserProvider).value;
+      try {
+        await ref
+            .read(studyGroupRepositoryProvider)
+            .submit(
+              gid: s.studyGroupId!,
+              rid: s.roundId!,
+              me: (
+                uid: uid,
+                name:
+                    profile?.displayName ??
+                    user?.displayName ??
+                    user?.email?.split('@').first,
+                photoUrl: profile?.photoUrl ?? user?.photoURL,
+              ),
+              audioMode: s.groupAudioRole ?? AudioRole.own,
+              sessionId: s.sessionId,
+              total: total,
+              correct: correct,
+              durationSec: duration,
+            );
+      } catch (_) {
+        state = state?.copyWith(saveFailed: true);
+      }
     }
     await _recordExtras(uid, session, s.groups, s.answers);
   }

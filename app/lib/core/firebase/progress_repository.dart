@@ -20,6 +20,11 @@ class ProgressRepository {
     return PartProgress.fromDoc(snap);
   }
 
+  Future<PracticeSession?> getSession(String uid, String sessionId) async {
+    final snap = await _sessions(uid).doc(sessionId).get();
+    return snap.exists ? PracticeSession.fromDoc(snap) : null;
+  }
+
   /// Persist a finished session and update progress + stats atomically.
   ///
   /// Random-without-repeat: newly seen groups are unioned into seenGroupIds;
@@ -87,6 +92,11 @@ class ProgressRepository {
             : session.source.name,
         'section': session.section,
         'testId': session.testId,
+        'qStart': session.qStart,
+        'qEnd': session.qEnd,
+        'studyGroupId': session.studyGroupId,
+        'roundId': session.roundId,
+        'groupAudioRole': session.groupAudioRole,
         'groupIds': session.groupIds,
         'answers': session.answers,
         'correct': session.correct,
