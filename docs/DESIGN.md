@@ -146,6 +146,8 @@ examLeaderboards/{testId}_{section}/entries/{uid}   # bảng xếp hạng làm t
   # 1 entry/user/board = bài tốt nhất (correct desc, durationSec asc). Điểm tính ở client.
   # anonymous=true → displayName/photoUrl bị xoá khỏi doc (toggle ở màn xếp hạng).
 
+studyGroups/{gid} (+ rounds/{rid}/participants/{uid}), groupCodes/{code}   # học nhóm — xem §18
+
 questionStats/{groupId}#{no}             # độ khó: aggregate lần trả lời ĐẦU của mỗi user
   attempts, correct, updatedAt           # hệ số chỉ hiện khi attempts >= 3
   answers/{uid}: { correct, at }         # marker để mỗi user chỉ được đếm 1 lần
@@ -558,6 +560,7 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M8 Mở rộng** | `generate`, Thống kê (fl_chart), Câu sai, dark mode, `recut`, Android APK update check (§8.6), ảnh/biểu đồ P3/P4/P7 (§7.7) | — | Prompt engineering |
 | **M9 Tối ưu Firestore reads** | Fix 4 điểm amplification ở §16 — **nên làm trước khi import đủ 10 đề / có user thật** | Practice start ≤ ~15 reads; mở chọn đề ~1 read; re-import pass không đổi gì ≈ 0 writes | Firestore billing, query design |
 | **M10 Cache & giảm request** | Phase 1 Firestore content version + cache-first đã triển khai; đo baseline/so sánh reads và cache media/kết quả/leaderboard còn lại (§17) | Đo reads 5 kịch bản trên Web + Android; không stale sau khi admin publish | Firestore cache semantics, Storage quota |
+| **M11 Học nhóm** | Nhóm + mã tham gia, bài nhóm theo dải câu, nghe loa trưởng nhóm, kết quả nhóm có ẩn/hiện điểm (§18) | 2 tài khoản làm chung 1 bài trên Web + Android, thấy điểm của nhau khi bật hiện | Firestore rules nhiều bên, realtime listener |
 
 M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 
@@ -712,3 +715,128 @@ Wrapper đếm reads và giới hạn cục bộ mỗi phiên. Không chặn đ�
 
 - Giới hạn cache media Android (đề xuất 300 MB).
 - Có làm Phase 2 hay không, quyết định sau khi có số liệu Phase 0/1.
+
+## 18. Làm bài theo nhóm (plan 2026-12-13, M11)
+
+**Mục tiêu:** user tạo nhóm, người khác tham gia bằng mã; trưởng nhóm chọn đề + dải câu
+cho cả nhóm làm; thành viên tự nghe audio trên máy hoặc nghe loa máy trưởng nhóm (ngồi
+cùng phòng); xong bài xem được số câu đúng của người khác (mỗi người tự chọn hiện điểm,
+mặc định ẩn); nhóm được lưu để lần sau vào nhanh.
+
+### Quyết định
+
+- **Nghe loa trưởng nhóm** = ngồi cùng phòng: máy trưởng nhóm phát loa, máy thành viên
+  không tải audio. **Không đồng bộ realtime khi làm bài** — thành viên tự bấm Trước/Tiếp.
+- **Số câu** = dải câu liên tiếp trong 1 section của 1 đề (picker Từ câu–Đến câu như Làm đề)
+  + chip nhanh theo Part: P1 1–6, P2 7–31, P3 32–70, P4 71–100, P5 101–130, P6 131–146,
+  P7 147–200.
+- **Ẩn điểm** = ẩn với tất cả, kể cả trưởng nhóm; khi ẩn thì điểm **không nằm trong doc
+  chung** (như bảng xếp hạng ẩn tên).
+- **Đồng bộ + làm sau**: trưởng nhóm bấm Bắt đầu, ai vào sau vẫn làm được (tự nghe) tới khi
+  trưởng nhóm đóng bài.
+- Không Cloud Functions, không push notification: realtime chỉ ở phòng chờ và bảng kết quả.
+- Tính năng nằm sau khoá `examsUnlocked` như Làm đề.
+
+### Data model
+
+```
+studyGroups/{gid}
+  name, ownerUid, code, memberUids[], activeRoundId?, createdAt, updatedAt
+  members: {uid: {name, photoUrl, joinedAt, viaCode}}      # ≤ 50 thành viên
+groupCodes/{code}                     # tra mã → nhóm; get-only cho người ngoài
+  groupId, ownerUid, name, ownerName
+studyGroups/{gid}/rounds/{rid}        # 1 bài nhóm; mỗi nhóm 1 bài mở, giữ ≤ 20 bài
+  testId, section, qStart, qEnd, groupIds[], questionCount
+  leaderAudio: bool                   # trưởng nhóm phát loa (chỉ listening)
+  status: lobby|running|closed, createdBy, createdAt, startedAt?, closedAt?
+studyGroups/{gid}/rounds/{rid}/participants/{uid}
+  name, photoUrl, audioMode: own|speaker|host, status: joined|doing|submitted
+  total, sessionId?, joinedAt, submittedAt?
+  showScore: false (mặc định), correct?, durationSec?      # chỉ có khi showScore
+```
+
+- Phiên cá nhân vẫn lưu `users/{uid}/sessions` (+ `studyGroupId`, `roundId`); progress/stats
+  theo part không đổi. Bật lại "hiện điểm" sau khi mở lại app → đọc điểm từ session của mình.
+- Index: `studyGroups` `memberUids` CONTAINS + `updatedAt` DESC (Home/“Nhóm của tôi”).
+- Mã tham gia 6 ký tự, bảng chữ bỏ ký tự dễ nhầm (`I O 0 1`); tạo bằng transaction trên
+  `groupCodes/{code}`, trùng thì thử lại.
+
+### Rules
+
+- `studyGroups`: đọc/list chỉ thành viên (query phải có `memberUids array-contains uid`).
+  Create: `ownerUid == uid`, `memberUids == [uid]`. Owner sửa mọi field (chuyển quyền chỉ
+  sang thành viên). **Join**: chỉ thêm chính mình vào `memberUids` + `members.<uid>` với
+  `viaCode == code` hiện tại → đổi mã chặn được người bị kick. **Leave**: thành viên (không
+  phải owner) chỉ bỏ chính mình. Delete: owner.
+- `groupCodes`: get nếu signed-in, không list; create/delete bởi owner của nhóm tương ứng.
+- `rounds`: thành viên đọc; owner create/update/delete.
+- `participants/{uid}`: thành viên đọc; chủ doc create khi bài chưa đóng, update (nộp bài,
+  bật/tắt điểm); `showScore == false` ⇒ không có `correct`/`durationSec`. Owner nhóm được
+  delete (dọn khi xoá nhóm/bài cũ).
+
+### Luồng
+
+1. **Nhóm**: tạo; tham gia bằng mã hoặc link web `/groups/join/:code` (Android nhập mã;
+   nút copy mã). Owner: đổi tên, kick, đổi mã, chuyển quyền, xoá nhóm (client xoá batch
+   rounds/participants + code doc).
+2. **Tạo bài** (owner): chọn đề (`meta/exams`) → section → dải câu; listening có công tắc
+   "Phát audio trên máy tôi cho cả phòng" (`leaderAudio`). `groupIds` cố định lúc tạo.
+3. **Phòng chờ**: participants live; thành viên chọn *Tự nghe trên máy* / *Nghe loa trưởng
+   nhóm* (chỉ khi `leaderAudio`). Owner bấm **Bắt đầu** → `running` → ai đang ở phòng chờ
+   tự vào bài.
+4. **Làm bài**:
+   - `own`: như Làm đề (nghe 1 lần, không quay lại; reading 75' scale theo dải). Đồng hồ tính
+     từ lúc người đó vào bài; vào muộn vẫn làm từ đầu.
+   - `speaker` (thành viên nghe loa): không player, không tải audio (vẫn tải ảnh); tự bấm
+     Trước/Tiếp, được quay lại + bảng câu hỏi (vì trưởng nhóm có thể tua/lùi); đồng hồ chỉ
+     đếm lên. Nút **Chuyển sang tự nghe** giữa chừng: từ bộ hiện tại tải audio, nghe 1 lần.
+   - `host` (máy trưởng nhóm khi `leaderAudio`): player đầy đủ như Practice (tua, ←/→,
+     phát lại, tốc độ), được lùi bộ + bảng câu hỏi; tự chuyển bộ ~1.5 s sau khi hết clip
+     (clip đề mẫu đã chứa khoảng lặng trả lời: P2 ~5 s, P3/P4 ~8 s/câu — đo bằng
+     `silencedetect` trên T01-07, T01-32-34), có *Tắt tự chuyển* / *Tiếp ngay*. Trưởng nhóm
+     vẫn trả lời + nộp như thành viên. Bài không bật `leaderAudio` → trưởng nhóm là `own`.
+   - Reading: mọi người `own`.
+5. **Nộp**: lưu session như cũ rồi ghi participant `submitted` (`showScore=false`, không điểm).
+6. **Kết quả bài nhóm**: mở sau khi mình nộp hoặc bài đã đóng; tên, trạng thái, số câu đúng
+   hoặc "Ẩn"; sắp xếp theo điểm trong số người hiện điểm. Công tắc **Hiện điểm của tôi**
+   (mặc định tắt): bật ghi `correct/durationSec`, tắt `FieldValue.delete()`.
+7. **Đóng bài** (owner): `closed`, không ai vào thêm; người đang làm nhận nhắc nộp.
+8. **Lịch sử**: màn nhóm hiện 10 bài gần nhất + kết quả.
+9. **Home**: card "Học nhóm" — tối đa 3 nhóm gần nhất, badge "Đang làm bài" khi có bài
+   mở (1 tap vào phòng chờ), nút Tạo / Tham gia.
+
+- Xếp hạng đề: chỉ bài đủ 100 câu ở chế độ `own` được vào leaderboard; `speaker`/`host`
+  (có thể tua) không xếp hạng.
+- Máy chỉ giữ 1 phiên dở (`pendingSession.v1`): vào bài nhóm khi đang có phiên dở cá nhân
+  → hỏi trước khi ghi đè. Resume giữ cả `studyGroupId/roundId/audioMode`.
+
+### Code
+
+- `core/models/study_group.dart` (freezed: StudyGroup, GroupMember, GroupRound,
+  RoundParticipant + mã tham gia, preset dải câu, sắp xếp kết quả).
+- `core/firebase/study_group_repository.dart`.
+- `features/groups/`: `groups_screen`, `join_group_screen`, `group_screen`,
+  `round_setup_sheet`, `round_lobby_screen`, `round_result_screen`.
+- `SessionController.startGroupRound()`; `PracticeState.round` (gid, rid, audioRole);
+  `finish()` ghi participant; preload bỏ audio khi `speaker`.
+- Router: `/groups`, `/groups/join/:code`, `/groups/:gid`, `/groups/:gid/rounds/:rid`;
+  `/groups` thuộc `_lockedRoutes`.
+
+### Chi phí & rủi ro
+
+- Mỗi người vài write/bài (vào bài, nộp, bật/tắt điểm) + listener phòng chờ/kết quả; rules
+  `get()` membership tính thêm 1 read/request. Xa quota free.
+- Host trên Safari iPhone có thể bị chặn tự phát khi tự chuyển clip → còn nút "nhấn để phát";
+  khuyên host dùng Android/laptop.
+- Không push: thành viên phải mở màn nhóm mới thấy bài đang mở.
+
+### Các bước (commit mỗi bước, verify Web + Android)
+
+1. Models + repository + rules + index + unit test logic thuần; test rules trên emulator.
+2. Quản lý nhóm: tạo/tham gia/rời/kick/đổi mã/chuyển quyền/xoá, card Home, link mời web.
+3. Tạo bài → phòng chờ → Bắt đầu → làm bài `own` (listening + reading) → nộp → resume.
+4. Chế độ loa: player đầy đủ cho host (tua, lùi bộ, tự chuyển); `speaker` không player +
+   điều hướng tự do + bảng câu hỏi + chuyển sang tự nghe.
+5. Màn kết quả + hiện/ẩn điểm, đóng bài, lịch sử.
+6. Verify 2 tài khoản (Chrome thường + ẩn danh, emulator `merge_dev35`), deploy rules/index/
+   hosting, cập nhật docs, release APK + `latestAndroidVersion`.
