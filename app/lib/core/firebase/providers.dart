@@ -11,6 +11,7 @@ import 'leaderboard_repository.dart';
 import 'progress_repository.dart';
 import 'question_stats_repository.dart';
 import 'report_repository.dart';
+import 'study_group_repository.dart';
 import 'user_repository.dart';
 
 final firebaseAuthProvider = Provider<FirebaseAuth>(
@@ -67,6 +68,10 @@ final leaderboardRepositoryProvider = Provider<LeaderboardRepository>(
 
 final questionStatsRepositoryProvider = Provider<QuestionStatsRepository>(
   (ref) => QuestionStatsRepository(ref.watch(firestoreProvider)),
+);
+
+final studyGroupRepositoryProvider = Provider<StudyGroupRepository>(
+  (ref) => StudyGroupRepository(ref.watch(firestoreProvider)),
 );
 
 /// Difficulty stats for the given `groupId#no` keys. [keys] is a comma-joined

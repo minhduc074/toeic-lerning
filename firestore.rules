@@ -76,6 +76,143 @@ service cloud.firestore {
       }
     }
 
+    // Study groups (DESIGN §18). Membership lives in the group doc; a
+    // non-member can only read the join code doc and add themselves with
+    // the group's current code.
+    function groupPath(gid) {
+      return /databases/$(database)/documents/studyGroups/$(gid);
+    }
+    function isGroupMember(gid) {
+      return isSignedIn()
+        && request.auth.uid in get(groupPath(gid)).data.memberUids;
+    }
+    function isGroupOwner(gid) {
+      return isSignedIn()
+        && get(groupPath(gid)).data.ownerUid == request.auth.uid;
+    }
+
+    match /studyGroups/{gid} {
+      function validGroup(d) {
+        return d.name is string && d.name.size() > 0 && d.name.size() <= 60
+          && d.code is string && d.code.size() == 6
+          && d.memberUids is list && d.memberUids.size() <= 50
+          && d.memberUids.size() == d.memberUids.toSet().size()
+          && d.ownerUid in d.memberUids
+          && d.members is map;
+      }
+      function codeMapsHere(code) {
+        return getAfter(/databases/$(database)/documents/groupCodes/$(code))
+          .data.groupId == gid;
+      }
+      // Self-join with the current code; idempotent for members.
+      function isJoin(before, after) {
+        let uid = request.auth.uid;
+        return after.diff(before).affectedKeys()
+            .hasOnly(['memberUids', 'members', 'updatedAt'])
+          && after.memberUids.toSet()
+            == before.memberUids.toSet().union([uid].toSet())
+          && after.members.diff(before.members).affectedKeys().hasOnly([uid])
+          && after.members[uid].viaCode == before.code;
+      }
+      // A member (not the owner) removes only themselves.
+      function isLeave(before, after) {
+        let uid = request.auth.uid;
+        return uid in before.memberUids && before.ownerUid != uid
+          && after.diff(before).affectedKeys()
+            .hasOnly(['memberUids', 'members', 'updatedAt'])
+          && after.memberUids.toSet()
+            == before.memberUids.toSet().difference([uid].toSet())
+          && after.members.diff(before.members).affectedKeys().hasOnly([uid])
+          && !(uid in after.members);
+      }
+      // Owner edits anything; ownership only moves to a current member and
+      // a new code must already map to this group.
+      function isOwnerEdit(before, after) {
+        return before.ownerUid == request.auth.uid
+          && after.ownerUid in before.memberUids
+          && (after.code == before.code || codeMapsHere(after.code));
+      }
+
+      allow get, list: if isSignedIn()
+        && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn()
+        && validGroup(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && codeMapsHere(request.resource.data.code);
+      allow update: if isSignedIn()
+        && validGroup(request.resource.data)
+        && (isOwnerEdit(resource.data, request.resource.data)
+          || isJoin(resource.data, request.resource.data)
+          || isLeave(resource.data, request.resource.data));
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+
+      match /rounds/{rid} {
+        function validRound(d) {
+          return d.testId is string
+            && d.section in ['listening', 'reading']
+            && d.qStart is int && d.qEnd is int && d.qStart <= d.qEnd
+            && d.groupIds is list && d.groupIds.size() <= 100
+            && d.questionCount is int
+            && d.leaderAudio is bool
+            && d.status in ['lobby', 'running', 'closed'];
+        }
+        allow read: if isGroupMember(gid);
+        allow create, update: if isGroupOwner(gid)
+          && validRound(request.resource.data);
+        allow delete: if isGroupOwner(gid);
+
+        // Each participant writes only their own doc. A hidden score is
+        // absent from the document, not just hidden in the UI.
+        match /participants/{uid} {
+          function validParticipant(d) {
+            return d.audioMode in ['own', 'speaker', 'host']
+              && d.status in ['joined', 'doing', 'submitted']
+              && d.total is int
+              && d.showScore is bool
+              && (d.showScore
+                || (!('correct' in d) && !('durationSec' in d)))
+              && (!('correct' in d)
+                || (d.correct is int && d.correct >= 0
+                  && d.correct <= d.total));
+          }
+          allow read: if isGroupMember(gid);
+          allow create: if isOwner(uid) && isGroupMember(gid)
+            && get(/databases/$(database)/documents/studyGroups/$(gid)/rounds/$(rid))
+              .data.status != 'closed'
+            && validParticipant(request.resource.data);
+          allow update: if isOwner(uid) && isGroupMember(gid)
+            && validParticipant(request.resource.data);
+          allow delete: if isGroupOwner(gid);
+        }
+      }
+    }
+
+    // Join code → group preview. Readable by code only (no listing).
+    match /groupCodes/{code} {
+      function groupAfter() {
+        return getAfter(groupPath(request.resource.data.groupId)).data;
+      }
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.keys()
+          .hasOnly(['groupId', 'ownerUid', 'name', 'ownerName'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && groupAfter().ownerUid == request.auth.uid
+        && groupAfter().code == code;
+      allow update: if isSignedIn()
+        && request.resource.data.keys()
+          .hasOnly(['groupId', 'ownerUid', 'name', 'ownerName'])
+        && request.resource.data.groupId == resource.data.groupId
+        && isGroupOwner(resource.data.groupId)
+        && request.resource.data.ownerUid == groupAfter().ownerUid;
+      allow delete: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid;
+    }
+
     // User profile + progress + sessions: owner only.
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();

@@ -54,6 +54,14 @@
         { "fieldPath": "correct", "order": "DESCENDING" },
         { "fieldPath": "durationSec", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "studyGroups",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "memberUids", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "updatedAt", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []
