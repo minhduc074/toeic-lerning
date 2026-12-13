@@ -223,6 +223,12 @@ class GroupDetailScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  OutlinedButton.icon(
+                    onPressed: () => context.go('/'),
+                    icon: const Icon(Icons.home_outlined),
+                    label: const Text('Về trang chủ'),
+                  ),
+                  const SizedBox(height: 8),
                   if (isOwner)
                     OutlinedButton.icon(
                       onPressed: () => _deleteGroup(context, ref, group),
