@@ -520,7 +520,7 @@ Future<void> _createGroup(
 Future<void> _joinGroup(BuildContext context, WidgetRef ref, User user) async {
   final code = await showDialog<String>(
     context: context,
-    builder: (_) => const _TextPromptDialog(
+    builder: (_) => _TextPromptDialog(
       title: 'Tham gia nhóm',
       label: 'Mã tham gia',
       hint: '123456',
