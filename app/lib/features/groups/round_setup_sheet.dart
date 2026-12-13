@@ -41,6 +41,7 @@ class _GroupRoundSetupSheetState extends ConsumerState<_GroupRoundSetupSheet> {
   String? _testId;
   bool _leaderAudio = false;
   bool _creating = false;
+  String? _error;
 
   int get _from => int.tryParse(_fromController.text) ?? 0;
   int get _to => int.tryParse(_toController.text) ?? 0;
@@ -81,7 +82,7 @@ class _GroupRoundSetupSheetState extends ConsumerState<_GroupRoundSetupSheet> {
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: InputDecoration(labelText: label, isDense: true),
-        onChanged: (_) => setState(() {}),
+        onChanged: (_) => setState(() => _error = null),
       );
 
   @override
@@ -161,7 +162,10 @@ class _GroupRoundSetupSheetState extends ConsumerState<_GroupRoundSetupSheet> {
                         '${partQuestionRanges[part]!.$2}',
                       ),
                       selected: _isPartRange(part),
-                      onSelected: (_) => _setPartRange(part),
+                      onSelected: (_) {
+                        _error = null;
+                        _setPartRange(part);
+                      },
                     ),
                 ],
               ),
@@ -248,7 +252,10 @@ class _GroupRoundSetupSheetState extends ConsumerState<_GroupRoundSetupSheet> {
                               ),
                             ),
                         ],
-                        onChanged: (value) => setState(() => _testId = value),
+                        onChanged: (value) => setState(() {
+                          _testId = value;
+                          _error = null;
+                        }),
                       ),
                       const SizedBox(height: 16),
                       FilledButton.icon(
@@ -265,6 +272,16 @@ class _GroupRoundSetupSheetState extends ConsumerState<_GroupRoundSetupSheet> {
                             : Icon(Icons.groups_2_outlined, color: accent),
                         label: Text(_creating ? 'Đang tạo…' : 'Tạo phòng chờ'),
                       ),
+                      if (_error != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.error),
+                          ),
+                        ),
                     ],
                   );
                 },
@@ -277,7 +294,10 @@ class _GroupRoundSetupSheetState extends ConsumerState<_GroupRoundSetupSheet> {
   }
 
   Future<void> _createRound(String testId) async {
-    setState(() => _creating = true);
+    setState(() {
+      _creating = true;
+      _error = null;
+    });
     try {
       final all = await ref
           .read(groupRepositoryProvider)
@@ -320,10 +340,11 @@ class _GroupRoundSetupSheetState extends ConsumerState<_GroupRoundSetupSheet> {
       if (mounted) Navigator.of(context).pop(rid);
     } catch (error) {
       if (mounted) {
-        setState(() => _creating = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Không tạo được bài: $error')));
+        final message = error is StateError ? error.message : '$error';
+        setState(() {
+          _creating = false;
+          _error = 'Không tạo được bài: $message';
+        });
       }
     }
   }
