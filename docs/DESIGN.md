@@ -419,7 +419,7 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 |---|---|---|
 | P1 | Ảnh + player + 4 nút A–D (không có text) | Hiện text 4 phương án; nút **Transcript EN/VI** |
 | P2 | Player + 3 nút A–C | Hiện câu hỏi + 3 phương án; nút **Transcript EN/VI** |
-| P3/P4 | Player sticky + biểu đồ + 3 câu | Nút **Transcript EN/VI** + **Giải thích EN/VI** từng câu |
+| P3/P4 | Player sticky + biểu đồ + 3 câu (web rộng: biểu đồ | câu hỏi như P7) | Nút **Transcript EN/VI** + **Giải thích EN/VI** từng câu |
 | P5 | Câu có chỗ trống + 4 phương án | Điền đáp án vào chỗ trống; nút **Giải thích EN/VI** |
 | P6 | Passage có chỗ trống đánh số; bấm chỗ trống → nhảy tới câu | Nút **Giải thích EN/VI** từng chỗ trống |
 | P7 | Passage(s) + ảnh/form/invoice nếu có + câu hỏi (desktop: split view) | Nút **Giải thích EN/VI** + vocab |
@@ -561,6 +561,7 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M9 Tối ưu Firestore reads** | Fix 4 điểm amplification ở §16 — **nên làm trước khi import đủ 10 đề / có user thật** | Practice start ≤ ~15 reads; mở chọn đề ~1 read; re-import pass không đổi gì ≈ 0 writes | Firestore billing, query design |
 | **M10 Cache & giảm request** | Phase 1 Firestore content version + cache-first đã triển khai; đo baseline/so sánh reads và cache media/kết quả/leaderboard còn lại (§17) | Đo reads 5 kịch bản trên Web + Android; không stale sau khi admin publish | Firestore cache semantics, Storage quota |
 | **M11 Học nhóm** | Nhóm + mã tham gia, bài nhóm theo dải câu, nghe loa trưởng nhóm, kết quả nhóm có ẩn/hiện điểm (§18) | 2 tài khoản làm chung 1 bài trên Web + Android, thấy điểm của nhau khi bật hiện | Firestore rules nhiều bên, realtime listener |
+| **M12 Xoay ngang** | Công tắc xoay ngang trong màn làm bài; P3/P4/P7 dùng bố cục 2 cột như web: ảnh/đoạn văn một bên, câu hỏi + đáp án một bên (§19) | Android + Web mobile: bật → xoay ngang + 2 cột; tắt → như cũ | Orientation lock (Android/web), layout responsive |
 
 M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 
@@ -840,3 +841,63 @@ studyGroups/{gid}/rounds/{rid}/participants/{uid}
 5. Màn kết quả + hiện/ẩn điểm, đóng bài, lịch sử.
 6. Verify 2 tài khoản (Chrome thường + ẩn danh, emulator `merge_dev35`), deploy rules/index/
    hosting, cập nhật docs, release APK + `latestAndroidVersion`.
+
+## 19. Xoay ngang màn hình (plan 2026-12-22, M12)
+
+**Mục tiêu:** người dùng tự bật/tắt chế độ xoay ngang khi làm bài. Khi bật, màn hình
+chuyển sang landscape và P3/P4/P7 dùng bố cục 2 cột như UI web: hình ảnh/đoạn văn một
+bên, câu hỏi + đáp án một bên. P1/P2/P5/P6 giữ nguyên bố cục (chỉ xoay màn hình).
+
+### Quyết định
+
+- **Công tắc on/off** trong AppBar màn Practice/Review, chỉ hiện với P3/P4/P7 (nơi bố cục
+  2 cột có tác dụng): icon `screen_rotation` (đang tắt) / `screen_lock_rotation` (đang bật),
+  tooltip "Xoay ngang" / "Tắt xoay ngang". Web desktop (≥ 840 px) đã có 2 cột sẵn → ẩn
+  công tắc; chỉ hiện trên mobile/narrow viewport.
+- **Lưu theo thiết bị** (`SharedPreferences` key `landscapeMode.v1`, mặc định tắt): phụ
+  thuộc kích thước/cảm biến máy nên không ghi Firestore (khác `explanationLang`).
+- **Bố cục khi bật** (viewport ngang, `width > height`):
+  - P3/P4: player audio vẫn ghim trên (giữ nguyên như hiện tại); phần dưới dùng `_SplitView`:
+    ảnh graphic bên trái (flex 11), câu hỏi + đáp án bên phải (flex 9) — tái dùng đúng
+    split view của web (đã làm cho P3/P4 web, giống P7 desktop).
+  - P7: `_SplitView` với ảnh scan/passages bên trái, câu hỏi bên phải; bỏ tabs
+    "Đoạn văn | Câu hỏi" và `_ImageOnTop` kể cả khi có nhiều ảnh (multi-passage). Không có
+    ảnh → passage text bên trái như desktop.
+  - P1/P2/P5/P6: không đổi.
+  - Landscape phone chiều cao thấp (~360–412 px): giữ AppBar + nav bar; player có thể compact
+    hơn; hai pane cuộn độc lập, padding dọc giảm.
+- **Xoay màn hình:**
+  - Android: bật → `SystemChrome.setPreferredOrientations([landscapeLeft,
+    landscapeRight])`; tắt hoặc rời màn Practice/Review → trả lại `[]` (theo cảm biến như
+    mặc định). Áp dụng ở `PracticeScreen` (group round dùng chung màn này nên cũng có).
+  - Web: thử `screen.orientation.lock('landscape')` qua `package:web`; trình duyệt chỉ cho
+    lock khi fullscreen/PWA (Chrome Android), iOS Safari không hỗ trợ → bắt lỗi, không chặn.
+    Không lock được: hiện gợi ý "Xoay ngang điện thoại"; layout tự chuyển 2 cột khi viewport
+    ngang. Nếu người dùng xoay máy trong khi công tắc tắt → giữ layout dọc cũ (chỉ bật 2 cột
+    khi công tắc on).
+- **Trạng thái công tắc** áp dụng cho mọi phiên practice/review sau đó trên máy; tắt giữa
+  chừng → xoay lại + layout về như cũ ngay.
+- **Chỉ ảnh hưởng khi đang ở màn Practice/Review**: rời màn → reset orientation, không để
+  app kẹt landscape ở Home/Result.
+
+### Code
+
+- `features/practice/landscape_mode.dart`: `landscapeModeProvider` (Notifier<bool>, đọc/ghi
+  `SharedPreferences`), `applyLandscapeOrientation(bool)` (SystemChrome + conditional import
+  `orientation_lock_web.dart` / `orientation_lock_stub.dart` dùng `package:web`).
+- `practice_screen.dart`: chuyển thành `ConsumerStatefulWidget` (hoặc wrapper) để apply/reset
+  orientation theo provider + lifecycle; AppBar thêm IconButton toggle cho part 3/4/7.
+- `group_view.dart`: thêm cờ `landscapeSplit` = `landscapeMode && width > height` (hoặc
+  `kIsWeb && width >= 840` như hiện tại); `_ListeningContent` dùng `_SplitView` cho P3/P4
+  khi `landscapeSplit`; nhánh P7 dùng `_SplitView` khi `landscapeSplit` thay vì tabs.
+- Test: unit test điều kiện layout; widget test 800×400 với landscape bật/tắt cho P3, P4, P7;
+  verify Android emulator `merge_dev35` + web mobile viewport.
+
+### Rủi ro & lưu ý
+
+- iOS Safari không lock được orientation → chỉ gợi ý xoay tay; PWA standalone có thể khác.
+- `SystemChrome` ảnh hưởng toàn app → bắt buộc reset trong `dispose` (kể cả khi thoát nhanh
+  bằng back/close).
+- Landscape phone thiếu chiều cao: player + AppBar + NavBar có thể chiếm gần hết nếu không
+  compact; cần kiểm tra screenshot thật trước khi coi là xong.
+- Web desktop đã 2 cột sẵn → không cần công tắc; tránh nhầm với mobile landscape.
