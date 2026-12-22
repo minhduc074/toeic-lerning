@@ -307,14 +307,22 @@ class _PendingSyncCard extends StatelessWidget {
   }
 }
 
-class _InstalledPacksCard extends ConsumerWidget {
+class _InstalledPacksCard extends ConsumerStatefulWidget {
   const _InstalledPacksCard({required this.packs});
 
   final List<OfflinePackData> packs;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_InstalledPacksCard> createState() => _InstalledPacksCardState();
+}
+
+class _InstalledPacksCardState extends ConsumerState<_InstalledPacksCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final packs = widget.packs;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -322,6 +330,7 @@ class _InstalledPacksCard extends ConsumerWidget {
         children: [
           ListTile(
             dense: true,
+            onTap: () => setState(() => _expanded = !_expanded),
             leading: Icon(Icons.offline_pin_outlined, color: tokens.correct),
             title: Text(
               'ĐỀ ĐÃ TẢI',
@@ -330,44 +339,51 @@ class _InstalledPacksCard extends ConsumerWidget {
                 letterSpacing: 1.2,
               ),
             ),
-            trailing: TextButton(
-              onPressed: () => context.push('/offline'),
-              child: const Text('Quản lý'),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (final pack in packs)
-                  ActionChip(
-                    avatar: Icon(
-                      pack.meta.section == ExamSection.listening
-                          ? Icons.headphones_outlined
-                          : Icons.menu_book_outlined,
-                      size: 18,
-                    ),
-                    label: Text(
-                      '${examTestShortLabel(pack.meta.testId)} · '
-                      '${pack.meta.section.label}',
-                    ),
-                    onPressed: () {
-                      ref
-                          .read(sessionControllerProvider.notifier)
-                          .startExam(
-                            testId: pack.meta.testId,
-                            section: pack.meta.section,
-                          );
-                      context.push(
-                        '/practice/${pack.meta.section.parts.first}',
-                      );
-                    },
-                  ),
+                TextButton(
+                  onPressed: () => context.push('/offline'),
+                  child: const Text('Quản lý'),
+                ),
+                Icon(_expanded ? Icons.expand_less : Icons.expand_more),
               ],
             ),
           ),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final pack in packs)
+                    ActionChip(
+                      avatar: Icon(
+                        pack.meta.section == ExamSection.listening
+                            ? Icons.headphones_outlined
+                            : Icons.menu_book_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        '${examTestShortLabel(pack.meta.testId)} · '
+                        '${pack.meta.section.label}',
+                      ),
+                      onPressed: () {
+                        ref
+                            .read(sessionControllerProvider.notifier)
+                            .startExam(
+                              testId: pack.meta.testId,
+                              section: pack.meta.section,
+                            );
+                        context.push(
+                          '/practice/${pack.meta.section.parts.first}',
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );

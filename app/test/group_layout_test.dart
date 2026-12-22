@@ -1,9 +1,14 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:toeic_app/core/models/practice_session.dart';
 import 'package:toeic_app/core/models/question_group.dart';
 import 'package:toeic_app/core/theme/app_theme.dart';
+import 'package:toeic_app/features/practice/audio_media_store.dart';
 import 'package:toeic_app/features/practice/group_view.dart';
 import 'package:toeic_app/features/practice/landscape_mode.dart';
 import 'package:toeic_app/features/practice/media_cache.dart';
@@ -82,26 +87,32 @@ PracticeState stateFor(QuestionGroup g) => PracticeState(
   startedAt: DateTime(2026),
 );
 
-Widget app(QuestionGroup g, {required bool web, bool landscape = false}) =>
-    ProviderScope(
-      overrides: [
-        sessionControllerProvider.overrideWith(() => _Fake(stateFor(g))),
-        webLayoutProvider.overrideWithValue(web),
-        if (landscape)
-          landscapeModeProvider.overrideWith(
-            () => LandscapeModeController(initial: true),
-          ),
-        practiceMediaCacheProvider.overrideWith(
-          (ref) => PracticeMediaCache(
+Widget app(
+  QuestionGroup g, {
+  required bool web,
+  bool landscape = false,
+  PracticeMediaCache? mediaCache,
+}) => ProviderScope(
+  overrides: [
+    sessionControllerProvider.overrideWith(() => _Fake(stateFor(g))),
+    webLayoutProvider.overrideWithValue(web),
+    if (landscape)
+      landscapeModeProvider.overrideWith(
+        () => LandscapeModeController(initial: true),
+      ),
+    practiceMediaCacheProvider.overrideWith(
+      (ref) =>
+          mediaCache ??
+          PracticeMediaCache(
             resolveUrl: (_) async => throw StateError('offline'),
           ),
-        ),
-      ],
-      child: MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(body: GroupView(group: g)),
-      ),
-    );
+    ),
+  ],
+  child: MaterialApp(
+    theme: AppTheme.light(),
+    home: Scaffold(body: GroupView(group: g)),
+  ),
+);
 
 Future<void> pumpAt(
   WidgetTester t,
@@ -109,13 +120,58 @@ Future<void> pumpAt(
   Size size, {
   required bool web,
   bool landscape = false,
+  PracticeMediaCache? mediaCache,
 }) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1.0;
   addTearDown(t.view.resetPhysicalSize);
   addTearDown(t.view.resetDevicePixelRatio);
-  await t.pumpWidget(app(g, web: web, landscape: landscape));
+  await t.pumpWidget(
+    app(g, web: web, landscape: landscape, mediaCache: mediaCache),
+  );
   await t.pumpAndSettle();
+}
+
+class _MemoryAudioStore implements AudioMediaStore {
+  final entries = <String, String>{};
+  final bytes = <String, Uint8List>{};
+
+  @override
+  Future<String?> get(String key) async => entries[key];
+
+  @override
+  Future<String> put(String key, Uint8List data, String contentType) async =>
+      entries[key] = 'memory:$key';
+
+  @override
+  Future<Uint8List?> getBytes(String key) async => bytes[key];
+
+  @override
+  Future<void> putBytes(String key, Uint8List data) async => bytes[key] = data;
+}
+
+class _PngClient extends http.BaseClient {
+  _PngClient(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(Stream.value(bytes), 200, request: request);
+}
+
+Future<Uint8List> _makePng(WidgetTester t, int width, int height) async {
+  final bytes = await t.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawRect(
+      Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+      Paint()..color = const Color(0xFFFFFFFF),
+    );
+    final image = await recorder.endRecording().toImage(width, height);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  });
+  return bytes!;
 }
 
 void main() {
@@ -258,5 +314,50 @@ void main() {
     await pumpAt(t, p7Group(), const Size(700, 360), web: false);
     expect(find.byType(VerticalDivider), findsNothing);
     expect(find.byType(TabBar), findsOneWidget);
+  });
+
+  testWidgets('P7 multi-image landscape scrolls back up from the last image', (
+    t,
+  ) async {
+    final png = await _makePng(t, 400, 240);
+    final cache = PracticeMediaCache(
+      resolveUrl: (path) async => 'https://media.test/$path',
+      client: _PngClient(png),
+      audioStore: _MemoryAudioStore(),
+    );
+    addTearDown(cache.dispose);
+    await pumpAt(
+      t,
+      p7Group(images: const ['images/t01/p7/a.png', 'images/t01/p7/b.png']),
+      const Size(700, 360),
+      web: false,
+      landscape: true,
+      mediaCache: cache,
+    );
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(GroupImage), findsNWidgets(2));
+
+    final position = t
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.byType(GroupImage).first,
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    expect(position.maxScrollExtent, greaterThan(0));
+
+    await t.drag(find.byType(GroupImage).first, const Offset(0, -150));
+    await t.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+
+    await t.drag(find.byType(GroupImage).last, const Offset(0, 150));
+    await t.pumpAndSettle();
+    expect(position.pixels, 0);
   });
 }

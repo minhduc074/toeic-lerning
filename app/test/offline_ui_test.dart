@@ -359,6 +359,14 @@ void main() {
 
     expect(find.text('1 kết quả đang chờ đồng bộ'), findsOneWidget);
     expect(find.text('ĐỀ ĐÃ TẢI'), findsOneWidget);
+    expect(find.text('T01 · Listening'), findsNothing);
+
+    await t.tap(find.text('ĐỀ ĐÃ TẢI'));
+    await t.pumpAndSettle();
     expect(find.text('T01 · Listening'), findsOneWidget);
+
+    await t.tap(find.text('ĐỀ ĐÃ TẢI'));
+    await t.pumpAndSettle();
+    expect(find.text('T01 · Listening'), findsNothing);
   });
 }

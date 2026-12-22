@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase/providers.dart';
@@ -570,8 +574,7 @@ class GroupImage extends ConsumerWidget {
         final image = snap.data!;
         return ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: InteractiveViewer(
-            maxScale: 4,
+          child: _ZoomableImage(
             child: image.bytes != null
                 ? Image.memory(image.bytes!, fit: BoxFit.contain)
                 : Image.network(image.remoteUrl!, fit: BoxFit.contain),
@@ -579,6 +582,144 @@ class GroupImage extends ConsumerWidget {
         );
       },
     );
+  }
+}
+
+/// Pinch-to-zoom image that lets single-finger drags scroll the surrounding
+/// list while it is not zoomed. [InteractiveViewer] claims every pan gesture,
+/// which traps lists of P7 passage scans once the last image fills the pane.
+class _ZoomableImage extends StatefulWidget {
+  const _ZoomableImage({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ZoomableImage> createState() => _ZoomableImageState();
+}
+
+class _ZoomableImageState extends State<_ZoomableImage> {
+  static const _minScale = 1.0;
+  static const _maxScale = 4.0;
+
+  double _scale = _minScale;
+  Offset _offset = Offset.zero;
+  double _startScale = _minScale;
+  Offset _startOffset = Offset.zero;
+  Offset _startFocal = Offset.zero;
+
+  void _onScaleStart(ScaleStartDetails details) {
+    _startScale = _scale;
+    _startOffset = _offset;
+    _startFocal = details.localFocalPoint;
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details) {
+    final size = context.size;
+    if (size == null) return;
+    final scale = (_startScale * details.scale)
+        .clamp(_minScale, _maxScale)
+        .toDouble();
+    final content = (_startFocal - _startOffset) / _startScale;
+    final offset = details.localFocalPoint - content * scale;
+    setState(() {
+      _scale = scale;
+      _offset = _clamp(offset, scale, size);
+    });
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is PointerScrollEvent) {
+      final zoomModifier =
+          HardwareKeyboard.instance.isControlPressed ||
+          HardwareKeyboard.instance.isMetaPressed;
+      if (event.kind == PointerDeviceKind.trackpad ||
+          event.scrollDelta.dy == 0 ||
+          !zoomModifier) {
+        return;
+      }
+    } else if (event is! PointerScaleEvent) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      _applyPointerSignal,
+    );
+  }
+
+  void _applyPointerSignal(PointerSignalEvent event) {
+    final factor = switch (event) {
+      PointerScrollEvent(:final scrollDelta) => math.exp(
+        -scrollDelta.dy / 200,
+      ),
+      PointerScaleEvent(:final scale) => scale,
+      _ => 1.0,
+    };
+    final size = context.size;
+    if (size == null || factor == 1.0) return;
+    final scale = (_scale * factor).clamp(_minScale, _maxScale).toDouble();
+    final content = (event.localPosition - _offset) / _scale;
+    final offset = event.localPosition - content * scale;
+    setState(() {
+      _scale = scale;
+      _offset = _clamp(offset, scale, size);
+    });
+  }
+
+  Offset _clamp(Offset offset, double scale, Size size) {
+    final minX = math.min(0.0, size.width - size.width * scale);
+    final minY = math.min(0.0, size.height - size.height * scale);
+    return Offset(offset.dx.clamp(minX, 0.0), offset.dy.clamp(minY, 0.0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerSignal: _onPointerSignal,
+      child: RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          _PinchScaleGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                _PinchScaleGestureRecognizer
+              >(
+                () => _PinchScaleGestureRecognizer(
+                  allowSinglePointer: () => _scale > _minScale + 0.01,
+                ),
+                (recognizer) => recognizer
+                  ..onStart = _onScaleStart
+                  ..onUpdate = _onScaleUpdate,
+              ),
+        },
+        child: Transform.translate(
+          offset: _offset,
+          child: Transform.scale(
+            scale: _scale,
+            alignment: Alignment.topLeft,
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Scale recognizer that only wins the arena for two-finger pinches (or
+/// single-finger pans once zoomed) so a parent scrollable keeps vertical drags
+/// at 1x.
+class _PinchScaleGestureRecognizer extends ScaleGestureRecognizer {
+  _PinchScaleGestureRecognizer({required this.allowSinglePointer});
+
+  final bool Function() allowSinglePointer;
+
+  @override
+  void resolve(GestureDisposition disposition) {
+    if (disposition == GestureDisposition.accepted &&
+        pointerCount < 2 &&
+        !allowSinglePointer()) {
+      // ignore: must_call_super
+      return;
+    }
+    super.resolve(disposition);
   }
 }
 
