@@ -1,12 +1,22 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/firebase/providers.dart';
 import 'core/firebase/emulator_config.dart';
+import 'core/firebase/group_repository.dart';
+import 'core/firebase/providers.dart';
 import 'core/firebase/user_repository.dart';
+import 'core/offline/connectivity.dart';
+import 'core/offline/offline_pack_repository.dart';
+import 'core/offline/offline_pack_store_factory.dart';
+import 'core/offline/offline_providers.dart';
+import 'core/offline/user_snapshot.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/practice/landscape_mode.dart';
@@ -23,29 +33,97 @@ Future<void> main() async {
     );
   }
   final landscapeMode = await readSavedLandscapeMode();
+
+  final groupRepository = GroupRepository(
+    FirebaseFirestore.instance,
+    FirebaseStorage.instance,
+  );
+  final offlineRepository = OfflinePackRepository(
+    store: createOfflinePackStore(),
+    source: GroupRepositoryOfflineSource(groupRepository),
+  );
+  try {
+    await offlineRepository.init();
+  } catch (error) {
+    debugPrint('offline pack init failed: $error');
+  }
+
   runApp(
     ProviderScope(
       overrides: [
         landscapeModeProvider.overrideWith(
           () => LandscapeModeController(initial: landscapeMode),
         ),
+        groupRepositoryProvider.overrideWithValue(groupRepository),
+        offlinePackRepositoryProvider.overrideWithValue(offlineRepository),
       ],
       child: const ToeicApp(),
     ),
   );
 }
 
-class ToeicApp extends ConsumerWidget {
+class ToeicApp extends ConsumerStatefulWidget {
   const ToeicApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ToeicApp> createState() => _ToeicAppState();
+}
+
+class _ToeicAppState extends ConsumerState<ToeicApp> {
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(_flushPending()),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_flushPending());
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _flushPending() async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return;
+    try {
+      await ref.read(offlineSyncServiceProvider).flush(uid);
+      if (mounted) ref.invalidate(pendingResultsProvider);
+    } catch (error) {
+      debugPrint('offline sync skipped: $error');
+    }
+  }
+
+  Future<void> _ensureUser(User user) async {
+    try {
+      await UserRepository(ref.read(firestoreProvider)).ensureUserDoc(user);
+    } catch (error) {
+      debugPrint('ensureUserDoc skipped: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Create the user doc once per sign-in.
     ref.listen(authStateProvider, (_, next) {
       final user = next.value;
       if (user != null) {
-        UserRepository(ref.read(firestoreProvider)).ensureUserDoc(user);
+        unawaited(_ensureUser(user));
+        unawaited(_flushPending());
       }
+    });
+    ref.listen(onlineProvider, (_, next) {
+      if (next.value == true) unawaited(_flushPending());
+    });
+    ref.listen(appUserProvider, (_, next) {
+      final user = next.value;
+      if (user != null) unawaited(LocalUserSnapshotStore().save(user));
     });
 
     return MaterialApp.router(

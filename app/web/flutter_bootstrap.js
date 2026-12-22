@@ -1,6 +1,13 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
+// Cache the app shell so the web app can be reopened while offline.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .register('service_worker.js')
+    .catch((error) => console.warn('Service worker registration failed:', error));
+}
+
 // One-time rescue for browsers stuck on the immutable-cached M1 build:
 // load main.dart.js under a fresh cache key. Harmless afterwards because
 // hosting now serves everything with Cache-Control: no-cache.

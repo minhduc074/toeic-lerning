@@ -55,6 +55,7 @@ dependencies:
   web: 1.1.2
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3
+  connectivity_plus: ^7.3.2
 
 dev_dependencies:
   flutter_test:

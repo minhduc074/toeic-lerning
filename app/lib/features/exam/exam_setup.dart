@@ -5,14 +5,19 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/firebase/providers.dart';
 import '../../core/models/exam.dart';
+import '../../core/offline/connectivity.dart';
+import '../../core/offline/offline_pack.dart';
+import '../../core/offline/offline_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../offline/offline_packs_controller.dart';
 import '../practice/session_controller.dart';
 
-/// Exams available in the published bank, cached for the app session.
+/// Exams available in the published bank, cached for the app session. Offline
+/// this falls back to the catalog built from downloaded packs.
 final examCatalogProvider = FutureProvider<List<ExamTestInfo>>((ref) async {
   final uid = ref.watch(authStateProvider.select((a) => a.value?.uid));
   if (uid == null) return const [];
-  return ref.watch(groupRepositoryProvider).examCatalog();
+  return ref.watch(contentRepositoryProvider).examCatalog();
 });
 
 /// Hidden exam section. Unlocked per account (`users/{uid}.examsUnlocked`),
@@ -289,7 +294,7 @@ class _ExamSetupSheetState extends ConsumerState<_ExamSetupSheet> {
   }
 }
 
-class _ExamTile extends StatelessWidget {
+class _ExamTile extends ConsumerWidget {
   const _ExamTile({
     required this.test,
     required this.section,
@@ -305,14 +310,25 @@ class _ExamTile extends StatelessWidget {
   final VoidCallback onLeaderboard;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final status = test.statusFor(section);
     final complete = status.isComplete(section);
     final tokens = context.tokens;
+    final key = OfflinePackKey(test.testId, section);
+    // Watch the changes stream so a finished download rebuilds the tile.
+    ref.watch(offlinePackChangesProvider);
+    final pack = ref.watch(offlinePackRepositoryProvider).packFor(key);
+    final download = ref.watch(offlineDownloadsControllerProvider)[key.id];
+    final online = ref.watch(onlineProvider).value ?? true;
+    final downloading = download?.downloading ?? false;
+    final offlineNote = pack != null
+        ? ' · Đã tải offline'
+        : (online ? '' : ' · Chưa tải — cần mạng');
     final subtitle = complete
-        ? 'Đủ ${status.questionCount} câu thi'
+        ? 'Đủ ${status.questionCount} câu thi$offlineNote'
         : 'Mới có ${status.questionCount}/${section.expectedQuestions} câu · '
-              'đang nhập dữ liệu';
+              'đang nhập dữ liệu$offlineNote';
+    final enabled = onTap != null && (online || pack != null);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -343,13 +359,47 @@ class _ExamTile extends StatelessWidget {
               icon: const Icon(Icons.leaderboard_outlined),
               onPressed: onLeaderboard,
             ),
+            if (downloading)
+              IconButton(
+                tooltip: 'Huỷ tải',
+                icon: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    value: (download?.totalFiles ?? 0) > 0
+                        ? download!.fraction
+                        : null,
+                  ),
+                ),
+                onPressed: () => ref
+                    .read(offlineDownloadsControllerProvider.notifier)
+                    .cancel(key),
+              )
+            else if (pack != null)
+              Tooltip(
+                message: 'Đã tải offline',
+                child: Icon(Icons.cloud_done, color: tokens.correct),
+              )
+            else
+              IconButton(
+                tooltip: online
+                    ? 'Tải về để làm offline'
+                    : 'Cần kết nối mạng để tải',
+                icon: const Icon(Icons.download_for_offline_outlined),
+                onPressed: online
+                    ? () => ref
+                          .read(offlineDownloadsControllerProvider.notifier)
+                          .download(key)
+                    : null,
+              ),
             Icon(
               complete ? Icons.check_circle : Icons.warning_amber_outlined,
               color: complete ? tokens.correct : tokens.reading,
             ),
           ],
         ),
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
       ),
     );
   }

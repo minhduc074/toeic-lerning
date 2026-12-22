@@ -75,6 +75,49 @@ class GroupRepository {
     return groups;
   }
 
+  /// Same as [publishedExamGroups] but always reads the server, for building
+  /// an offline pack that must contain the latest published content.
+  Future<List<QuestionGroup>> publishedExamGroupsFromServer(
+    String testId,
+    ExamSection section,
+  ) async {
+    final snap = await _db
+        .collection('questionGroups')
+        .where('status', isEqualTo: 'published')
+        .where('source.testId', isEqualTo: testId)
+        .where('part', whereIn: section.parts)
+        .get(const GetOptions(source: Source.server));
+    final groups = snap.docs.map(QuestionGroup.fromDoc).toList()
+      ..sort(_compareExamGroups);
+    return groups;
+  }
+
+  /// Current published-content version from the server (null when offline).
+  Future<int?> serverContentVersion() async {
+    final snap = await _db
+        .collection('meta')
+        .doc('contentVersion')
+        .get(const GetOptions(source: Source.server));
+    if (!snap.exists) return 0;
+    final value = snap.data()?['version'];
+    return value is int ? value : int.tryParse('$value');
+  }
+
+  /// Current published-content version using the cache-first content cache.
+  Future<int?> contentVersion() async {
+    try {
+      final snap = await _contentCache.getDocument(
+        _db.collection('meta').doc('contentVersion'),
+        cacheKey: 'meta/contentVersion',
+      );
+      if (!snap.exists) return 0;
+      final value = snap.data()?['version'];
+      return value is int ? value : int.tryParse('$value');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Read the exam picker catalog from `meta/exams` (one document read).
   /// Legacy databases which predate the metadata document fall back to the
   /// old collection scan once.

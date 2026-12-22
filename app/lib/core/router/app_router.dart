@@ -8,6 +8,7 @@ import '../../features/groups/groups_screen.dart';
 import '../../features/groups/group_round_screen.dart';
 import '../../features/groups/join_group_screen.dart';
 import '../../features/leaderboard/leaderboard_screen.dart';
+import '../../features/offline/offline_packs_screen.dart';
 import '../../features/practice/practice_screen.dart';
 import '../../features/practice/result_screen.dart';
 import '../firebase/providers.dart';
@@ -19,6 +20,7 @@ const _lockedRoutes = [
   '/result',
   '/leaderboard/',
   '/groups',
+  '/offline',
 ];
 
 /// One router for the app lifetime; auth changes only re-run [redirect]
@@ -71,6 +73,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(path: '/groups', builder: (_, _) => const GroupsScreen()),
+      GoRoute(
+        path: '/offline',
+        builder: (_, _) => const OfflinePacksScreen(),
+      ),
       GoRoute(
         path: '/groups/join/:code',
         builder: (_, state) =>

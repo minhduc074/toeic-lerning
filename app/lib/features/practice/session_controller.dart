@@ -10,6 +10,9 @@ import '../../core/models/practice_session.dart';
 import '../../core/models/question_group.dart';
 import '../../core/models/question_stats.dart';
 import '../../core/models/study_group.dart';
+import '../../core/offline/offline_content_repository.dart';
+import '../../core/offline/offline_providers.dart';
+import '../../core/offline/offline_sync.dart';
 import 'media_cache.dart';
 import 'session_store.dart';
 
@@ -32,6 +35,7 @@ class PracticeState {
     this.durationSec = 0,
     this.resetSeen = false,
     this.saveFailed = false,
+    this.savedOffline = false,
     this.section,
     this.testId,
     this.qStart,
@@ -57,6 +61,10 @@ class PracticeState {
   final int durationSec;
   final bool resetSeen; // this session starts a new cycle over the bank
   final bool saveFailed;
+
+  /// Session finished offline and was stored in the local outbox; it will be
+  /// synced to Firestore automatically when the network returns.
+  final bool savedOffline;
 
   /// Non-null for a full exam section (`source == SessionSource.exam`).
   final ExamSection? section;
@@ -110,6 +118,7 @@ class PracticeState {
     int? durationSec,
     bool? resetSeen,
     bool? saveFailed,
+    bool? savedOffline,
     int? count,
     ExamSection? section,
     String? testId,
@@ -133,6 +142,7 @@ class PracticeState {
     durationSec: durationSec ?? this.durationSec,
     resetSeen: resetSeen ?? this.resetSeen,
     saveFailed: saveFailed ?? this.saveFailed,
+    savedOffline: savedOffline ?? this.savedOffline,
     section: section ?? this.section,
     testId: testId ?? this.testId,
     qStart: qStart,
@@ -272,6 +282,7 @@ class SessionController extends Notifier<PracticeState?> {
     SessionSource source = SessionSource.fresh,
     List<QuestionGroup>? groups,
   }) async {
+    ref.read(practiceMediaCacheProvider).clearMemory();
     state = PracticeState(
       phase: PracticePhase.loading,
       part: part,
@@ -284,16 +295,20 @@ class SessionController extends Notifier<PracticeState?> {
       var resetSeen = false;
       if (picked == null) {
         final uid = ref.read(authStateProvider).value!.uid;
-        final groupRepo = ref.read(groupRepositoryProvider);
-        final indexFuture = groupRepo.publishedGroupIds(part);
+        final content = ref.read(contentRepositoryProvider);
+        final online = await content.isOnline;
+        final indexFuture = content.publishedGroupIds(part);
         final progressFuture = ref
-            .read(progressRepositoryProvider)
+            .read(offlineProgressServiceProvider)
             .get(uid, part);
         final allIds = await indexFuture;
         if (allIds.isEmpty) {
           _fail(
-            'Chưa có câu hỏi nào cho Part $part. '
-            'Dữ liệu đang được nhập — quay lại sau nhé.',
+            online
+                ? 'Chưa có câu hỏi nào cho Part $part. '
+                      'Dữ liệu đang được nhập — quay lại sau nhé.'
+                : 'Chưa tải đề nào có Part $part. Hãy kết nối mạng và tải đề '
+                      'trong "Đề tải về" để luyện offline.',
           );
           return;
         }
@@ -304,8 +319,25 @@ class SessionController extends Notifier<PracticeState?> {
           count: count,
           source: source,
         );
-        picked = await groupRepo.groupsByIds(r.pickedIds);
+        picked = await content.groupsByIds(r.pickedIds);
         resetSeen = r.resetSeen;
+        if (picked.isEmpty) {
+          // Online index may have been served from cache while the network
+          // dropped; retry using only downloaded packs.
+          final offlineIds = ref
+              .read(offlinePackRepositoryProvider)
+              .groupIdsForPart(part);
+          if (offlineIds.isNotEmpty) {
+            final offlinePick = pickGroupIds(
+              allIds: offlineIds,
+              progress: progress,
+              count: count,
+              source: source,
+            );
+            picked = await content.groupsByIds(offlinePick.pickedIds);
+            resetSeen = offlinePick.resetSeen;
+          }
+        }
       }
       if (picked.isEmpty) {
         _fail(
@@ -330,7 +362,9 @@ class SessionController extends Notifier<PracticeState?> {
       await _persist();
       ref.invalidate(pendingSessionProvider);
     } catch (e) {
-      _fail('Lỗi tải câu hỏi: $e');
+      _fail(
+        e is OfflineUnavailableException ? e.message : 'Lỗi tải câu hỏi: $e',
+      );
     }
   }
 
@@ -348,6 +382,7 @@ class SessionController extends Notifier<PracticeState?> {
     AudioRole? groupAudioRole,
     bool groupAutoAdvance = true,
   }) async {
+    ref.read(practiceMediaCacheProvider).clearMemory();
     state = PracticeState(
       phase: PracticePhase.loading,
       part: section.parts.first,
@@ -368,7 +403,7 @@ class SessionController extends Notifier<PracticeState?> {
           groups ??
           dedupeExamGroups(
             await ref
-                .read(groupRepositoryProvider)
+                .read(contentRepositoryProvider)
                 .publishedExamGroups(testId, section),
           );
       final picked = groupsInRange(sourceGroups, from: qStart, to: qEnd);
@@ -396,7 +431,7 @@ class SessionController extends Notifier<PracticeState?> {
       await _persist();
       ref.invalidate(pendingSessionProvider);
     } catch (e) {
-      _fail('Lỗi tải đề: $e');
+      _fail(e is OfflineUnavailableException ? e.message : 'Lỗi tải đề: $e');
     }
   }
 
@@ -561,6 +596,7 @@ class SessionController extends Notifier<PracticeState?> {
     final unlocked =
         (await ref.read(appUserProvider.future))?.examsUnlocked ?? false;
     if (!unlocked) return false;
+    ref.read(practiceMediaCacheProvider).clearMemory();
     state = PracticeState(
       phase: PracticePhase.loading,
       part: p.part,
@@ -578,7 +614,7 @@ class SessionController extends Notifier<PracticeState?> {
     );
     try {
       final groups = groupsInRange(
-        await ref.read(groupRepositoryProvider).groupsByIds(p.groupIds),
+        await ref.read(contentRepositoryProvider).groupsByIds(p.groupIds),
         from: p.qStart,
         to: p.qEnd,
       );
@@ -653,6 +689,9 @@ class SessionController extends Notifier<PracticeState?> {
       durationSec: duration,
       startedAt: s.startedAt,
     );
+    final leaderboardEntry = _leaderboardEntryFor(uid, session);
+    final attempts = firstAttempts(s.groups, s.answers);
+    var queued = false;
     try {
       await ref
           .read(progressRepositoryProvider)
@@ -662,12 +701,52 @@ class SessionController extends Notifier<PracticeState?> {
             outcomes: outcomes,
             resetSeen: s.resetSeen,
           );
-      _clearPending().ignore();
     } catch (_) {
-      // persistence failure must not block the result screen
-      state = state?.copyWith(saveFailed: true);
+      // Offline (or server unavailable): keep the result in the local outbox
+      // and sync it automatically when the network returns.
+      try {
+        await ref
+            .read(pendingResultStoreProvider)
+            .add(
+              uid,
+              PendingResult(
+                id: session.id,
+                createdAt: DateTime.now(),
+                session: session,
+                outcomes: outcomes,
+                resetSeen: s.resetSeen,
+                leaderboard: leaderboardEntry,
+                attempts: attempts,
+              ),
+            );
+        queued = true;
+      } catch (_) {
+        // persistence failure must not block the result screen
+        state = state?.copyWith(saveFailed: true);
+        return;
+      }
+    }
+    try {
+      final local = ref.read(localProgressStoreProvider);
+      for (final entry in outcomes.entries) {
+        await local.applyOutcome(
+          uid,
+          entry.key,
+          entry.value,
+          resetSeen: s.resetSeen,
+          singlePart: outcomes.length == 1,
+        );
+      }
+    } catch (_) {
+      // Local progress snapshot is best-effort.
+    }
+    if (queued) {
+      await _clearPending();
+      state = state?.copyWith(savedOffline: true);
+      ref.invalidate(pendingResultsProvider);
       return;
     }
+    _clearPending().ignore();
     if (s.studyGroupId != null && s.roundId != null) {
       final user = ref.read(authStateProvider).value;
       final profile = ref.read(appUserProvider).value;
@@ -695,7 +774,26 @@ class SessionController extends Notifier<PracticeState?> {
         state = state?.copyWith(saveFailed: true);
       }
     }
-    await _recordExtras(uid, session, s.groups, s.answers);
+    await _recordExtras(uid, session, attempts, leaderboardEntry);
+  }
+
+  LeaderboardEntry? _leaderboardEntryFor(String uid, PracticeSession session) {
+    if (!isRankableSession(session)) return null;
+    final profile = ref.read(appUserProvider).value;
+    final user = ref.read(authStateProvider).value;
+    final showName = profile?.settings.showOnLeaderboard ?? true;
+    return LeaderboardEntry(
+      uid: uid,
+      correct: session.correct,
+      total: session.total,
+      durationSec: session.durationSec,
+      sessionId: session.id,
+      anonymous: !showName,
+      displayName: showName
+          ? (profile?.displayName ?? user?.displayName)
+          : null,
+      photoUrl: showName ? (profile?.photoUrl ?? user?.photoURL) : null,
+    );
   }
 
   /// Leaderboard entry and difficulty counters. Best effort: failures here
@@ -703,41 +801,25 @@ class SessionController extends Notifier<PracticeState?> {
   Future<void> _recordExtras(
     String uid,
     PracticeSession session,
-    List<QuestionGroup> groups,
-    Map<String, String> answers,
+    List<FirstAttempt> attempts,
+    LeaderboardEntry? leaderboardEntry,
   ) async {
-    if (isRankableSession(session)) {
+    if (leaderboardEntry != null && isRankableSession(session)) {
       try {
-        final profile = ref.read(appUserProvider).value;
-        final user = ref.read(authStateProvider).value;
-        final showName = profile?.settings.showOnLeaderboard ?? true;
         final section = ExamSection.values.byName(session.section!);
         await ref
             .read(leaderboardRepositoryProvider)
             .submit(
               uid: uid,
               board: leaderboardBoardId(session.testId!, section),
-              entry: LeaderboardEntry(
-                uid: uid,
-                correct: session.correct,
-                total: session.total,
-                durationSec: session.durationSec,
-                sessionId: session.id,
-                anonymous: !showName,
-                displayName: showName
-                    ? (profile?.displayName ?? user?.displayName)
-                    : null,
-                photoUrl: showName
-                    ? (profile?.photoUrl ?? user?.photoURL)
-                    : null,
-              ),
+              entry: leaderboardEntry,
             );
       } catch (_) {}
     }
     try {
       await ref
           .read(questionStatsRepositoryProvider)
-          .record(uid: uid, attempts: firstAttempts(groups, answers));
+          .record(uid: uid, attempts: attempts);
     } catch (_) {}
     ref.invalidate(questionStatsProvider);
   }
@@ -745,6 +827,7 @@ class SessionController extends Notifier<PracticeState?> {
   /// Drop the session (quit / leave result). Also forgets the resume snapshot.
   void reset() {
     if (state?.phase == PracticePhase.ready) _clearPending().ignore();
+    ref.read(practiceMediaCacheProvider).clearMemory();
     state = null;
   }
 

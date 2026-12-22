@@ -97,6 +97,16 @@ class ResultScreen extends ConsumerWidget {
                             ),
                           ),
                         ),
+                      if (s.savedOffline)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Đã lưu trên máy · sẽ tự đồng bộ khi có mạng.',
+                            style: text.bodySmall?.copyWith(
+                              color: tokens.correct,
+                            ),
+                          ),
+                        ),
                       if (s.isExam) ...[
                         const SizedBox(height: 14),
                         Wrap(

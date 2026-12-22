@@ -8,17 +8,24 @@ import 'package:http/http.dart' as http;
 
 import '../../core/firebase/providers.dart';
 import '../../core/models/question_group.dart';
+import '../../core/offline/offline_pack_repository.dart';
+import '../../core/offline/offline_providers.dart';
 import 'audio_media_store.dart';
 import 'audio_media_store_factory.dart';
 
 /// Session media cache shared by practice screens. Audio is stored by the
 /// platform implementation (Blob URL on web, cache file on native); images
 /// are kept as bytes in memory and, on native, persisted by the same store.
-/// Storage objects are immutable, so entries are keyed by Storage path and
-/// never revalidated.
+/// Downloaded offline packs are checked first so offline practice needs no
+/// network; otherwise Storage objects are immutable, so entries are keyed by
+/// Storage path and never revalidated.
 final practiceMediaCacheProvider = Provider<PracticeMediaCache>((ref) {
   final repository = ref.watch(groupRepositoryProvider);
-  final cache = PracticeMediaCache(resolveUrl: repository.downloadUrl);
+  final offline = ref.watch(offlinePackRepositoryProvider);
+  final cache = PracticeMediaCache(
+    resolveUrl: repository.downloadUrl,
+    offline: offline,
+  );
   ref.onDispose(cache.dispose);
   return cache;
 });
@@ -58,17 +65,20 @@ class PracticeMediaCache {
     required Future<String> Function(String storagePath) resolveUrl,
     http.Client? client,
     AudioMediaStore? audioStore,
+    OfflinePackRepository? offline,
     int maxConcurrent = 3,
   }) : _resolveUrl = resolveUrl,
        _client = client ?? http.Client(),
        _ownsClient = client == null,
        _audioStore = audioStore ?? createAudioMediaStore(),
+       _offline = offline,
        _maxConcurrent = maxConcurrent;
 
   final Future<String> Function(String storagePath) _resolveUrl;
   final http.Client _client;
   final bool _ownsClient;
   final AudioMediaStore _audioStore;
+  final OfflinePackRepository? _offline;
   final int _maxConcurrent;
 
   final _audioReady = <String, PreparedAudio>{};
@@ -227,10 +237,32 @@ class PracticeMediaCache {
   }
 
   Future<Object> _download(_MediaJob job) async {
+    final offline = _offline;
+    if (offline != null) {
+      try {
+        if (job.kind == _MediaKind.audio) {
+          final uri = await offline.mediaUri(job.path);
+          if (uri != null) return PreparedAudio(uri, cached: true);
+        } else {
+          final bytes = await offline.mediaBytes(job.path);
+          if (bytes != null) return PreparedImage.bytes(bytes);
+        }
+      } catch (_) {
+        // Corrupt/missing pack entry: fall back to the remote object.
+      }
+    }
     final remoteUrl = await _resolveUrl(job.path);
     return job.kind == _MediaKind.audio
         ? _downloadAudio(job.path, remoteUrl)
         : _downloadImage(job.path, remoteUrl);
+  }
+
+  /// Drops per-session media so a new session (or a deleted pack) does not
+  /// keep decrypted audio/images or Blob URLs alive.
+  void clearMemory() {
+    _audioReady.clear();
+    _imageReady.clear();
+    _offline?.releaseMediaCache();
   }
 
   static String _storeKey(String path, String ext) =>
@@ -279,6 +311,7 @@ class PracticeMediaCache {
   }
 
   void dispose() {
+    clearMemory();
     if (_ownsClient) _client.close();
   }
 }

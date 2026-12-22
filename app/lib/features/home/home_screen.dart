@@ -9,6 +9,9 @@ import '../../core/models/app_user.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/models/study_group.dart';
+import '../../core/offline/offline_pack.dart';
+import '../../core/offline/offline_providers.dart';
+import '../../core/offline/offline_sync.dart';
 import '../../core/theme/app_theme.dart';
 import '../exam/exam_setup.dart';
 import '../practice/session_controller.dart';
@@ -95,7 +98,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).value;
-    final appUser = ref.watch(appUserProvider).value;
+    final appUser = ref.watch(effectiveAppUserProvider).value;
     final tokens = context.tokens;
     final now = DateTime.now();
     final stats = appUser?.stats;
@@ -106,13 +109,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .split(' ')
         .last;
     final examsUnlocked = ref.watch(examsUnlockedProvider);
-    final loading = ref.watch(appUserProvider).isLoading;
+    final loading = ref.watch(effectiveAppUserProvider).isLoading;
     final pending = ref.watch(pendingSessionProvider).value;
+    final installedPacks = ref.watch(installedOfflinePacksProvider);
+    final pendingResults =
+        ref.watch(pendingResultsProvider).value ?? const <PendingResult>[];
 
     return Scaffold(
       appBar: AppBar(
         title: Text(name.isEmpty ? 'TOEIC Practice' : 'Chào $name'),
         actions: [
+          if (examsUnlocked)
+            IconButton(
+              tooltip: 'Đề tải về (offline)',
+              icon: const Icon(Icons.download_for_offline_outlined),
+              onPressed: () => context.push('/offline'),
+            ),
           if (streak > 0 && examsUnlocked)
             Padding(
               padding: const EdgeInsets.only(right: 4),
@@ -183,9 +195,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         _ResumeCard(pending: pending),
                         const SizedBox(height: 12),
                       ],
+                      if (pendingResults.isNotEmpty) ...[
+                        _PendingSyncCard(
+                          count: pendingResults.length,
+                          onSync: () => _syncPendingResults(),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       _TodayCard(today: today),
                       const SizedBox(height: 20),
                       const _StudyGroupsCard(),
+                      if (installedPacks.isNotEmpty) ...[
+                        const SizedBox(height: 20),
+                        _InstalledPacksCard(packs: installedPacks),
+                      ],
                       const SizedBox(height: 20),
                       _SectionHeader(
                         'LÀM THEO ĐỀ',
@@ -243,6 +266,111 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (part != null && context.mounted) {
       showSessionSetup(context, part, source: SessionSource.wrong);
     }
+  }
+
+  Future<void> _syncPendingResults() async {
+    final uid = ref.read(authStateProvider).value?.uid;
+    if (uid == null) return;
+    await ref.read(offlineSyncServiceProvider).flush(uid);
+    ref.invalidate(pendingResultsProvider);
+  }
+}
+
+class _PendingSyncCard extends StatelessWidget {
+  const _PendingSyncCard({required this.count, required this.onSync});
+
+  final int count;
+  final VoidCallback onSync;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_upload_outlined),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '$count kết quả đang chờ đồng bộ',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            TextButton(onPressed: onSync, child: const Text('Đồng bộ ngay')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InstalledPacksCard extends ConsumerWidget {
+  const _InstalledPacksCard({required this.packs});
+
+  final List<OfflinePackData> packs;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tokens = context.tokens;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            dense: true,
+            leading: Icon(Icons.offline_pin_outlined, color: tokens.correct),
+            title: Text(
+              'ĐỀ ĐÃ TẢI',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: tokens.correct,
+                letterSpacing: 1.2,
+              ),
+            ),
+            trailing: TextButton(
+              onPressed: () => context.push('/offline'),
+              child: const Text('Quản lý'),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final pack in packs)
+                  ActionChip(
+                    avatar: Icon(
+                      pack.meta.section == ExamSection.listening
+                          ? Icons.headphones_outlined
+                          : Icons.menu_book_outlined,
+                      size: 18,
+                    ),
+                    label: Text(
+                      '${examTestShortLabel(pack.meta.testId)} · '
+                      '${pack.meta.section.label}',
+                    ),
+                    onPressed: () {
+                      ref
+                          .read(sessionControllerProvider.notifier)
+                          .startExam(
+                            testId: pack.meta.testId,
+                            section: pack.meta.section,
+                          );
+                      context.push(
+                        '/practice/${pack.meta.section.parts.first}',
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

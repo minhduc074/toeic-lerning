@@ -7,6 +7,7 @@ import 'auth_repository.dart';
 import 'group_repository.dart';
 import '../models/app_user.dart';
 import '../models/question_stats.dart';
+import '../offline/user_snapshot.dart';
 import 'leaderboard_repository.dart';
 import 'progress_repository.dart';
 import 'question_stats_repository.dart';
@@ -83,10 +84,20 @@ final questionStatsProvider = FutureProvider.autoDispose
     });
 
 /// Live `users/{uid}` doc of the signed-in user (null when signed out).
-final appUserProvider = StreamProvider<AppUser?>((ref) {
+///
+/// Emits the last local snapshot first so a cold offline start still has the
+/// unlock gate, display name and cached stats; live Firestore updates replace
+/// it as soon as they arrive.
+final appUserProvider = StreamProvider<AppUser?>((ref) async* {
   final user = ref.watch(authStateProvider).value;
-  if (user == null) return Stream.value(null);
-  return ref.watch(userRepositoryProvider).watch(user.uid);
+  if (user == null) {
+    yield null;
+    return;
+  }
+  final repository = ref.watch(userRepositoryProvider);
+  final snapshot = await LocalUserSnapshotStore().load(user.uid);
+  if (snapshot != null) yield snapshot;
+  yield* repository.watch(user.uid).handleError((Object _) {});
 });
 
 /// Published group count per part, for "x/y" on Home.

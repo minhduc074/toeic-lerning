@@ -30,6 +30,16 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
   reading 75', có bảng câu hỏi để nhảy; listening không quay lại và cảnh báo nếu
   bỏ trống. Kết quả lưu 1 session nhiều part (`parts`, `section`, `testId`,
   `partResults`) nhưng stats/progress tách theo từng part.
+- Offline (M13, 2026-12-22): Home → icon `download_for_offline` → `Đề tải về`
+  (`/offline`) tải gói theo section (Listening/Reading) hoặc "Tải cả đề". Android
+  lưu file trong app-private storage (`offline_packs/<testId>_<section>/`); Web lưu
+  IndexedDB đã mã hóa AES-256-GCM (key dẫn xuất từ secret trong app — obfuscation).
+  `main()` tự nạp gói khi mở app; offline dùng `ContentRepository` fallback gói +
+  `PracticeMediaCache` local-first; random offline chỉ rút từ đề đã tải; Practice
+  hiện CTA "Làm đề đó" khi group thuộc đề đã tải. Kết quả offline vào outbox
+  SharedPreferences, tự sync khi có mạng (`OfflineSyncService`). Web app shell
+  offline cần `service_worker.js` + build `flutter build web --no-web-resources-cdn`.
+  Chi tiết: `docs/DESIGN.md` §20; test `app/test/offline_*_test.dart`.
 
 ## Stack
 
@@ -147,8 +157,9 @@ thì import luôn, không chạy lại bước 2–3. `explain-in` skip file đ�
 
 ## Lệnh
 
-- App: `cd app && flutter run` · `flutter test` · `flutter build web` · `dart run build_runner build` (sau khi sửa freezed model)
-- Test web local có SPA rewrite: `firebase serve --only hosting:app --port 5055` (sau `flutter build web`)
+- App: `cd app && flutter run` · `flutter test` · `flutter build web --no-web-resources-cdn` · `dart run build_runner build` (sau khi sửa freezed model)
+  - App người học **phải** build web bằng `--no-web-resources-cdn` để CanvasKit nằm cùng origin và được service worker cache (mở app offline). Admin build web giữ lệnh riêng bên dưới.
+- Test web local có SPA rewrite: `firebase serve --only hosting:app --port 5055` (sau `flutter build web --no-web-resources-cdn`)
 - Admin web: `flutter build web -t lib/main_admin.dart -o build/web_admin` rồi
   `firebase serve --only hosting:admin --port 5056`; sau build **bắt buộc** patch
   `build/web_admin/index.html` (`<title>` và `apple-mobile-web-app-title`) và `build/web_admin/manifest.json`

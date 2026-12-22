@@ -10,6 +10,8 @@ import '../../core/firebase/providers.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/question_group.dart';
 import '../../core/models/study_group.dart';
+import '../../core/offline/offline_pack.dart';
+import '../../core/offline/offline_providers.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
 import 'group_view.dart';
@@ -110,6 +112,24 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
     final accent = part <= 4
         ? context.tokens.listening
         : context.tokens.reading;
+    ref.watch(offlinePackChangesProvider);
+    final groupTestId = group.source?.kind == SourceKind.test
+        ? group.source?.testId
+        : null;
+    final groupSection = examSectionForPart(part);
+    final pack = groupTestId == null || groupSection == null
+        ? null
+        : ref
+              .watch(offlinePackRepositoryProvider)
+              .packFor(OfflinePackKey(groupTestId, groupSection));
+    final showMakeExam =
+        !review &&
+        pack != null &&
+        !(s.isExam && s.testId == groupTestId) &&
+        groupTestId != null &&
+        groupSection != null;
+    final makeExamTestId = showMakeExam ? groupTestId : null;
+    final makeExamSection = showMakeExam ? groupSection : null;
     final examPrefix = s.isExam ? '${s.examLabel} · ' : '';
     final landscape = ref.watch(landscapeModeProvider);
     final isWeb = ref.watch(webLayoutProvider);
@@ -217,18 +237,35 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
             ),
           ),
         ),
-        body: GroupView(
-          key: ValueKey('${group.id}-$review'),
-          group: group,
-          review: review,
-          audioLeading: audioLeading,
-          audioTrailing: audioTrailing,
-          onAudioCompleted:
-              !review &&
-                  s.groupAudioRole == AudioRole.host &&
-                  s.groupAutoAdvance
-              ? () => _scheduleGroupAdvance(ref, s.groupIndex)
-              : null,
+        body: Column(
+          children: [
+            if (makeExamTestId != null && makeExamSection != null)
+              _MakeExamBanner(
+                testId: makeExamTestId,
+                section: makeExamSection,
+                onTap: () => _switchToExam(
+                  context,
+                  ref,
+                  makeExamTestId,
+                  makeExamSection,
+                ),
+              ),
+            Expanded(
+              child: GroupView(
+                key: ValueKey('${group.id}-$review'),
+                group: group,
+                review: review,
+                audioLeading: audioLeading,
+                audioTrailing: audioTrailing,
+                onAudioCompleted:
+                    !review &&
+                        s.groupAudioRole == AudioRole.host &&
+                        s.groupAutoAdvance
+                    ? () => _scheduleGroupAdvance(ref, s.groupIndex)
+                    : null,
+              ),
+            ),
+          ],
         ),
         bottomNavigationBar: hasAudioBar
             ? (!review && s.isExam && !s.isLastGroup
@@ -261,6 +298,87 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
       ref.read(sessionControllerProvider.notifier).reset();
       context.go('/');
     }
+  }
+
+  Future<void> _switchToExam(
+    BuildContext context,
+    WidgetRef ref,
+    String testId,
+    ExamSection section,
+  ) async {
+    final s = ref.read(sessionControllerProvider);
+    if (s != null && s.answers.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Chuyển sang làm đề?'),
+          content: Text(
+            'Chuyển sang làm đề ${examTestShortLabel(testId)} '
+            '${section.label}? Phiên hiện tại sẽ bị bỏ.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => ctx.pop(false),
+              child: const Text('Ở lại'),
+            ),
+            FilledButton(
+              onPressed: () => ctx.pop(true),
+              child: const Text('Làm đề'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+    }
+    await ref
+        .read(sessionControllerProvider.notifier)
+        .startExam(testId: testId, section: section);
+    if (!context.mounted) return;
+    context.pushReplacement('/practice/${section.parts.first}');
+  }
+}
+
+class _MakeExamBanner extends StatelessWidget {
+  const _MakeExamBanner({
+    required this.testId,
+    required this.section,
+    required this.onTap,
+  });
+
+  final String testId;
+  final ExamSection section;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final accent = section == ExamSection.listening
+        ? tokens.listening
+        : tokens.reading;
+    return Material(
+      color: accent.withValues(alpha: 0.10),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 2, 4, 2),
+        child: Row(
+          children: [
+            Icon(Icons.description_outlined, size: 16, color: accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Câu này thuộc ${examTestShortLabel(testId)} · ${section.label}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            TextButton(
+              onPressed: onTap,
+              child: const Text('Làm đề đó'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

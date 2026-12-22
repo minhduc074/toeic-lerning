@@ -903,3 +903,84 @@ bên, câu hỏi + đáp án một bên. P1/P2/P5/P6 giữ nguyên bố cục (c
 - Landscape phone thiếu chiều cao: player + AppBar + NavBar có thể chiếm gần hết nếu không
   compact; cần kiểm tra screenshot thật trước khi coi là xong.
 - Web desktop đã 2 cột sẵn → không cần công tắc; tránh nhầm với mobile landscape.
+
+## 20. Tải đề làm offline (Android + Web, implement 2026-12-22)
+
+**Mục tiêu:** tải một section (Listening/Reading) của đề về máy để làm khi không có mạng;
+random offline chỉ rút câu từ các đề đã tải; khi random trúng câu thuộc đề đã tải hiện nút
+**"Làm đề đó"**; kết quả làm offline được lưu máy và tự đồng bộ khi có mạng lại.
+
+### Quyết định
+
+- **Không thêm CLI/bundle server:** app tự tải published groups từ Firestore + media từ
+  Storage (`downloadUrl` + HTTP GET), rồi lưu local. Không sửa rules/Storage objects.
+- **Gói theo section** (`testId` + `listening|reading`), có nút **Tải cả đề** (2 gói tuần tự).
+- **Android:** `ApplicationSupportDirectory/offline_packs/<testId>_<section>/` gồm
+  `manifest.json` + `media/<sha256(path)>.<ext>`; ghi vào `.tmp_*` rồi rename; audio phát
+  bằng `file://`, ảnh đọc bytes.
+- **Web:** IndexedDB `toeic_offline_v1` store `packs`, key `<testId>:<section>`; record gồm
+  `keyId`, `indexCipher` (nonce 12B + AES-256-GCM của manifest JSON) và `data` Blob (các media
+  entry mã hóa AES-256-GCM nối tiếp, index lưu offset/length; giải mã lazy từng entry). Key =
+  `SHA-256(app secret + testId + section)`; đây là **obfuscation** (key nằm trong app, đáp án
+  vốn ở client), GCM đảm bảo toàn vẹn. Gói lỗi/đổi format bị bỏ qua → tải lại.
+- **Auto-load lúc mở app:** `main()` tạo store + `OfflinePackRepository`, `await init()` trước
+  `runApp`; web chỉ giải mã index (không giải mã media), Android đọc manifest + dọn `.tmp`.
+- **Phân giải nội dung:** `ContentRepository` — online ưu tiên Firestore (cache-first), lỗi/offline
+  dùng gói; `publishedExamGroups`, `publishedGroupIds`, `groupsByIds`, `examCatalog` đều fallback
+  gói; `PracticeMediaCache` luôn thử local trước rồi mới remote; resume/exam/random dùng chung.
+- **Random offline + CTA:** pool offline = group IDs của gói đã tải cho part; nếu group hiện tại
+  thuộc đề đã tải và không phải đang làm chính đề đó → banner `Câu này thuộc <đề> · <section>`
+  + nút **Làm đề đó** (confirm nếu phiên đang có câu trả lời).
+- **Kết quả offline:** `SessionController.finish` thử `saveSession`; lỗi → thêm `PendingResult`
+  vào outbox SharedPreferences theo uid, cập nhật progress local, set `savedOffline` (Result hiện
+  "Đã lưu trên máy · sẽ tự đồng bộ khi có mạng."). `OfflineSyncService` flush khi mở app /
+  online trở lại / app resume; sau đó submit leaderboard + questionStats (best effort).
+- **Offline gate:** snapshot `AppUser` local (fallback cho `appUserProvider`), snapshot
+  `partProgress` local (fallback khi offline), `ensureUserDoc` bỏ qua lỗi; auth dựa vào Firebase
+  Auth persistence.
+- **Web app shell:** `web/service_worker.js` (network-first, cache fallback cùng origin; precache
+  core + CanvasKit local + font) + đăng ký trong `web/flutter_bootstrap.js`; build app bằng
+  `flutter build web --no-web-resources-cdn` để CanvasKit nằm cùng origin và được cache offline.
+- **Cập nhật gói:** so `contentVersion` của gói với `meta/contentVersion` khi online → badge
+  "Có bản mới" + nút cập nhật; tải lại thay bản cũ atomically.
+
+### Code
+
+- `app/lib/core/offline/`: `offline_pack.dart`, `offline_pack_crypto.dart`,
+  `offline_pack_store.dart`, `offline_pack_store_{io,web,stub}.dart`,
+  `offline_pack_store_factory.dart`, `offline_pack_repository.dart`,
+  `offline_content_repository.dart`, `offline_progress.dart`, `offline_progress_service.dart`,
+  `offline_sync.dart`, `connectivity.dart`, `user_snapshot.dart`, `offline_providers.dart`.
+- `app/lib/features/offline/`: `offline_packs_screen.dart`, `offline_packs_controller.dart`.
+- Sửa: `main.dart` (init/override/sync trigger/snapshot), `core/firebase/providers.dart`
+  (`appUserProvider` snapshot fallback), `group_repository.dart` (server-fresh exam fetch +
+  contentVersion), `media_cache.dart` (local-first + `clearMemory`), `session_controller.dart`
+  (offline pool/CTA/finish outbox), `practice_screen.dart` (CTA), `result_screen.dart` (banner),
+  `home_screen.dart` (mục ĐỀ ĐÃ TẢI, banner sync, effective stats), `exam_setup.dart` (badge/offline),
+  `app_router.dart` (`/offline`), `web/service_worker.js`, `web/flutter_bootstrap.js`.
+- Không cần sửa `tools/`, `firestore.rules`, `storage.rules`.
+
+### Kiểm chứng (2026-12-22)
+
+- Unit/widget: `test/offline_pack_test.dart`, `offline_content_test.dart`, `offline_sync_test.dart`,
+  `offline_media_test.dart`, `offline_store_io_test.dart`, `offline_ui_test.dart`,
+  `offline_web_store_test.dart` (`@TestOn('browser')`).
+- Web (Chrome headless + CDP, build `--no-web-resources-cdn`): tải H2-01 Listening (20.9 MB) →
+  reload offline hoàn toàn (service worker + IndexedDB) → Home tự hiện ĐỀ ĐÃ TẢI → mở đề offline
+  (ảnh + audio phát) → random offline + CTA "Làm đề đó" → nộp bài offline (banner lưu máy) →
+  online trở lại → tự sync; Firestore `users/{uid}` stats/progress nhận đúng 5 câu (1 đúng).
+- Android (emulator API 35, APK release): tải H2-01 Listening (20.9 MB) → airplane mode →
+  force-stop/mở lại → Home hiện ĐỀ ĐÃ TẢI → mở đề offline (ảnh + audio) → random offline + CTA →
+  nộp bài offline (banner lưu máy) → tắt airplane mode → Home cập nhật 20 câu (đồng bộ thành công).
+
+### Rủi ro / lưu ý
+
+- Dung lượng: Listening ~21 MB/đề; Reading có ảnh P7 crop 2–5 MB/ảnh (~50 MB/đề). Chưa nén lại
+  ảnh khi tải; có thể thêm bước re-encode sau nếu cần.
+- Web: Safari có thể xoá IndexedDB/Cache khi thiếu bộ nhớ → khuyên cài PWA; SW chỉ cache app
+  shell (network-first) nên khi online luôn nhận bản mới; offline dùng bản cache gần nhất.
+- `contentVersion` toàn cục → một đề đổi có thể làm mọi gói hiện "Có bản mới" (chấp nhận).
+- Mã hóa web chỉ là obfuscation, không phải security boundary; APK lưu plaintext trong app-private
+  storage (chỉ HTTPS khi tải).
+- Offline không hỗ trợ học nhóm, bảng xếp hạng realtime, báo lỗi câu hỏi; leaderboard/questionStats
+  của phiên offline được đẩy khi sync.
