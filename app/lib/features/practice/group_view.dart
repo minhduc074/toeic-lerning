@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +11,10 @@ import 'audio_player_widget.dart';
 import 'media_cache.dart';
 import 'passage_widgets.dart';
 import 'session_controller.dart';
+
+/// Web builds use the split layout on wide screens for P3/P4 graphics.
+/// Overridable in widget tests.
+final webLayoutProvider = Provider<bool>((_) => kIsWeb);
 
 /// Renders one question group for practice, test or review.
 /// Layout depends on the part (DESIGN §8.3).
@@ -53,6 +58,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
     final group = widget.group;
     final review = widget.review;
     final s = ref.watch(sessionControllerProvider)!;
+    final isWeb = ref.watch(webLayoutProvider);
     final revealAll = review || (!s.isTest && s.groupAnswered(group));
 
     final questions = [
@@ -92,16 +98,11 @@ class _GroupViewState extends ConsumerState<GroupView> {
             ),
           ),
           Expanded(
-            child: _Constrained(
-              child: group.imagePaths.isNotEmpty
-                  ? _ImageOnTop(
-                      imagePaths: group.imagePaths,
-                      questions: questions,
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: questions,
-                    ),
+            child: _ListeningContent(
+              group: group,
+              images: images,
+              questions: questions,
+              isWeb: isWeb,
             ),
           ),
         ],
@@ -125,16 +126,11 @@ class _GroupViewState extends ConsumerState<GroupView> {
             ),
           ),
           Expanded(
-            child: _Constrained(
-              child: group.imagePaths.isNotEmpty
-                  ? _ImageOnTop(
-                      imagePaths: group.imagePaths,
-                      questions: questions,
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: questions,
-                    ),
+            child: _ListeningContent(
+              group: group,
+              images: images,
+              questions: questions,
+              isWeb: isWeb,
             ),
           ),
         ],
@@ -178,27 +174,8 @@ class _GroupViewState extends ConsumerState<GroupView> {
           );
         }
         // Desktop / tablet landscape: passage and questions scroll independently.
-        if (constraints.maxWidth >= 840) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 11,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: left,
-                ),
-              ),
-              const VerticalDivider(width: 1),
-              Expanded(
-                flex: 9,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: questions,
-                ),
-              ),
-            ],
-          );
+        if (constraints.maxWidth >= _splitBreakpoint) {
+          return _SplitView(left: left, right: questions);
         }
         // Mobile with scan images: images stay put, questions scroll beneath.
         // Several P7 scans would each get a sliver of the screen, so they go to the tabs.
@@ -350,6 +327,70 @@ class BlankChip extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Breakpoint for the two-pane (passage/graphic | questions) layout.
+const _splitBreakpoint = 840.0;
+
+/// Content under the pinned audio player. On the web, P3/P4 graphics sit
+/// beside the questions like P7 on desktop; elsewhere the image stays on top.
+class _ListeningContent extends StatelessWidget {
+  const _ListeningContent({
+    required this.group,
+    required this.images,
+    required this.questions,
+    required this.isWeb,
+  });
+
+  final QuestionGroup group;
+  final List<Widget> images;
+  final List<Widget> questions;
+  final bool isWeb;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, constraints) {
+      final split =
+          isWeb &&
+          constraints.maxWidth >= _splitBreakpoint &&
+          group.imagePaths.isNotEmpty &&
+          (group.part == 3 || group.part == 4);
+      if (split) return _SplitView(left: images, right: questions);
+      return _Constrained(
+        child: group.imagePaths.isNotEmpty
+            ? _ImageOnTop(imagePaths: group.imagePaths, questions: questions)
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: questions,
+              ),
+      );
+    },
+  );
+}
+
+/// Passage / graphic on the left, questions on the right; each pane scrolls
+/// independently (P7 on desktop, P3/P4 graphics on web).
+class _SplitView extends StatelessWidget {
+  const _SplitView({required this.left, required this.right});
+
+  final List<Widget> left;
+  final List<Widget> right;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        flex: 11,
+        child: ListView(padding: const EdgeInsets.all(16), children: left),
+      ),
+      const VerticalDivider(width: 1),
+      Expanded(
+        flex: 9,
+        child: ListView(padding: const EdgeInsets.all(16), children: right),
+      ),
+    ],
+  );
 }
 
 /// Images keep their full contain-fit area at the top; the questions sit under
