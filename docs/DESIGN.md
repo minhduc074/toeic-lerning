@@ -430,6 +430,7 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 - **Câu sai**: danh sách theo part → luyện lại (`source = wrong`).
 - **Báo lỗi**: nút ⚑ → tạo `reports`.
 - **Phím tắt (web desktop)**: `1–4`/`A–D` chọn, `Space` play/pause, `←/→` tua 5 s, `Enter` tiếp, `F` đánh dấu, `T` mở transcript và `E` mở giải thích khi đã unlock.
+- **Xoay ngang (mobile Android + web)**: công tắc trong AppBar Practice/Review (chỉ P3/P4/P7, ẩn trên web desktop ≥ 840 px) — bật thì lock landscape (Android: `SystemChrome`; web: `screen.orientation.lock` nếu trình duyệt hỗ trợ, không thì gợi ý xoay máy), P3/P4/P7 dùng 2 cột như web; lưu theo thiết bị, rời màn thì reset orientation (§19).
 - **Audio**: tốc độ 0.75–1.25x (Practice); Test thì khoá. Android cache bằng `LockCachingAudioSource`; Web dựa vào HTTP cache.
 
 ### 8.4 Web cho iPhone (Safari / PWA)
@@ -842,7 +843,7 @@ studyGroups/{gid}/rounds/{rid}/participants/{uid}
 6. Verify 2 tài khoản (Chrome thường + ẩn danh, emulator `merge_dev35`), deploy rules/index/
    hosting, cập nhật docs, release APK + `latestAndroidVersion`.
 
-## 19. Xoay ngang màn hình (plan 2026-12-22, M12)
+## 19. Xoay ngang màn hình (M12, implement 2026-12-22)
 
 **Mục tiêu:** người dùng tự bật/tắt chế độ xoay ngang khi làm bài. Khi bật, màn hình
 chuyển sang landscape và P3/P4/P7 dùng bố cục 2 cột như UI web: hình ảnh/đoạn văn một

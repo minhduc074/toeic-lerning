@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,19 +13,59 @@ import '../../core/models/study_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
 import 'group_view.dart';
+import 'landscape_mode.dart';
 import 'session_controller.dart';
 
 /// Practice / test screen for every part. With [review] it walks the
 /// finished session with all answers revealed.
-class PracticeScreen extends ConsumerWidget {
+class PracticeScreen extends ConsumerStatefulWidget {
   const PracticeScreen({super.key, required this.part, this.review = false});
 
   final int part;
   final bool review;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PracticeScreen> createState() => _PracticeScreenState();
+}
+
+class _PracticeScreenState extends ConsumerState<PracticeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _applyLandscape(ref.read(landscapeModeProvider));
+    });
+  }
+
+  @override
+  void dispose() {
+    unawaited(applyLandscapeOrientation(false));
+    super.dispose();
+  }
+
+  Future<void> _applyLandscape(bool enabled) async {
+    final locked = await applyLandscapeOrientation(enabled);
+    if (enabled && !locked && kIsWeb && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Hãy xoay ngang điện thoại để dùng bố cục 2 cột.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _toggleLandscape() =>
+      ref.read(landscapeModeProvider.notifier).setEnabled(
+        !ref.read(landscapeModeProvider),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<bool>(landscapeModeProvider, (_, enabled) {
+      _applyLandscape(enabled);
+    });
     final s = ref.watch(sessionControllerProvider);
+    final review = widget.review;
 
     if (s == null) {
       // e.g. web reload on /practice/3: restore the saved session if any
@@ -70,6 +111,11 @@ class PracticeScreen extends ConsumerWidget {
         ? context.tokens.listening
         : context.tokens.reading;
     final examPrefix = s.isExam ? '${s.examLabel} · ' : '';
+    final landscape = ref.watch(landscapeModeProvider);
+    final isWeb = ref.watch(webLayoutProvider);
+    final showLandscapeToggle =
+        (part == 3 || part == 4 || part == 7) &&
+        !(isWeb && MediaQuery.sizeOf(context).width >= 840);
     return _Shortcuts(
       group: group,
       review: review,
@@ -118,6 +164,16 @@ class PracticeScreen extends ConsumerWidget {
               _ElapsedClock(
                 startedAt: s.startedAt!,
                 budgetSec: s.isTest ? readingBudgetSec(s) : null,
+              ),
+            if (showLandscapeToggle)
+              IconButton(
+                tooltip: landscape ? 'Tắt xoay ngang' : 'Xoay ngang',
+                icon: Icon(
+                  landscape
+                      ? Icons.screen_lock_rotation
+                      : Icons.screen_rotation,
+                ),
+                onPressed: _toggleLandscape,
               ),
             IconButton(
               tooltip: 'Báo lỗi câu hỏi',

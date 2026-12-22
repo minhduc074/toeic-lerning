@@ -8,6 +8,7 @@ import '../../core/models/question_group.dart';
 import '../../core/models/study_group.dart';
 import '../../core/theme/app_theme.dart';
 import 'audio_player_widget.dart';
+import 'landscape_mode.dart';
 import 'media_cache.dart';
 import 'passage_widgets.dart';
 import 'session_controller.dart';
@@ -59,6 +60,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
     final review = widget.review;
     final s = ref.watch(sessionControllerProvider)!;
     final isWeb = ref.watch(webLayoutProvider);
+    final landscapeMode = ref.watch(landscapeModeProvider);
     final revealAll = review || (!s.isTest && s.groupAnswered(group));
 
     final questions = [
@@ -103,6 +105,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
               images: images,
               questions: questions,
               isWeb: isWeb,
+              landscapeMode: landscapeMode,
             ),
           ),
         ],
@@ -131,6 +134,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
               images: images,
               questions: questions,
               isWeb: isWeb,
+              landscapeMode: landscapeMode,
             ),
           ),
         ],
@@ -173,8 +177,13 @@ class _GroupViewState extends ConsumerState<GroupView> {
             ),
           );
         }
-        // Desktop / tablet landscape: passage and questions scroll independently.
-        if (constraints.maxWidth >= _splitBreakpoint) {
+        // Desktop / tablet landscape, or phone landscape mode: passage and
+        // questions scroll independently.
+        final landscapeSplit =
+            landscapeMode &&
+            group.part == 7 &&
+            constraints.maxWidth > constraints.maxHeight;
+        if (constraints.maxWidth >= _splitBreakpoint || landscapeSplit) {
           return _SplitView(left: left, right: questions);
         }
         // Mobile with scan images: images stay put, questions scroll beneath.
@@ -332,29 +341,34 @@ class BlankChip extends ConsumerWidget {
 /// Breakpoint for the two-pane (passage/graphic | questions) layout.
 const _splitBreakpoint = 840.0;
 
-/// Content under the pinned audio player. On the web, P3/P4 graphics sit
-/// beside the questions like P7 on desktop; elsewhere the image stays on top.
+/// Content under the pinned audio player. On the web (wide), or in landscape
+/// mode on a landscape viewport, P3/P4 graphics sit beside the questions like
+/// P7 on desktop; elsewhere the image stays on top.
 class _ListeningContent extends StatelessWidget {
   const _ListeningContent({
     required this.group,
     required this.images,
     required this.questions,
     required this.isWeb,
+    required this.landscapeMode,
   });
 
   final QuestionGroup group;
   final List<Widget> images;
   final List<Widget> questions;
   final bool isWeb;
+  final bool landscapeMode;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, constraints) {
+      final wideWeb = isWeb && constraints.maxWidth >= _splitBreakpoint;
+      final landscapeSplit =
+          landscapeMode && constraints.maxWidth > constraints.maxHeight;
       final split =
-          isWeb &&
-          constraints.maxWidth >= _splitBreakpoint &&
           group.imagePaths.isNotEmpty &&
-          (group.part == 3 || group.part == 4);
+          (group.part == 3 || group.part == 4) &&
+          (wideWeb || landscapeSplit);
       if (split) return _SplitView(left: images, right: questions);
       return _Constrained(
         child: group.imagePaths.isNotEmpty

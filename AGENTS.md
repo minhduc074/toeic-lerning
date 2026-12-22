@@ -21,6 +21,10 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
   theo pace thật 22/30/60 s mỗi câu), phím tắt web (1-4/A-D, Space, ←/→, Enter),
   review + làm lại câu sai, resume phiên (shared_preferences `pendingSession.v1`),
   streak/today stats ở Home, báo lỗi câu hỏi (collection `reports`).
+- M12 xoay ngang: web rộng (≥ 840 px) P3/P4 có graphic dùng split view như P7;
+  Android + web mobile có công tắc xoay ngang on/off trong AppBar Practice/Review
+  (P3/P4/P7) — bật thì lock landscape và dùng 2 cột (ảnh/passage | câu hỏi + đáp án),
+  lưu theo thiết bị (`landscapeMode.v1`), rời màn reset orientation (§19).
 - Làm theo đề: Home → `Làm đề Listening/Reading` → chọn test (`source.testId`);
   đủ các part 1–4 hoặc 5–7 theo thứ tự câu, mode test (ẩn đáp án tới khi nộp),
   reading 75', có bảng câu hỏi để nhảy; listening không quay lại và cảnh báo nếu

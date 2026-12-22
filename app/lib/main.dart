@@ -9,6 +9,7 @@ import 'core/firebase/emulator_config.dart';
 import 'core/firebase/user_repository.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/practice/landscape_mode.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -21,7 +22,17 @@ Future<void> main() async {
       persistenceEnabled: true,
     );
   }
-  runApp(const ProviderScope(child: ToeicApp()));
+  final landscapeMode = await readSavedLandscapeMode();
+  runApp(
+    ProviderScope(
+      overrides: [
+        landscapeModeProvider.overrideWith(
+          () => LandscapeModeController(initial: landscapeMode),
+        ),
+      ],
+      child: const ToeicApp(),
+    ),
+  );
 }
 
 class ToeicApp extends ConsumerWidget {
