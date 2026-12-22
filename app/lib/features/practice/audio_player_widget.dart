@@ -47,6 +47,7 @@ class AudioPlayerWidget extends StatefulWidget {
     this.limitOnePlay = false,
     this.autoPlay = false,
     this.deferLoad = false,
+    this.compact = false,
     this.onCompleted,
   });
 
@@ -57,6 +58,10 @@ class AudioPlayerWidget extends StatefulWidget {
   /// Do not open the media URL until the learner presses Play. Used by admin
   /// review lists where rows must stay cheap until explicitly played.
   final bool deferLoad;
+
+  /// Slim single-row player for the practice screen: smaller controls, thin
+  /// progress bar and inline time labels.
+  final bool compact;
   final VoidCallback? onCompleted;
 
   @override
@@ -171,6 +176,9 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     }
     final blockPlay = widget.limitOnePlay && _completedOnce;
     final text = Theme.of(context).textTheme;
+    if (widget.compact) {
+      return _buildCompact(context, blockPlay, text);
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -195,11 +203,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                 final playing = snap.data ?? false;
                 return IconButton.filled(
                   visualDensity: VisualDensity.compact,
-                  tooltip: playing
-                      ? 'Tạm dừng (Space)'
-                      : _autoPlayFailed
-                      ? 'Trình duyệt chặn tự phát — nhấn để phát'
-                      : 'Phát (Space)',
+                  tooltip: _playTooltip(playing),
                   icon: Icon(playing ? Icons.pause : Icons.play_arrow),
                   onPressed: blockPlay && !playing ? null : _togglePlayback,
                 );
@@ -249,19 +253,154 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                     },
                   ),
           ),
-          if (!widget.limitOnePlay)
-            PopupMenuButton<double>(
-              tooltip: 'Tốc độ',
-              icon: Text('${_speed}x', style: text.labelLarge),
-              onSelected: (v) {
-                setState(() => _speed = v);
-                _player.setSpeed(v);
-              },
-              itemBuilder: (_) => [
-                for (final s in [0.75, 1.0, 1.25])
-                  PopupMenuItem(value: s, child: Text('${s}x')),
-              ],
+          if (!widget.limitOnePlay) _speedMenu(text.labelLarge),
+        ],
+      ),
+    );
+  }
+
+  String _playTooltip(bool playing) => playing
+      ? 'Tạm dừng (Space)'
+      : _autoPlayFailed
+      ? 'Trình duyệt chặn tự phát — nhấn để phát'
+      : 'Phát (Space)';
+
+  Widget _speedMenu(TextStyle? style) => PopupMenuButton<double>(
+    tooltip: 'Tốc độ',
+    icon: Text('${_speed}x', style: style),
+    onSelected: (v) {
+      setState(() => _speed = v);
+      _player.setSpeed(v);
+    },
+    itemBuilder: (_) => [
+      for (final s in [0.75, 1.0, 1.25])
+        PopupMenuItem(value: s, child: Text('${s}x')),
+    ],
+  );
+
+  Widget _buildCompact(BuildContext context, bool blockPlay, TextTheme text) {
+    final scheme = Theme.of(context).colorScheme;
+    final playButton = _loading
+        ? const SizedBox(
+            width: 28,
+            height: 28,
+            child: Padding(
+              padding: EdgeInsets.all(6),
+              child: CircularProgressIndicator(strokeWidth: 2),
             ),
+          )
+        : StreamBuilder<bool>(
+            stream: _player.playingStream,
+            builder: (_, snap) {
+              final playing = snap.data ?? false;
+              return IconButton.filled(
+                tooltip: _playTooltip(playing),
+                icon: Icon(playing ? Icons.pause : Icons.play_arrow, size: 16),
+                onPressed: blockPlay && !playing ? null : _togglePlayback,
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(28, 28),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              );
+            },
+          );
+    final speed = widget.limitOnePlay
+        ? null
+        : PopupMenuButton<double>(
+            tooltip: 'Tốc độ',
+            padding: EdgeInsets.zero,
+            position: PopupMenuPosition.under,
+            onSelected: (v) {
+              setState(() => _speed = v);
+              _player.setSpeed(v);
+            },
+            itemBuilder: (_) => [
+              for (final s in [0.75, 1.0, 1.25])
+                PopupMenuItem(value: s, child: Text('${s}x')),
+            ],
+            child: SizedBox(
+              width: 26,
+              height: 28,
+              child: Center(
+                child: Text(
+                  '${_speed}x',
+                  style: text.labelSmall?.copyWith(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          playButton,
+          const SizedBox(width: 3),
+          Expanded(
+            child: widget.limitOnePlay
+                ? Text(
+                    _completedOnce
+                        ? 'Đã nghe xong'
+                        : 'Nghe 1 lần — tập trung nhé',
+                    style: text.labelSmall,
+                    overflow: TextOverflow.ellipsis,
+                  )
+                : StreamBuilder<Duration>(
+                    stream: _player.positionStream,
+                    builder: (_, snap) {
+                      final pos = snap.data ?? Duration.zero;
+                      final dur = _player.duration ?? Duration.zero;
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                trackHeight: 1.5,
+                                activeTrackColor: scheme.primary,
+                                inactiveTrackColor: scheme.outlineVariant,
+                                thumbColor: scheme.primary,
+                                thumbShape: const RoundSliderThumbShape(
+                                  enabledThumbRadius: 4,
+                                ),
+                                overlayShape: SliderComponentShape.noOverlay,
+                              ),
+                              child: SizedBox(
+                                height: 16,
+                                child: Slider(
+                                  value: dur.inMilliseconds == 0
+                                      ? 0
+                                      : (pos.inMilliseconds /
+                                                dur.inMilliseconds)
+                                            .clamp(0, 1),
+                                  onChanged: (v) => _player.seek(
+                                    Duration(
+                                      milliseconds:
+                                          (v * dur.inMilliseconds).round(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${_fmt(pos)}/${_fmt(dur)}',
+                            style: text.labelSmall?.copyWith(fontSize: 9),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
+          if (speed != null) ...[const SizedBox(width: 3), speed],
         ],
       ),
     );

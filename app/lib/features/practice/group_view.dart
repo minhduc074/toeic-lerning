@@ -25,6 +25,8 @@ class GroupView extends ConsumerStatefulWidget {
     required this.group,
     this.review = false,
     this.onAudioCompleted,
+    this.audioLeading,
+    this.audioTrailing,
   });
 
   final QuestionGroup group;
@@ -32,6 +34,10 @@ class GroupView extends ConsumerStatefulWidget {
   /// Post-session review: everything revealed, no answering.
   final bool review;
   final VoidCallback? onAudioCompleted;
+
+  /// Optional controls flanking the compact audio bar (previous / next).
+  final Widget? audioLeading;
+  final Widget? audioTrailing;
 
   @override
   ConsumerState<GroupView> createState() => _GroupViewState();
@@ -69,7 +75,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
           key: _keys[q.no],
           child: QuestionTile(group: group, question: q, review: review),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 6),
       ],
       if (revealAll && (group.transcript?.isNotEmpty ?? false))
         _Transcript(text: group.transcript!, textVi: group.transcriptVi),
@@ -77,25 +83,42 @@ class _GroupViewState extends ConsumerState<GroupView> {
     final images = [
       for (final p in group.imagePaths)
         Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: 6),
           child: GroupImage(path: p),
         ),
     ];
 
     if (group.hasAudio && s.groupAudioRole != AudioRole.speaker) {
-      // Listening: player pinned on top, content scrolls underneath.
+      // Listening: compact player row pinned on top (with optional prev/next
+      // flanking it), content scrolls underneath.
       return Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(6, 2, 6, 1),
             child: _Constrained(
-              child: _AudioLoader(
-                key: ValueKey('${group.id}-${review ? 'r' : 'p'}'),
-                storagePath: group.audioPath!,
-                limitOnePlay:
-                    s.isTest && !review && s.groupAudioRole != AudioRole.host,
-                autoPlay: !review,
-                onCompleted: widget.onAudioCompleted,
+              child: Row(
+                children: [
+                  if (widget.audioLeading != null) ...[
+                    widget.audioLeading!,
+                    const SizedBox(width: 3),
+                  ],
+                  Expanded(
+                    child: _AudioLoader(
+                      key: ValueKey('${group.id}-${review ? 'r' : 'p'}'),
+                      storagePath: group.audioPath!,
+                      limitOnePlay:
+                          s.isTest &&
+                          !review &&
+                          s.groupAudioRole != AudioRole.host,
+                      autoPlay: !review,
+                      onCompleted: widget.onAudioCompleted,
+                    ),
+                  ),
+                  if (widget.audioTrailing != null) ...[
+                    const SizedBox(width: 3),
+                    widget.audioTrailing!,
+                  ],
+                ],
               ),
             ),
           ),
@@ -116,10 +139,13 @@ class _GroupViewState extends ConsumerState<GroupView> {
       return Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(6, 2, 6, 1),
             child: Card(
               color: Theme.of(context).colorScheme.tertiaryContainer,
               child: const ListTile(
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                contentPadding: EdgeInsets.symmetric(horizontal: 12),
                 leading: Icon(Icons.volume_up_outlined),
                 title: Text('Nghe loa trưởng nhóm'),
                 subtitle: Text(
@@ -150,7 +176,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
       if (!hideTextPassages)
         for (final p in group.passages)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 6),
             child: group.part == 6
                 ? PassageCard(
                     passage: p,
@@ -172,7 +198,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
         if (left.isEmpty) {
           return _Constrained(
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(6),
               children: questions,
             ),
           );
@@ -218,11 +244,11 @@ class _GroupViewState extends ConsumerState<GroupView> {
                   child: TabBarView(
                     children: [
                       ListView(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(6),
                         children: left,
                       ),
                       ListView(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(6),
                         children: questions,
                       ),
                     ],
@@ -233,7 +259,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
           );
         }
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(6),
           children: [...left, ...questions],
         );
       },
@@ -369,12 +395,19 @@ class _ListeningContent extends StatelessWidget {
           group.imagePaths.isNotEmpty &&
           (group.part == 3 || group.part == 4) &&
           (wideWeb || landscapeSplit);
-      if (split) return _SplitView(left: images, right: questions);
+      if (split) {
+        return _SplitView(
+          left: images,
+          right: questions,
+          leftFlex: 8,
+          rightFlex: 12,
+        );
+      }
       return _Constrained(
         child: group.imagePaths.isNotEmpty
             ? _ImageOnTop(imagePaths: group.imagePaths, questions: questions)
             : ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(6),
                 children: questions,
               ),
       );
@@ -383,32 +416,39 @@ class _ListeningContent extends StatelessWidget {
 }
 
 /// Passage / graphic on the left, questions on the right; each pane scrolls
-/// independently (P7 on desktop, P3/P4 graphics on web).
+/// independently (P7 on desktop, P3/P4 graphics on web and landscape mode).
 class _SplitView extends StatelessWidget {
-  const _SplitView({required this.left, required this.right});
+  const _SplitView({
+    required this.left,
+    required this.right,
+    this.leftFlex = 11,
+    this.rightFlex = 9,
+  });
 
   final List<Widget> left;
   final List<Widget> right;
+  final int leftFlex;
+  final int rightFlex;
 
   @override
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(
-        flex: 11,
-        child: ListView(padding: const EdgeInsets.all(16), children: left),
+        flex: leftFlex,
+        child: ListView(padding: const EdgeInsets.all(6), children: left),
       ),
       const VerticalDivider(width: 1),
       Expanded(
-        flex: 9,
-        child: ListView(padding: const EdgeInsets.all(16), children: right),
+        flex: rightFlex,
+        child: ListView(padding: const EdgeInsets.all(6), children: right),
       ),
     ],
   );
 }
 
-/// Images keep their full contain-fit area at the top; the questions sit under
-/// them and scroll on their own, capped at half the height.
+/// Images keep their contain-fit area at the top; the questions sit under
+/// them and scroll on their own, taking up to 60% of the height.
 class _ImageOnTop extends StatelessWidget {
   const _ImageOnTop({required this.imagePaths, required this.questions});
 
@@ -422,14 +462,14 @@ class _ImageOnTop extends StatelessWidget {
         for (final p in imagePaths)
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
               child: GroupImage(path: p),
             ),
           ),
         ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: c.maxHeight * 0.5),
+          constraints: BoxConstraints(maxHeight: c.maxHeight * 0.6),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: questions,
@@ -586,11 +626,17 @@ class _AudioLoaderState extends ConsumerState<_AudioLoader> {
         if (snap.hasError) {
           return const Text('Không tải được audio');
         }
-        if (!snap.hasData) return const LinearProgressIndicator();
+        if (!snap.hasData) {
+          return const SizedBox(
+            height: 28,
+            child: Center(child: LinearProgressIndicator()),
+          );
+        }
         return AudioPlayerWidget(
           url: snap.data!.uri,
           limitOnePlay: widget.limitOnePlay,
           autoPlay: widget.autoPlay,
+          compact: true,
           onCompleted: widget.onCompleted,
         );
       },
@@ -633,7 +679,7 @@ class QuestionTile extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: 3),
           child: group.part == 5 && question.prompt.isNotEmpty
               ? BlankText(
                   text: '${question.no}. ${question.prompt}',
@@ -654,7 +700,7 @@ class QuestionTile extends ConsumerWidget {
         ),
         for (final letter in letters)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: 3),
             child: OptionButton(
               letter: letter,
               // P1/P2 option text is audio-only: show it after answering
@@ -744,8 +790,8 @@ class OptionButton extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          constraints: const BoxConstraints(minHeight: 42),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             color: bg,
             border: Border.all(color: border),

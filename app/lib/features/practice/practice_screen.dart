@@ -116,14 +116,40 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
     final showLandscapeToggle =
         (part == 3 || part == 4 || part == 7) &&
         !(isWeb && MediaQuery.sizeOf(context).width >= 840);
+    final hasAudioBar =
+        group.hasAudio && s.groupAudioRole != AudioRole.speaker;
+    final showBack = _showBackNav(s, group, review);
+    final canBack = _canGoBack(s, group, review);
+    final primary = _primaryNav(context, ref, s, group, review);
+    final ctrl = ref.read(sessionControllerProvider.notifier);
+
+    Widget? audioLeading;
+    Widget? audioTrailing;
+    if (hasAudioBar) {
+      audioLeading = showBack
+          ? _compactIconButton(
+              icon: Icons.arrow_back,
+              tooltip: 'Trước',
+              onPressed: canBack ? () => ctrl.goTo(s.groupIndex - 1) : null,
+            )
+          : null;
+      audioTrailing = _compactNextButton(primary);
+    }
+
     return _Shortcuts(
       group: group,
       review: review,
       child: Scaffold(
         appBar: AppBar(
+          toolbarHeight: 36,
+          leadingWidth: 34,
+          titleSpacing: 0,
           leading: IconButton(
             tooltip: review ? 'Đóng' : 'Thoát',
-            icon: const Icon(Icons.close),
+            icon: const Icon(Icons.close, size: 18),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+            visualDensity: VisualDensity.compact,
             onPressed: () =>
                 review ? context.pop() : _confirmQuit(context, ref),
           ),
@@ -131,31 +157,31 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
             '${review ? 'Xem lại · ' : ''}$examPrefix'
             'P$part · '
             '${part <= 2 || part == 5 ? 'Câu' : 'Bộ'} ${s.groupIndex + 1}/${s.groups.length}',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            overflow: TextOverflow.ellipsis,
           ),
           actions: [
             if (!review &&
                 (s.section == ExamSection.reading ||
                     s.groupAudioRole == AudioRole.speaker ||
                     s.groupAudioRole == AudioRole.host))
-              IconButton(
+              _compactAppBarIcon(
+                icon: Icons.grid_view_outlined,
                 tooltip: 'Bảng câu hỏi',
-                icon: const Icon(Icons.grid_view_outlined),
                 onPressed: () => showQuestionMap(context, ref),
               ),
             if (!review && s.groupAudioRole == AudioRole.speaker)
-              IconButton(
+              _compactAppBarIcon(
+                icon: Icons.headphones_outlined,
                 tooltip: 'Chuyển sang tự nghe',
-                icon: const Icon(Icons.headphones_outlined),
                 onPressed: () => _switchToOwnAudio(context, ref),
               ),
             if (!review && s.groupAudioRole == AudioRole.host)
-              IconButton(
+              _compactAppBarIcon(
+                icon: s.groupAutoAdvance
+                    ? Icons.skip_next
+                    : Icons.playlist_play_outlined,
                 tooltip: s.groupAutoAdvance ? 'Tắt tự chuyển' : 'Bật tự chuyển',
-                icon: Icon(
-                  s.groupAutoAdvance
-                      ? Icons.skip_next
-                      : Icons.playlist_play_outlined,
-                ),
                 onPressed: () => ref
                     .read(sessionControllerProvider.notifier)
                     .setGroupAutoAdvance(!s.groupAutoAdvance),
@@ -166,23 +192,21 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                 budgetSec: s.isTest ? readingBudgetSec(s) : null,
               ),
             if (showLandscapeToggle)
-              IconButton(
+              _compactAppBarIcon(
+                icon: landscape
+                    ? Icons.screen_lock_rotation
+                    : Icons.screen_rotation,
                 tooltip: landscape ? 'Tắt xoay ngang' : 'Xoay ngang',
-                icon: Icon(
-                  landscape
-                      ? Icons.screen_lock_rotation
-                      : Icons.screen_rotation,
-                ),
                 onPressed: _toggleLandscape,
               ),
-            IconButton(
+            _compactAppBarIcon(
+              icon: Icons.flag_outlined,
               tooltip: 'Báo lỗi câu hỏi',
-              icon: const Icon(Icons.flag_outlined),
               onPressed: () => showReportDialog(context, group),
             ),
           ],
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(4),
+            preferredSize: const Size.fromHeight(2),
             child: LinearProgressIndicator(
               value: s.isExam
                   ? s.answers.length / s.totalQuestions
@@ -197,6 +221,8 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
           key: ValueKey('${group.id}-$review'),
           group: group,
           review: review,
+          audioLeading: audioLeading,
+          audioTrailing: audioTrailing,
           onAudioCompleted:
               !review &&
                   s.groupAudioRole == AudioRole.host &&
@@ -204,7 +230,11 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
               ? () => _scheduleGroupAdvance(ref, s.groupIndex)
               : null,
         ),
-        bottomNavigationBar: _NavBar(group: group, review: review),
+        bottomNavigationBar: hasAudioBar
+            ? (!review && s.isExam && !s.isLastGroup
+                  ? const _ExamSubmitBar()
+                  : null)
+            : _NavBar(group: group, review: review),
       ),
     );
   }
@@ -536,6 +566,129 @@ class _QuestionMapChip extends StatelessWidget {
   }
 }
 
+/// Practice allows going back; listening test mode follows the real exam
+/// (no going back). Reading exams and group rounds may revisit too.
+bool _showBackNav(PracticeState s, QuestionGroup group, bool review) {
+  final readingTest =
+      s.isTest && (s.section == ExamSection.reading || group.part >= 5);
+  final freeListeningNavigation =
+      s.groupAudioRole == AudioRole.speaker ||
+      s.groupAudioRole == AudioRole.host;
+  return review || readingTest || freeListeningNavigation || !s.isTest;
+}
+
+bool _canGoBack(PracticeState s, QuestionGroup group, bool review) =>
+    s.groupIndex > 0 && _showBackNav(s, group, review);
+
+({String label, IconData icon, VoidCallback? onPressed}) _primaryNav(
+  BuildContext context,
+  WidgetRef ref,
+  PracticeState s,
+  QuestionGroup group,
+  bool review,
+) {
+  if (review) {
+    return s.isLastGroup
+        ? (label: 'Xong', icon: Icons.done, onPressed: () => context.pop())
+        : (
+            label: 'Tiếp',
+            icon: Icons.arrow_forward,
+            onPressed: () => ref
+                .read(sessionControllerProvider.notifier)
+                .goTo(s.groupIndex + 1),
+          );
+  }
+  return (
+    label: s.isLastGroup
+        ? (s.isTest ? 'Nộp bài' : 'Kết thúc')
+        : (s.groupAudioRole == AudioRole.host ? 'Tiếp ngay' : 'Tiếp theo'),
+    icon: s.isLastGroup ? Icons.flag : Icons.arrow_forward,
+    onPressed: canAdvance(s, group) ? () => onNext(context, ref, s) : null,
+  );
+}
+
+Widget _compactAppBarIcon({
+  required IconData icon,
+  required String tooltip,
+  required VoidCallback onPressed,
+}) => IconButton(
+  tooltip: tooltip,
+  icon: Icon(icon, size: 18),
+  onPressed: onPressed,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+  visualDensity: VisualDensity.compact,
+);
+
+Widget _compactIconButton({
+  required IconData icon,
+  required String tooltip,
+  required VoidCallback? onPressed,
+}) => IconButton.outlined(
+  tooltip: tooltip,
+  icon: Icon(icon, size: 15),
+  onPressed: onPressed,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+  visualDensity: VisualDensity.compact,
+  style: IconButton.styleFrom(
+    padding: EdgeInsets.zero,
+    minimumSize: const Size(30, 30),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  ),
+);
+
+Widget _compactNextButton(
+  ({String label, IconData icon, VoidCallback? onPressed}) action,
+) => FilledButton.icon(
+  onPressed: action.onPressed,
+  icon: Icon(action.icon, size: 14),
+  label: Text(action.label),
+  style: FilledButton.styleFrom(
+    minimumSize: const Size(0, 30),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+    textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+  ),
+);
+
+Widget _compactSubmitButton(
+  BuildContext context,
+  WidgetRef ref,
+  PracticeState s,
+) => OutlinedButton(
+  onPressed: () => submitSession(context, ref, s),
+  style: OutlinedButton.styleFrom(
+    minimumSize: const Size(0, 30),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+    textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+  ),
+  child: const Text('Nộp'),
+);
+
+/// Slim submit button kept at the bottom for listening exams (the next
+/// button itself lives in the audio bar).
+class _ExamSubmitBar extends ConsumerWidget {
+  const _ExamSubmitBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(sessionControllerProvider)!;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [_compactSubmitButton(context, ref, s)],
+        ),
+      ),
+    );
+  }
+}
+
 class _NavBar extends ConsumerWidget {
   const _NavBar({required this.group, required this.review});
 
@@ -546,67 +699,29 @@ class _NavBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionControllerProvider)!;
     final ctrl = ref.read(sessionControllerProvider.notifier);
-    // Listening test mode follows the real exam: no going back. Reading
-    // exams (and ordinary reading tests) may revisit and change answers.
-    final readingTest =
-        s.isTest && (s.section == ExamSection.reading || group.part >= 5);
-    final freeListeningNavigation =
-        s.groupAudioRole == AudioRole.speaker ||
-        s.groupAudioRole == AudioRole.host;
-    final canBack =
-        s.groupIndex > 0 && (review || readingTest || freeListeningNavigation);
-
-    final Widget primary;
-    if (review) {
-      primary = s.isLastGroup
-          ? FilledButton.icon(
-              icon: const Icon(Icons.done),
-              label: const Text('Xong'),
-              onPressed: () => context.pop(),
-            )
-          : FilledButton.icon(
-              icon: const Icon(Icons.arrow_forward),
-              label: const Text('Tiếp'),
-              onPressed: () => ctrl.goTo(s.groupIndex + 1),
-            );
-    } else {
-      primary = FilledButton.icon(
-        icon: Icon(s.isLastGroup ? Icons.flag : Icons.arrow_forward),
-        label: Text(
-          s.isLastGroup
-              ? (s.isTest ? 'Nộp bài' : 'Kết thúc & xem kết quả')
-              : s.groupAudioRole == AudioRole.host
-              ? 'Tiếp ngay'
-              : 'Tiếp theo',
-        ),
-        onPressed: canAdvance(s, group) ? () => onNext(context, ref, s) : null,
-      );
-    }
+    final showBack = _showBackNav(s, group, review);
+    final canBack = _canGoBack(s, group, review);
+    final primary = _primaryNav(context, ref, s, group, review);
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
         child: Row(
           children: [
-            if (review || readingTest || freeListeningNavigation) ...[
-              IconButton.outlined(
+            if (showBack) ...[
+              _compactIconButton(
+                icon: Icons.arrow_back,
                 tooltip: 'Trước',
-                icon: const Icon(Icons.arrow_back),
                 onPressed: canBack ? () => ctrl.goTo(s.groupIndex - 1) : null,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 4),
             ],
             if (!review && s.isExam && !s.isLastGroup) ...[
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-                onPressed: () => submitSession(context, ref, s),
-                child: const Text('Nộp'),
-              ),
-              const SizedBox(width: 8),
+              _compactSubmitButton(context, ref, s),
+              const SizedBox(width: 4),
             ],
-            Expanded(child: primary),
+            const Spacer(),
+            _compactNextButton(primary),
           ],
         ),
       ),
@@ -678,19 +793,20 @@ class _ElapsedClockState extends State<_ElapsedClock> {
             ? 'Thời gian đã làm'
             : 'Thời gian còn lại (gợi ý theo đề thật)',
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 budget == null ? Icons.timer_outlined : Icons.hourglass_bottom,
-                size: 18,
+                size: 13,
                 color: color,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 2),
               Text(
                 text,
                 style: TextStyle(
+                  fontSize: 11,
                   color: color,
                   fontWeight: over ? FontWeight.w700 : null,
                   fontFeatures: const [FontFeature.tabularFigures()],

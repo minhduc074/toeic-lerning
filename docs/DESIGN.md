@@ -431,6 +431,7 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 - **Báo lỗi**: nút ⚑ → tạo `reports`.
 - **Phím tắt (web desktop)**: `1–4`/`A–D` chọn, `Space` play/pause, `←/→` tua 5 s, `Enter` tiếp, `F` đánh dấu, `T` mở transcript và `E` mở giải thích khi đã unlock.
 - **Xoay ngang (mobile Android + web)**: công tắc trong AppBar Practice/Review (chỉ P3/P4/P7, ẩn trên web desktop ≥ 840 px) — bật thì lock landscape (Android: `SystemChrome`; web: `screen.orientation.lock` nếu trình duyệt hỗ trợ, không thì gợi ý xoay máy), P3/P4/P7 dùng 2 cột như web; lưu theo thiết bị, rời màn thì reset orientation (§19).
+- **Mobile compact**: AppBar 36 dp, tiêu đề nhỏ; part có audio gộp player thành 1 dòng mỏng (slider mảnh, thời gian inline) với nút **Trước** bên trái và **Tiếp theo** bên phải; bỏ bottom nav cho part có audio để câu hỏi/đáp án chiếm tối đa diện tích (P3/P4 landscape split ảnh 40% | câu hỏi 60%; P7/reading bottom bar gọn).
 - **Audio**: tốc độ 0.75–1.25x (Practice); Test thì khoá. Android cache bằng `LockCachingAudioSource`; Web dựa vào HTTP cache.
 
 ### 8.4 Web cho iPhone (Safari / PWA)
