@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:toeic_app/core/firebase/providers.dart';
 import 'package:toeic_app/core/theme/app_theme.dart';
+import 'package:toeic_app/features/practice/scope_store.dart';
 import 'package:toeic_app/features/practice/setup_sheet.dart';
 
 Widget sheetApp() => ProviderScope(
@@ -28,6 +30,8 @@ Widget sheetApp() => ProviderScope(
 );
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('setup sheet lets the learner pick exam scope for both modes', (
     t,
   ) async {
@@ -47,6 +51,7 @@ void main() {
     await t.tap(find.text('H2-02'));
     await t.pump();
     expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsOneWidget);
+    expect(await ScopeStore.load(5), {'H201', 'H202'});
 
     await t.ensureVisible(find.text('Thi thử'));
     await t.tap(find.text('Thi thử'));
@@ -56,6 +61,27 @@ void main() {
     await t.ensureVisible(find.text('Tất cả đề'));
     await t.tap(find.text('Tất cả đề'));
     await t.pump();
+    expect(find.text('Rút câu từ tất cả đề có Part 5.'), findsOneWidget);
+    expect(await ScopeStore.load(5), isEmpty);
+  });
+
+  testWidgets('setup sheet restores the scope saved on this device', (t) async {
+    await ScopeStore.save(5, {'H201'});
+    await t.pumpWidget(sheetApp());
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+
+    expect(find.text('Chỉ rút câu từ: H2-01.'), findsOneWidget);
+  });
+
+  testWidgets('stale saved scope is ignored when the test is unavailable', (
+    t,
+  ) async {
+    await ScopeStore.save(5, {'ARCHIVED'});
+    await t.pumpWidget(sheetApp());
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+
     expect(find.text('Rút câu từ tất cả đề có Part 5.'), findsOneWidget);
   });
 }

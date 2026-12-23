@@ -219,6 +219,9 @@ finishSession (transaction / batch):
   `byTest: {testId: [groupIds]}`; app lọc pool theo các đề đã chọn (nếu metadata cũ chưa có
   `byTest` thì fallback đọc exam groups của đề đó; offline lọc từ các gói đã tải). Khi có
   phạm vi, `fresh` không reset `seenGroupIds` toàn part (tránh xoá tiến độ đề ngoài phạm vi).
+  Phạm vi được nhớ theo từng part trên thiết bị (`SharedPreferences` key
+  `randomScope.v1.<part>`, hoạt động cả Android lẫn Web); chọn "Tất cả đề" thì xoá key.
+  Phạm vi đã lưu bị bỏ qua nếu đề không còn trong danh sách hiện tại.
 - Ghi chú: đáp án nằm trong doc mà client đọc được — chấp nhận được cho app tự học.
 
 ## 7. Content pipeline (`tools/toeic_tools`)

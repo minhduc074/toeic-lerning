@@ -6,6 +6,7 @@ import '../../core/firebase/providers.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/offline/offline_providers.dart';
+import 'scope_store.dart';
 import 'session_controller.dart';
 
 /// Tests that have published groups for [part], for the random scope picker.
@@ -58,6 +59,29 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
   SessionMode _mode = SessionMode.practice;
   late SessionSource _source = widget.initialSource;
   Set<String> _testIds = {};
+  bool _touched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedScope();
+  }
+
+  Future<void> _loadSavedScope() async {
+    try {
+      final saved = await ScopeStore.load(widget.part);
+      if (!mounted || _touched || saved.isEmpty) return;
+      setState(() => _testIds = saved);
+    } catch (_) {
+      // Local storage unavailable: start with all tests.
+    }
+  }
+
+  void _setScope(Set<String> next) {
+    _touched = true;
+    setState(() => _testIds = next);
+    ScopeStore.save(widget.part, next).ignore();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,8 +95,12 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
         ref.watch(appUserProvider).value?.stats.forPart(widget.part)?.wrong ??
         0;
     final tests = ref.watch(partScopeTestsProvider(widget.part));
-    final scoped = _testIds.isNotEmpty;
-    final scopeLabel = _testIds.map(examTestShortLabel).join(', ');
+    final available = tests.value;
+    final selected = available == null
+        ? _testIds
+        : _testIds.where(available.contains).toSet();
+    final scoped = selected.isNotEmpty;
+    final scopeLabel = selected.map(examTestShortLabel).join(', ');
 
     return SafeArea(
       child: ConstrainedBox(
@@ -187,7 +215,7 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
                         FilterChip(
                           label: const Text('Tất cả đề'),
                           selected: !scoped,
-                          onSelected: (_) => setState(() => _testIds = {}),
+                          onSelected: (_) => _setScope({}),
                         ),
                         for (final id in ids) ...[
                           const SizedBox(width: 8),
@@ -195,16 +223,21 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
                             message: examTestTitle(id),
                             child: FilterChip(
                               label: Text(examTestShortLabel(id)),
-                              selected: _testIds.contains(id),
-                              onSelected: (selected) => setState(() {
-                                final next = {..._testIds};
-                                if (selected) {
+                              selected: selected.contains(id),
+                              onSelected: (on) {
+                                final current = available == null
+                                    ? _testIds
+                                    : _testIds
+                                          .where(available.contains)
+                                          .toSet();
+                                final next = {...current};
+                                if (on) {
                                   next.add(id);
                                 } else {
                                   next.remove(id);
                                 }
-                                _testIds = next;
-                              }),
+                                _setScope(next);
+                              },
                             ),
                           ),
                         ],
@@ -254,7 +287,7 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
                         mode: _mode,
                         count: _count,
                         source: _source,
-                        testIds: _testIds,
+                        testIds: selected,
                       );
                   context.pop();
                   context.push('/practice/${widget.part}');

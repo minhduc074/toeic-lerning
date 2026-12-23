@@ -35,6 +35,7 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
   `meta/partIndex_{part}.byTest` map testId → groupIds (CLI `sync-partindex`/`import-test2`
   cập nhật; client fallback query exam groups nếu thiếu, offline lọc gói đã tải).
   `pickGroupIds` chạy trên pool đã lọc; có phạm vi thì không reset cycle `seenGroupIds`.
+  Phạm vi được nhớ theo part trên máy (`randomScope.v1.<part>` SharedPreferences, Android + Web).
 - Offline (M13, 2026-12-22): Home → icon `download_for_offline` → `Đề tải về`
   (`/offline`) tải gói theo section (Listening/Reading) hoặc "Tải cả đề". Android
   lưu file trong app-private storage (`offline_packs/<testId>_<section>/`); Web lưu
