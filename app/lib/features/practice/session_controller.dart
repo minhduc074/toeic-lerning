@@ -275,14 +275,20 @@ class SessionController extends Notifier<PracticeState?> {
   static String answerKey(String groupId, int qno) => '$groupId#$qno';
 
   /// Start a session. [groups] skips sampling (e.g. "retry wrong" from Result).
+  /// [testIds] limits random sampling to those source tests (empty = all).
   Future<void> start({
     required int part,
     required SessionMode mode,
     required int count,
     SessionSource source = SessionSource.fresh,
     List<QuestionGroup>? groups,
+    Set<String> testIds = const {},
   }) async {
     ref.read(practiceMediaCacheProvider).clearMemory();
+    final scope = {
+      for (final id in testIds)
+        if (id.trim().isNotEmpty) id.trim(),
+    };
     state = PracticeState(
       phase: PracticePhase.loading,
       part: part,
@@ -297,16 +303,23 @@ class SessionController extends Notifier<PracticeState?> {
         final uid = ref.read(authStateProvider).value!.uid;
         final content = ref.read(contentRepositoryProvider);
         final online = await content.isOnline;
-        final indexFuture = content.publishedGroupIds(part);
+        final indexFuture = content.scopedGroupIds(part, scope);
         final progressFuture = ref
             .read(offlineProgressServiceProvider)
             .get(uid, part);
         final allIds = await indexFuture;
         if (allIds.isEmpty) {
+          final scoped = scope.isNotEmpty;
           _fail(
             online
-                ? 'Chưa có câu hỏi nào cho Part $part. '
-                      'Dữ liệu đang được nhập — quay lại sau nhé.'
+                ? scoped
+                      ? 'Không có câu hỏi Part $part trong các đề đã chọn. '
+                            'Hãy chọn đề khác nhé.'
+                      : 'Chưa có câu hỏi nào cho Part $part. '
+                            'Dữ liệu đang được nhập — quay lại sau nhé.'
+                : scoped
+                ? 'Chưa tải đề nào có Part $part trong các đề đã chọn. '
+                      'Hãy kết nối mạng và tải đề trong "Đề tải về".'
                 : 'Chưa tải đề nào có Part $part. Hãy kết nối mạng và tải đề '
                       'trong "Đề tải về" để luyện offline.',
           );
@@ -320,13 +333,13 @@ class SessionController extends Notifier<PracticeState?> {
           source: source,
         );
         picked = await content.groupsByIds(r.pickedIds);
-        resetSeen = r.resetSeen;
+        resetSeen = scope.isEmpty && r.resetSeen;
         if (picked.isEmpty) {
           // Online index may have been served from cache while the network
           // dropped; retry using only downloaded packs.
           final offlineIds = ref
               .read(offlinePackRepositoryProvider)
-              .groupIdsForPart(part);
+              .scopedGroupIdsForPart(part, scope);
           if (offlineIds.isNotEmpty) {
             final offlinePick = pickGroupIds(
               allIds: offlineIds,
@@ -335,14 +348,16 @@ class SessionController extends Notifier<PracticeState?> {
               source: source,
             );
             picked = await content.groupsByIds(offlinePick.pickedIds);
-            resetSeen = offlinePick.resetSeen;
+            resetSeen = scope.isEmpty && offlinePick.resetSeen;
           }
         }
       }
       if (picked.isEmpty) {
         _fail(
           source == SessionSource.wrong
-              ? 'Part $part không còn câu sai nào để ôn. Tuyệt!'
+              ? scope.isEmpty
+                    ? 'Part $part không còn câu sai nào để ôn. Tuyệt!'
+                    : 'Không còn câu sai nào trong phạm vi đã chọn. Tuyệt!'
               : 'Không tìm thấy câu hỏi phù hợp.',
         );
         return;

@@ -214,6 +214,11 @@ finishSession (transaction / batch):
 
 - Mode: **Practice** (hiện đáp án ngay sau mỗi câu/bộ; transcript/giải thích chỉ mở khi user bấm) | **Test** (đếm giờ, chấm cuối; audio chỉ phát 1 lần, khoá tua).
 - Nguồn: **Mới** | **Trộn** | **Câu sai**.
+- **Phạm vi đề (random):** setup sheet cho chọn "Tất cả đề" hoặc một/nhiều đề (vd Part 5
+  của H201 + H202), áp dụng cho cả Luyện tập và Thi thử. `meta/partIndex_{part}` có thêm
+  `byTest: {testId: [groupIds]}`; app lọc pool theo các đề đã chọn (nếu metadata cũ chưa có
+  `byTest` thì fallback đọc exam groups của đề đó; offline lọc từ các gói đã tải). Khi có
+  phạm vi, `fresh` không reset `seenGroupIds` toàn part (tránh xoá tiến độ đề ngoài phạm vi).
 - Ghi chú: đáp án nằm trong doc mà client đọc được — chấp nhận được cho app tự học.
 
 ## 7. Content pipeline (`tools/toeic_tools`)
@@ -613,7 +618,8 @@ dev-iteration. Free tier 50k reads/day: dev 1 ngày đã ăn ~27%. Khi bank đ�
 1. ✅ **Practice start đúng DESIGN §6** — `publishedGroupIds()` đọc `meta/partIndex_{part}`
    (1 read, fallback scan nếu legacy chưa có index) + progress (1 read) → `pickGroupIds`
    sample trên IDs → `groupsByIds` chỉ fetch các group được chọn. `source == wrong` map
-   wrongQuestionKeys → groupIds trước khi fetch, không scan.
+   wrongQuestionKeys → groupIds trước khi fetch, không scan. `partIndex` có `byTest`
+   để chọn phạm vi đề random không cần thêm read (cache key `:v2` để làm mới metadata cũ).
 2. ✅ **`examCatalog` → `meta/exams`**: doc `meta/exams` dạng
    `{tests: {<testId>: {sections: {listening|reading: {groupCount, questionCount, partCount}}}}}`.
    App đọc 1 doc (fallback scan nếu doc chưa tồn tại). Được cập nhật: `import-test2`

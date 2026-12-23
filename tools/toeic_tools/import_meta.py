@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .exam_meta import update_exam_catalog_for_import
+from .exam_meta import source_test_id, update_exam_catalog_for_import
 from .gauth import FirebaseCliAuth
 from .merge_import import (
     bump_content_version,
@@ -59,24 +59,45 @@ def sync_partindex_for_import(groups: list[tuple[str, dict]], auth: FirebaseCliA
     """
     remove_ids = remove_ids or set()
     ids_by_part: dict[int, set[str]] = {p: set() for p in range(1, 8)}
+    test_ids_by_part: dict[int, dict[str, set[str]]] = {p: {} for p in range(1, 8)}
     for key, g in groups:
-        ids_by_part[int(g["part"])].add(key)
+        part = int(g["part"])
+        ids_by_part[part].add(key)
+        test_id = source_test_id(g)
+        if test_id:
+            test_ids_by_part[part].setdefault(test_id, set()).add(key)
     reads = writes = 0
     version_bumped = content_version_bumped
     for part in range(1, 8):
         idx = firestore_read(f"meta/partIndex_{part}", auth) or {}
         reads += 1
         ids = set(idx.get("groupIds") or [])
-        before = set(ids)
+        by_test: dict[str, set[str]] = {
+            str(t): set(v or [])
+            for t, v in (idx.get("byTest") or {}).items()
+            if v
+        }
+        before_ids = set(ids)
+        before_by_test = {t: set(v) for t, v in by_test.items()}
         if publish:
             ids.update(ids_by_part[part])
+            for test_id, test_ids in test_ids_by_part[part].items():
+                by_test.setdefault(test_id, set()).update(test_ids)
         else:
             ids.difference_update(ids_by_part[part])
+            for test_id, test_ids in test_ids_by_part[part].items():
+                if test_id in by_test:
+                    by_test[test_id].difference_update(test_ids)
         ids.difference_update(remove_ids)
-        if ids == before:
+        if remove_ids:
+            for test_id in list(by_test):
+                by_test[test_id].difference_update(remove_ids)
+        by_test = {t: v & ids for t, v in by_test.items() if (v & ids)}
+        if ids == before_ids and by_test == before_by_test:
             continue
         firestore_patch(f"meta/partIndex_{part}", {
             "groupIds": sorted(ids),
+            "byTest": {t: sorted(v) for t, v in sorted(by_test.items())},
             "count": len(ids),
         }, auth)
         writes += 1

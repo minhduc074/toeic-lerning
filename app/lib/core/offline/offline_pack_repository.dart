@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../firebase/group_repository.dart';
 import '../models/exam.dart';
+import '../models/part_index.dart';
 import '../models/question_group.dart';
 import 'offline_pack.dart';
 import 'offline_pack_store.dart';
@@ -26,8 +27,7 @@ class GroupRepositoryOfflineSource implements OfflinePackSource {
   final GroupRepository _repository;
 
   @override
-  Future<int?> currentContentVersion() =>
-      _repository.serverContentVersion();
+  Future<int?> currentContentVersion() => _repository.serverContentVersion();
 
   @override
   Future<List<QuestionGroup>> examGroups(String testId, ExamSection section) =>
@@ -111,6 +111,24 @@ class OfflinePackRepository {
       for (final group in pack.groups)
         if (group.part == part) group.id,
   ];
+
+  List<String> scopedGroupIdsForPart(int part, Set<String> testIds) {
+    if (testIds.isEmpty) return groupIdsForPart(part);
+    return [
+      for (final pack in _packs.values)
+        for (final group in pack.groups)
+          if (group.part == part &&
+              group.source?.kind == SourceKind.test &&
+              testIds.contains(group.source?.testId?.trim()))
+            group.id,
+    ]..sort();
+  }
+
+  PartIndex partIndexForPart(int part) => PartIndex.fromGroups([
+    for (final pack in _packs.values)
+      for (final group in pack.groups)
+        if (group.part == part) group,
+  ]);
 
   List<QuestionGroup> groupsByIds(List<String> ids) {
     final byId = <String, QuestionGroup>{

@@ -30,6 +30,11 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
   reading 75', có bảng câu hỏi để nhảy; listening không quay lại và cảnh báo nếu
   bỏ trống. Kết quả lưu 1 session nhiều part (`parts`, `section`, `testId`,
   `partResults`) nhưng stats/progress tách theo từng part.
+- Random theo phạm vi đề (2026-12-23): setup phiên Part (Luyện tập + Thi thử) có mục
+  `Phạm vi đề` — chọn "Tất cả đề" hoặc nhiều đề (vd Part 5 của H201 + H202). Metadata
+  `meta/partIndex_{part}.byTest` map testId → groupIds (CLI `sync-partindex`/`import-test2`
+  cập nhật; client fallback query exam groups nếu thiếu, offline lọc gói đã tải).
+  `pickGroupIds` chạy trên pool đã lọc; có phạm vi thì không reset cycle `seenGroupIds`.
 - Offline (M13, 2026-12-22): Home → icon `download_for_offline` → `Đề tải về`
   (`/offline`) tải gói theo section (Listening/Reading) hoặc "Tải cả đề". Android
   lưu file trong app-private storage (`offline_packs/<testId>_<section>/`); Web lưu

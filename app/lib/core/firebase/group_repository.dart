@@ -3,6 +3,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/exam.dart';
+import '../models/part_index.dart';
 import '../models/question_group.dart';
 import 'content_cache.dart';
 
@@ -18,27 +19,24 @@ class GroupRepository {
 
   Future<void> dispose() => _contentCache.dispose();
 
-  /// Published group ids for a part from `meta/partIndex_<part>`.
+  /// Published group index for a part from `meta/partIndex_<part>`.
   ///
   /// This is the cheap practice-start path (DESIGN §16): one metadata read
   /// instead of scanning every published group in the part. Legacy databases
   /// which predate the index fall back to the old scan once.
-  Future<List<String>> publishedGroupIds(int part) async {
+  Future<PartIndex> publishedPartIndex(int part) async {
     final snap = await _contentCache.getDocument(
       _db.collection('meta').doc('partIndex_$part'),
-      cacheKey: 'meta/partIndex_$part',
+      cacheKey: 'meta/partIndex_$part:v2',
     );
-    if (snap.exists) {
-      final raw = snap.data()?['groupIds'];
-      return [
-        if (raw is List)
-          for (final id in raw)
-            if (id is String) id,
-      ];
-    }
+    if (snap.exists) return PartIndex.fromMeta(snap.data() ?? const {});
     final groups = await publishedGroups(part);
-    return [for (final g in groups) g.id];
+    return PartIndex.fromGroups(groups);
   }
+
+  /// Published group ids for a part from `meta/partIndex_<part>`.
+  Future<List<String>> publishedGroupIds(int part) async =>
+      (await publishedPartIndex(part)).groupIds;
 
   /// All published groups for a part, ordered by id (deterministic).
   ///

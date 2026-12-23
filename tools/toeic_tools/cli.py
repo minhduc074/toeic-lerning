@@ -446,7 +446,7 @@ def sync_partindex_cmd() -> None:
     """Rebuild meta/partIndex_1..7 from all published questionGroups."""
     import json as j
     import urllib.request
-    from .merge_import import bump_content_version, fs_base, fs_value
+    from .merge_import import bump_content_version, firestore_read, fs_base, fs_value
     from .gauth import FirebaseCliAuth
     auth = FirebaseCliAuth()
     docs = []
@@ -460,25 +460,45 @@ def sync_partindex_cmd() -> None:
         if not token:
             break
     parts: dict[int, list[str]] = {p: [] for p in range(1, 8)}
+    by_test: dict[int, dict[str, list[str]]] = {p: {} for p in range(1, 8)}
     for d in docs:
         f = d.get("fields", {})
         if f.get("status", {}).get("stringValue") != "published":
             continue
         part = int(f.get("part", {}).get("integerValue", 0))
-        if part in parts:
-            parts[part].append(d["name"].split("/")[-1])
+        if part not in parts:
+            continue
+        gid = d["name"].split("/")[-1]
+        parts[part].append(gid)
+        source = f.get("source", {}).get("mapValue", {}).get("fields", {})
+        if source.get("kind", {}).get("stringValue") == "test":
+            test_id = str(source.get("testId", {}).get("stringValue") or "").strip()
+            if test_id:
+                by_test[part].setdefault(test_id, []).append(gid)
+    content_changed = False
     for part, ids in sorted(parts.items()):
         ids.sort()
+        test_map = {t: sorted(v) for t, v in sorted(by_test[part].items())}
+        existing = firestore_read(f"meta/partIndex_{part}", auth) or {}
+        old_ids = list(existing.get("groupIds") or [])
+        old_by_test = existing.get("byTest") or {}
+        if old_ids == ids and old_by_test == test_map:
+            console.print(f"partIndex_{part}: unchanged ({len(ids)} groups, {len(test_map)} tests)")
+            continue
+        if old_ids != ids:
+            content_changed = True
         body = j.dumps({"fields": {
             "groupIds": fs_value(ids),
+            "byTest": fs_value(test_map),
             "count": fs_value(len(ids)),
         }}).encode()
         req = urllib.request.Request(f"{fs_base()}/meta/partIndex_{part}", data=body, method="PATCH",
                                      headers={"Authorization": f"Bearer {auth.access_token()}",
                                               "Content-Type": "application/json"})
         urllib.request.urlopen(req).read()
-        console.print(f"partIndex_{part}: {len(ids)} groups")
-    bump_content_version(auth)
+        console.print(f"partIndex_{part}: {len(ids)} groups, {len(test_map)} tests")
+    if content_changed:
+        bump_content_version(auth)
 
 
 @app.command("neutralize-test-ids")
