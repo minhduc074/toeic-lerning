@@ -773,10 +773,11 @@ class SessionController extends Notifier<PracticeState?> {
               rid: s.roundId!,
               me: (
                 uid: uid,
-                name:
-                    profile?.displayName ??
-                    user?.displayName ??
-                    user?.email?.split('@').first,
+                name: resolveGroupProfileName(
+                  profileName: profile?.displayName,
+                  authName: user?.displayName,
+                  email: user?.email,
+                ),
                 photoUrl: profile?.photoUrl ?? user?.photoURL,
               ),
               audioMode: s.groupAudioRole ?? AudioRole.own,

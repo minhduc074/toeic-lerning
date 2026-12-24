@@ -124,6 +124,41 @@ void main() {
       expect(group.isFull, isFalse);
     });
 
+    test('blank stored names fall back to a member label', () {
+      final group = StudyGroup.fromJson({
+        'id': 'g1',
+        'name': 'Nhóm sáng',
+        'ownerUid': 'owner',
+        'code': '123456',
+        'memberUids': ['owner', 'blank', 'space'],
+        'members': {
+          'owner': {'name': 'Owner'},
+          'blank': {'name': ''},
+          'space': {'name': '   '},
+        },
+      });
+      expect(group.memberName('blank'), 'Thành viên');
+      expect(group.memberName('space'), 'Thành viên');
+      expect(group.memberName('owner'), 'Owner');
+      expect(groupMemberName(null), 'Thành viên');
+    });
+
+    test('profile name skips blank candidates', () {
+      expect(
+        resolveGroupProfileName(
+          profileName: '',
+          authName: '  ',
+          email: 'duc@example.com',
+        ),
+        'duc',
+      );
+      expect(
+        resolveGroupProfileName(profileName: 'Duc', authName: ''),
+        'Duc',
+      );
+      expect(resolveGroupProfileName(email: '@example.com'), 'Thành viên');
+    });
+
     test('round parses section/status and labels the range', () {
       final round = GroupRound.fromJson({
         'id': 'r1',

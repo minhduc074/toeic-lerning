@@ -367,11 +367,14 @@ class _RoundBody extends ConsumerWidget {
                       ListTile(
                         leading: CircleAvatar(
                           child: Text(
-                            (person.name?.characters.firstOrNull ?? '?')
+                            (groupMemberName(person.name)
+                                        .characters
+                                        .firstOrNull ??
+                                    '?')
                                 .toUpperCase(),
                           ),
                         ),
-                        title: Text(person.name ?? 'Thành viên'),
+                        title: Text(groupMemberName(person.name)),
                         subtitle: Text(_participantStatus(person)),
                         trailing: showResults && person.scoreVisible
                             ? Text('${person.correct}/${person.total}')
@@ -639,10 +642,11 @@ GroupProfile _profile(WidgetRef ref, User user) {
   final profile = ref.read(appUserProvider).value;
   return (
     uid: user.uid,
-    name:
-        profile?.displayName ??
-        user.displayName ??
-        user.email?.split('@').first,
+    name: resolveGroupProfileName(
+      profileName: profile?.displayName,
+      authName: user.displayName,
+      email: user.email,
+    ),
     photoUrl: profile?.photoUrl ?? user.photoURL,
   );
 }

@@ -53,6 +53,26 @@ const partQuestionRanges = <int, (int, int)>{
   7: (147, 200),
 };
 
+/// Stored names can be blank (accounts without a profile name), so the UI
+/// always needs a non-empty label.
+String groupMemberName(String? name) {
+  final trimmed = name?.trim();
+  return trimmed == null || trimmed.isEmpty ? 'Thành viên' : trimmed;
+}
+
+/// Picks the first non-empty name from profile, auth account and email.
+String resolveGroupProfileName({
+  String? profileName,
+  String? authName,
+  String? email,
+}) {
+  for (final candidate in [profileName, authName, email?.split('@').first]) {
+    final trimmed = candidate?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) return trimmed;
+  }
+  return 'Thành viên';
+}
+
 @Freezed(fromJson: true, toJson: true)
 abstract class GroupMember with _$GroupMember {
   const factory GroupMember({
@@ -88,7 +108,7 @@ abstract class StudyGroup with _$StudyGroup {
   bool isMember(String? uid) => uid != null && memberUids.contains(uid);
   bool get isFull => memberUids.length >= maxGroupMembers;
 
-  String memberName(String uid) => members[uid]?.name ?? 'Thành viên';
+  String memberName(String uid) => groupMemberName(members[uid]?.name);
 
   /// Owner first, then members in join order.
   List<String> get orderedMemberUids {

@@ -172,10 +172,11 @@ class GroupDetailScreen extends ConsumerWidget {
                               child: group.members[memberUid]?.photoUrl == null
                                   ? Text(
                                       group
-                                          .memberName(memberUid)
-                                          .characters
-                                          .first
-                                          .toUpperCase(),
+                                              .memberName(memberUid)
+                                              .characters
+                                              .firstOrNull
+                                              ?.toUpperCase() ??
+                                          '?',
                                     )
                                   : null,
                             ),
@@ -503,10 +504,11 @@ Future<void> _createGroup(
         .createGroup(
           me: (
             uid: user.uid,
-            name:
-                profile?.displayName ??
-                user.displayName ??
-                user.email?.split('@').first,
+            name: resolveGroupProfileName(
+              profileName: profile?.displayName,
+              authName: user.displayName,
+              email: user.email,
+            ),
             photoUrl: profile?.photoUrl ?? user.photoURL,
           ),
           name: name,
@@ -580,10 +582,11 @@ Future<void> _joinGroup(BuildContext context, WidgetRef ref, User user) async {
       info: info,
       me: (
         uid: user.uid,
-        name:
-            profile?.displayName ??
-            user.displayName ??
-            user.email?.split('@').first,
+        name: resolveGroupProfileName(
+          profileName: profile?.displayName,
+          authName: user.displayName,
+          email: user.email,
+        ),
         photoUrl: profile?.photoUrl ?? user.photoURL,
       ),
     );

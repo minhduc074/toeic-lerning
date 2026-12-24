@@ -139,10 +139,11 @@ class _JoinGroupByCodeScreenState extends ConsumerState<JoinGroupByCodeScreen> {
             info: info,
             me: (
               uid: user.uid,
-              name:
-                  profile?.displayName ??
-                  user.displayName ??
-                  user.email?.split('@').first,
+              name: resolveGroupProfileName(
+                profileName: profile?.displayName,
+                authName: user.displayName,
+                email: user.email,
+              ),
               photoUrl: profile?.photoUrl ?? user.photoURL,
             ),
           );
