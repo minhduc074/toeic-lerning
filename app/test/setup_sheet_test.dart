@@ -53,13 +53,13 @@ void main() {
     await t.tap(find.text('H2-01'));
     await t.tap(find.text('H2-02'));
     await t.pump();
-    expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsOneWidget);
+    expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsNothing);
     expect(await ScopeStore.load(5), {'H201', 'H202'});
 
     await t.ensureVisible(find.text('Thi thử'));
     await t.tap(find.text('Thi thử'));
     await t.pump();
-    expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsOneWidget);
+    expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsNothing);
 
     await t.ensureVisible(find.text('Tất cả đề').last);
     await t.tap(find.text('Tất cả đề').last);
@@ -74,7 +74,7 @@ void main() {
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
 
-    expect(find.text('Chỉ rút câu từ: H2-01.'), findsOneWidget);
+    expect(find.text('Chỉ rút câu từ: H2-01.'), findsNothing);
   });
 
   testWidgets('stale saved scope is ignored when the test is unavailable', (
@@ -87,16 +87,17 @@ void main() {
 
     expect(find.text('Rút câu từ tất cả đề có Part 5.'), findsOneWidget);
   });
-  testWidgets('initial practice-tab scope is shown in full in the sheet', (
-    t,
-  ) async {
-    await t.pumpWidget(sheetApp(initialScope: {'H201', 'H202'}));
-    await t.tap(find.text('open'));
-    await t.pumpAndSettle();
+  testWidgets(
+    'initial practice-tab scope is summarized without listing exams',
+    (t) async {
+      await t.pumpWidget(sheetApp(initialScope: {'H201', 'H202'}));
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
 
-    expect(find.text('H2-01, H2-02'), findsWidgets);
-    expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsOneWidget);
-  });
+      expect(find.text('H2-01, H2-02'), findsWidgets);
+      expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsNothing);
+    },
+  );
 
   testWidgets('wide layouts present setup as a centered dialog', (t) async {
     t.view.physicalSize = const Size(1200, 800);

@@ -340,13 +340,13 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
                     Text(sourceHelp, style: tt.bodySmall),
                     const SizedBox(height: 18),
                     FieldLabel(label: 'Phạm vi đề', hint: scopeSummary),
-                    const SizedBox(height: 4),
-                    Text(
-                      scoped
-                          ? 'Chỉ rút câu từ: $scopeLabel.'
-                          : 'Rút câu từ tất cả đề có Part ${widget.part}.',
-                      style: tt.bodySmall,
-                    ),
+                    if (!scoped) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Rút câu từ tất cả đề có Part ${widget.part}.',
+                        style: tt.bodySmall,
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     tests.when(
                       loading: () =>
