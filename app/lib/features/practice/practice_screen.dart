@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +16,7 @@ import '../../core/offline/offline_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/app_buttons.dart';
 import '../../core/ui/app_icons.dart';
+import '../../core/ui/swipe_navigation_surface.dart';
 import 'audio_player_widget.dart';
 import 'group_view.dart';
 import 'landscape_mode.dart';
@@ -34,6 +35,8 @@ class PracticeScreen extends ConsumerStatefulWidget {
 }
 
 class _PracticeScreenState extends ConsumerState<PracticeScreen> {
+  final ValueNotifier<int> _tabIndex = ValueNotifier(0);
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +47,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
 
   @override
   void dispose() {
+    _tabIndex.dispose();
     unawaited(applyLandscapeOrientation(false));
     super.dispose();
   }
@@ -67,6 +71,9 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
   Widget build(BuildContext context) {
     ref.listen<bool>(landscapeModeProvider, (_, enabled) {
       _applyLandscape(enabled);
+    });
+    ref.listen(sessionControllerProvider.select((s) => s?.sessionId), (_, id) {
+      if (id != null) _tabIndex.value = 0;
     });
     final s = ref.watch(sessionControllerProvider);
     final review = widget.review;
@@ -138,6 +145,22 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
     final showLandscapeToggle =
         (part == 3 || part == 4 || part == 7) &&
         !(isWeb && MediaQuery.sizeOf(context).width >= 840);
+    final canSwipeBack = review
+        ? s.groupIndex > 0
+        : _canGoBack(s, group, review);
+    final canSwipeForward = !s.isLastGroup && (review || canAdvance(s, group));
+    final swipePrevious = canSwipeBack
+        ? () {
+            HapticFeedback.selectionClick();
+            _goPreviousGroup(context, ref, s, group, review);
+          }
+        : null;
+    final swipeNext = canSwipeForward
+        ? () {
+            HapticFeedback.selectionClick();
+            _goNextGroup(context, ref, s, group, review);
+          }
+        : null;
 
     return _Shortcuts(
       group: group,
@@ -288,23 +311,32 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                 ),
               ),
             Expanded(
-              child: GroupView(
-                key: ValueKey('${group.id}-$review'),
-                group: group,
-                review: review,
-                audioLeading: null,
-                audioTrailing: null,
-                onAudioCompleted:
-                    !review &&
-                        s.groupAudioRole == AudioRole.host &&
-                        s.groupAutoAdvance
-                    ? () => _scheduleGroupAdvance(ref, s.groupIndex)
-                    : null,
+              child: SwipeNavigationSurface(
+                onSwipePrevious: swipePrevious,
+                onSwipeNext: swipeNext,
+                child: GroupView(
+                  key: ValueKey('${group.id}-$review'),
+                  group: group,
+                  review: review,
+                  audioLeading: null,
+                  audioTrailing: null,
+                  tabIndex: _tabIndex,
+                  onAudioCompleted:
+                      !review &&
+                          s.groupAudioRole == AudioRole.host &&
+                          s.groupAutoAdvance
+                      ? () => _scheduleGroupAdvance(ref, s.groupIndex)
+                      : null,
+                ),
               ),
             ),
           ],
         ),
-        bottomNavigationBar: _NavBar(group: group, review: review),
+        bottomNavigationBar: SwipeNavigationSurface(
+          onSwipePrevious: swipePrevious,
+          onSwipeNext: swipeNext,
+          child: _NavBar(group: group, review: review),
+        ),
       ),
     );
   }
@@ -474,15 +506,9 @@ class _Shortcuts extends ConsumerWidget {
           case PracticeKeyAction.seekForward:
             audio!.seekBy(const Duration(seconds: 5));
           case PracticeKeyAction.previousGroup:
-            if (review || _canGoBack(s, group, review)) {
-              ctrl.goTo(s.groupIndex - 1);
-            }
+            _goPreviousGroup(context, ref, s, group, review);
           case PracticeKeyAction.nextGroup:
-            if (review) {
-              if (!s.isLastGroup) ctrl.goTo(s.groupIndex + 1);
-            } else if (!s.isLastGroup && canAdvance(s, group)) {
-              unawaited(onNext(context, ref, s));
-            }
+            _goNextGroup(context, ref, s, group, review);
           case PracticeKeyAction.primaryNext:
             if (review) {
               if (!s.isLastGroup) ctrl.goTo(s.groupIndex + 1);
@@ -520,6 +546,34 @@ class _Shortcuts extends ConsumerWidget {
 /// skip (unanswered counts as wrong).
 bool canAdvance(PracticeState s, QuestionGroup group) =>
     s.isTest || s.groupAnswered(group);
+
+void _goPreviousGroup(
+  BuildContext context,
+  WidgetRef ref,
+  PracticeState s,
+  QuestionGroup group,
+  bool review,
+) {
+  if (!review && !_canGoBack(s, group, review)) return;
+  if (s.groupIndex <= 0) return;
+  ref.read(sessionControllerProvider.notifier).goTo(s.groupIndex - 1);
+}
+
+void _goNextGroup(
+  BuildContext context,
+  WidgetRef ref,
+  PracticeState s,
+  QuestionGroup group,
+  bool review,
+) {
+  if (s.isLastGroup) return;
+  if (review) {
+    ref.read(sessionControllerProvider.notifier).goTo(s.groupIndex + 1);
+    return;
+  }
+  if (!canAdvance(s, group)) return;
+  unawaited(onNext(context, ref, s));
+}
 
 void _scheduleGroupAdvance(WidgetRef ref, int groupIndex) {
   Future<void>.delayed(const Duration(milliseconds: 1500), () {

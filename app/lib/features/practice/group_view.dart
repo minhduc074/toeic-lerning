@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
@@ -35,6 +35,7 @@ class GroupView extends ConsumerStatefulWidget {
     this.onAudioCompleted,
     this.audioLeading,
     this.audioTrailing,
+    this.tabIndex,
   });
 
   final QuestionGroup group;
@@ -46,6 +47,9 @@ class GroupView extends ConsumerStatefulWidget {
   /// Optional controls flanking the compact audio bar (previous / next).
   final Widget? audioLeading;
   final Widget? audioTrailing;
+
+  /// Shared material/question tab index across question groups.
+  final ValueNotifier<int>? tabIndex;
 
   @override
   ConsumerState<GroupView> createState() => _GroupViewState();
@@ -76,6 +80,13 @@ class _GroupViewState extends ConsumerState<GroupView> {
     final isWeb = ref.watch(webLayoutProvider);
     final landscapeMode = ref.watch(landscapeModeProvider);
     final revealAll = review || (!s.isTest && s.groupAnswered(group));
+    final answered = group.questions
+        .where((q) => s.answerOf(group.id, q.no) != null)
+        .length;
+    final initialTab = widget.tabIndex?.value ?? 0;
+    void onTabChanged(int index) {
+      widget.tabIndex?.value = index;
+    }
 
     final questions = [
       for (final q in group.questions) ...[
@@ -137,6 +148,9 @@ class _GroupViewState extends ConsumerState<GroupView> {
               questions: questions,
               isWeb: isWeb,
               landscapeMode: landscapeMode,
+              answered: answered,
+              initialTab: initialTab,
+              onTabChanged: onTabChanged,
             ),
           ),
         ],
@@ -169,6 +183,9 @@ class _GroupViewState extends ConsumerState<GroupView> {
               questions: questions,
               isWeb: isWeb,
               landscapeMode: landscapeMode,
+              answered: answered,
+              initialTab: initialTab,
+              onTabChanged: onTabChanged,
             ),
           ),
         ],
@@ -230,39 +247,19 @@ class _GroupViewState extends ConsumerState<GroupView> {
         }
         // Mobile P7 without images: "Đoạn văn | Câu hỏi" tabs (long text).
         if (group.part == 7) {
-          final answered = group.questions
-              .where((q) => s.answerOf(group.id, q.no) != null)
-              .length;
-          return DefaultTabController(
-            length: 2,
-            child: Column(
-              children: [
-                TabBar(
-                  tabs: [
-                    Tab(
-                      text: group.passages.length > 1
-                          ? 'Đoạn văn (${group.passages.length})'
-                          : 'Đoạn văn',
-                    ),
-                    Tab(text: 'Câu hỏi ($answered/${group.questions.length})'),
-                  ],
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      ListView(
-                        padding: const EdgeInsets.all(6),
-                        children: left,
-                      ),
-                      ListView(
-                        padding: const EdgeInsets.all(6),
-                        children: questions,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          return _MaterialQuestionTabs(
+            materialLabel: group.passages.length > 1
+                ? 'Đoạn văn (${group.passages.length})'
+                : 'Đoạn văn',
+            material: ListView(
+              padding: const EdgeInsets.all(6),
+              children: left,
             ),
+            questions: questions,
+            answered: answered,
+            total: group.questions.length,
+            initialIndex: initialTab,
+            onChanged: onTabChanged,
           );
         }
         return ListView(
@@ -384,6 +381,9 @@ class _ListeningContent extends StatelessWidget {
     required this.questions,
     required this.isWeb,
     required this.landscapeMode,
+    required this.answered,
+    required this.initialTab,
+    required this.onTabChanged,
   });
 
   final QuestionGroup group;
@@ -391,6 +391,9 @@ class _ListeningContent extends StatelessWidget {
   final List<Widget> questions;
   final bool isWeb;
   final bool landscapeMode;
+  final int answered;
+  final int initialTab;
+  final ValueChanged<int> onTabChanged;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -412,12 +415,109 @@ class _ListeningContent extends StatelessWidget {
           rightFlex: 12,
         );
       }
+      final materialTabs =
+          group.imagePaths.isNotEmpty &&
+          (group.part == 3 || group.part == 4) &&
+          constraints.maxHeight > constraints.maxWidth;
+      if (materialTabs) {
+        return _MaterialQuestionTabs(
+          materialLabel: 'Tư liệu',
+          material: ListView(
+            padding: const EdgeInsets.all(6),
+            children: images,
+          ),
+          questions: questions,
+          answered: answered,
+          total: group.questions.length,
+          initialIndex: initialTab,
+          onChanged: onTabChanged,
+        );
+      }
       return _Constrained(
         child: group.imagePaths.isNotEmpty
             ? _ImageOnTop(imagePaths: group.imagePaths, questions: questions)
             : ListView(padding: const EdgeInsets.all(6), children: questions),
       );
     },
+  );
+}
+
+class _MaterialQuestionTabs extends StatefulWidget {
+  const _MaterialQuestionTabs({
+    required this.materialLabel,
+    required this.material,
+    required this.questions,
+    required this.answered,
+    required this.total,
+    required this.initialIndex,
+    required this.onChanged,
+  });
+
+  final String materialLabel;
+  final Widget material;
+  final List<Widget> questions;
+  final int answered;
+  final int total;
+  final int initialIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_MaterialQuestionTabs> createState() => _MaterialQuestionTabsState();
+}
+
+class _MaterialQuestionTabsState extends State<_MaterialQuestionTabs>
+    with SingleTickerProviderStateMixin {
+  late final TabController _controller;
+  late int _lastIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastIndex = widget.initialIndex.clamp(0, 1);
+    _controller = TabController(
+      length: 2,
+      vsync: this,
+      initialIndex: _lastIndex,
+    )..addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    if (_controller.index == _lastIndex) return;
+    _lastIndex = _controller.index;
+    widget.onChanged(_lastIndex);
+  }
+
+  @override
+  void dispose() {
+    _controller
+      ..removeListener(_onTabChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      TabBar(
+        controller: _controller,
+        tabs: [
+          Tab(text: widget.materialLabel),
+          Tab(text: 'Câu hỏi (${widget.answered}/${widget.total})'),
+        ],
+      ),
+      Expanded(
+        child: TabBarView(
+          controller: _controller,
+          children: [
+            widget.material,
+            ListView(
+              padding: const EdgeInsets.all(6),
+              children: widget.questions,
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -961,7 +1061,9 @@ class QuestionTile extends ConsumerWidget {
     final letters = optionLetters(group, question);
     final textOf = {for (final o in question.options) o.key: o.text};
     final listeningHiddenText = group.part <= 2 && !revealed;
-    final prompt = question.prompt.isNotEmpty
+    final prompt = listeningHiddenText
+        ? 'Nghe và chọn đáp án đúng'
+        : question.prompt.isNotEmpty
         ? question.prompt
         : group.part <= 2
         ? 'Nghe và chọn đáp án đúng'

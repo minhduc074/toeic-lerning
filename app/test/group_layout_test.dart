@@ -70,6 +70,24 @@ QuestionGroup p1Group() => QuestionGroup(
   ],
 );
 
+QuestionGroup p2LeakyGroup() => QuestionGroup(
+  id: 'b2t07-p2-q022',
+  part: 2,
+  audioPath: 'audio/b2t07/p2/q022.mp3',
+  questions: [
+    Question(
+      no: 22,
+      prompt: 'Aren’t suitcases supposed to be stored overhead?',
+      options: opts([
+        'Under the seats',
+        'My luggage',
+        'Still open',
+      ]).take(3).toList(),
+      answer: 'A',
+    ),
+  ],
+);
+
 class _Fake extends SessionController {
   _Fake(this.initial);
   final PracticeState initial;
@@ -111,6 +129,16 @@ Widget app(
   child: MaterialApp(
     theme: AppTheme.light(),
     home: Scaffold(body: GroupView(group: g)),
+  ),
+);
+
+Widget questionTileApp(QuestionGroup g, {bool review = false}) => ProviderScope(
+  overrides: [sessionControllerProvider.overrideWith(() => _Fake(stateFor(g)))],
+  child: MaterialApp(
+    theme: AppTheme.light(),
+    home: Scaffold(
+      body: QuestionTile(group: g, question: g.questions.first, review: review),
+    ),
   ),
 );
 
@@ -203,9 +231,52 @@ void main() {
     expect(find.byType(VerticalDivider), findsNothing);
   });
 
+  testWidgets('P3/P4 mobile portrait uses material and question tabs', (
+    t,
+  ) async {
+    for (final part in [3, 4]) {
+      await pumpAt(t, listeningGroup(part), const Size(400, 800), web: false);
+      expect(find.byType(TabBar), findsOneWidget);
+      expect(find.text('Tư liệu'), findsOneWidget);
+      expect(find.text('Câu hỏi (0/2)'), findsOneWidget);
+      expect(find.byType(VerticalDivider), findsNothing);
+    }
+  });
+
+  testWidgets('P3/P4 wide web split keeps both panes without tabs', (t) async {
+    for (final part in [3, 4]) {
+      await pumpAt(t, listeningGroup(part), const Size(1000, 700), web: true);
+      expect(find.byType(TabBar), findsNothing);
+      expect(find.byType(VerticalDivider), findsOneWidget);
+    }
+  });
+
   testWidgets('P1 on wide web splits image beside questions', (t) async {
     await pumpAt(t, p1Group(), const Size(1000, 700), web: true);
     expect(find.byType(VerticalDivider), findsOneWidget);
+  });
+
+  testWidgets('P2 prompt stays hidden before answering even if data leaks it', (
+    t,
+  ) async {
+    final g = p2LeakyGroup();
+    await t.pumpWidget(questionTileApp(g));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Aren’t suitcases supposed to be stored overhead?'),
+      findsNothing,
+    );
+    expect(find.text('Nghe và chọn đáp án đúng'), findsOneWidget);
+  });
+
+  testWidgets('P2 prompt is visible again in review', (t) async {
+    final g = p2LeakyGroup();
+    await t.pumpWidget(questionTileApp(g, review: true));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Aren’t suitcases supposed to be stored overhead?'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('P7 on wide screen still splits passage and questions', (

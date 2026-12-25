@@ -105,6 +105,34 @@ void main() {
     expect(controller.offset, greaterThan(0));
   });
 
+  testWidgets('horizontal slider wins over parent swipe', (t) async {
+    t.view.physicalSize = const Size(400, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    var next = 0;
+    var value = 0.5;
+    await t.pumpWidget(
+      swipeApp(
+        onNext: () => next++,
+        child: StatefulBuilder(
+          builder: (context, setState) => Center(
+            child: Slider(
+              value: value,
+              onChanged: (v) => setState(() => value = v),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    await t.drag(find.byType(Slider), const Offset(-100, 0));
+    await t.pumpAndSettle();
+    expect(next, 0);
+    expect(value, lessThan(0.5));
+  });
+
   testWidgets('mobile shell swipe changes main tabs without wrap', (t) async {
     t.view.physicalSize = const Size(390, 800);
     t.view.devicePixelRatio = 1;
