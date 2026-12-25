@@ -437,7 +437,7 @@ Mobile: tab "Đoạn văn | Câu hỏi" hoặc bottom sheet kéo được.
 - **Thống kê**: % đúng theo part, theo thời gian, theo tag; lịch sử phiên.
 - **Câu sai**: danh sách theo part → luyện lại (`source = wrong`).
 - **Báo lỗi**: nút ⚑ → tạo `reports`.
-- **Phím tắt (web desktop)**: `1–4`/`A–D` chọn, `Space` play/pause, `←/→` tua 5 s, `Enter` tiếp, `F` đánh dấu, `T` mở transcript và `E` mở giải thích khi đã unlock.
+- **Phím tắt (web desktop, hiện tại)**: `1–4`/`A–D` chọn, `Space` play/pause, `←/→` tua 5 s, `Enter` tiếp. `F` đánh dấu, `T` mở transcript và `E` mở giải thích là ý tưởng trong tài liệu nhưng **chưa implement**. M14 đề xuất keymap mới cho web màn hình rộng (1–4 chọn, WASD/mũi tên điều hướng câu và tab tài liệu/câu hỏi, Ctrl+mũi tên tua) — xem `plan.md`; chưa đổi behavior hiện tại.
 - **Xoay ngang (mobile Android + web)**: công tắc trong AppBar Practice/Review (chỉ P3/P4/P7, ẩn trên web desktop ≥ 840 px) — bật thì lock landscape (Android: `SystemChrome`; web: `screen.orientation.lock` nếu trình duyệt hỗ trợ, không thì gợi ý xoay máy), P3/P4/P7 dùng 2 cột như web; lưu theo thiết bị, rời màn thì reset orientation (§19).
 - **Mobile compact**: AppBar 36 dp, tiêu đề nhỏ; part có audio gộp player thành 1 dòng mỏng (slider mảnh, thời gian inline) với nút **Trước** bên trái và **Tiếp theo** bên phải; bỏ bottom nav cho part có audio để câu hỏi/đáp án chiếm tối đa diện tích (P3/P4 landscape split ảnh 40% | câu hỏi 60%; P7/reading bottom bar gọn).
 - **Audio**: tốc độ 0.75–1.25x (Practice); Test thì khoá. Android cache bằng `LockCachingAudioSource`; Web dựa vào HTTP cache.
@@ -572,6 +572,9 @@ Firebase: 2 project `toeic-dev` / `toeic-prod` (hoặc 1 project nếu muốn g�
 | **M10 Cache & giảm request** | Phase 1 Firestore content version + cache-first đã triển khai; đo baseline/so sánh reads và cache media/kết quả/leaderboard còn lại (§17) | Đo reads 5 kịch bản trên Web + Android; không stale sau khi admin publish | Firestore cache semantics, Storage quota |
 | **M11 Học nhóm** | Nhóm + mã tham gia, bài nhóm theo dải câu, nghe loa trưởng nhóm, kết quả nhóm có ẩn/hiện điểm (§18) | 2 tài khoản làm chung 1 bài trên Web + Android, thấy điểm của nhau khi bật hiện | Firestore rules nhiều bên, realtime listener |
 | **M12 Xoay ngang** | Công tắc xoay ngang trong màn làm bài; P3/P4/P7 dùng bố cục 2 cột như web: ảnh/đoạn văn một bên, câu hỏi + đáp án một bên (§19) | Android + Web mobile: bật → xoay ngang + 2 cột; tắt → như cũ | Orientation lock (Android/web), layout responsive |
+| **M13 Tải đề offline** | Tải section/cả đề về Android/Web, random offline từ gói đã tải, kết quả vào outbox và tự sync khi có mạng (§20) | Airplane mode vẫn mở app, làm đề đã tải và sync lại được trên Web + Android | IndexedDB/encryption, local media cache, offline sync |
+| **Blue Study UI** | Port design-lab Blue Study vào app người học: shell 5 tab, auth/setup/practice/result, dark mode, floating dock/sidebar | Đã release trong v1.8.x; admin giữ theme cũ | Responsive layout, motion tokens, theme isolation |
+| **M14 Điều hướng nâng cao** | Keyboard navigation cho web màn hình rộng, swipe mobile portrait, continuous listening exam audio | **Chưa implement** — plan chi tiết và quyết định mở ở `plan.md` | Gesture conflict, keyboard focus, audio playlist/session state |
 
 M2–M3 (Python) độc lập với M1 (Flutter) → có thể làm song song.
 
