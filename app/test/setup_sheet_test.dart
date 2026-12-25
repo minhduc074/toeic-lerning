@@ -4,10 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:toeic_app/core/firebase/providers.dart';
 import 'package:toeic_app/core/theme/app_theme.dart';
+import 'package:toeic_app/core/ui/horizontal_scroll_area.dart';
 import 'package:toeic_app/features/practice/scope_store.dart';
 import 'package:toeic_app/features/practice/setup_sheet.dart';
 
-Widget sheetApp() => ProviderScope(
+Widget sheetApp({Set<String>? initialScope}) => ProviderScope(
   overrides: [
     appUserProvider.overrideWith((ref) => Stream.value(null)),
     partScopeTestsProvider.overrideWith(
@@ -20,7 +21,8 @@ Widget sheetApp() => ProviderScope(
       builder: (context) => Scaffold(
         body: Center(
           child: FilledButton(
-            onPressed: () => showSessionSetup(context, 5),
+            onPressed: () =>
+                showSessionSetup(context, 5, initialScope: initialScope),
             child: const Text('open'),
           ),
         ),
@@ -45,6 +47,7 @@ void main() {
     expect(find.text('H2-02'), findsOneWidget);
     expect(find.text('T01'), findsOneWidget);
     expect(find.text('Rút câu từ tất cả đề có Part 5.'), findsOneWidget);
+    expect(find.byType(HorizontalScrollArea), findsOneWidget);
 
     await t.ensureVisible(find.text('H2-01'));
     await t.tap(find.text('H2-01'));
@@ -84,6 +87,17 @@ void main() {
 
     expect(find.text('Rút câu từ tất cả đề có Part 5.'), findsOneWidget);
   });
+  testWidgets('initial practice-tab scope is shown in full in the sheet', (
+    t,
+  ) async {
+    await t.pumpWidget(sheetApp(initialScope: {'H201', 'H202'}));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+
+    expect(find.text('H2-01, H2-02'), findsWidgets);
+    expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsOneWidget);
+  });
+
   testWidgets('wide layouts present setup as a centered dialog', (t) async {
     t.view.physicalSize = const Size(1200, 800);
     t.view.devicePixelRatio = 1;
@@ -96,5 +110,6 @@ void main() {
     expect(find.byType(Dialog), findsOneWidget);
     expect(t.getCenter(find.byType(Dialog)).dx, closeTo(600, 1));
     expect(find.text('Phạm vi đề'), findsOneWidget);
+    expect(find.byType(HorizontalScrollArea), findsOneWidget);
   });
 }

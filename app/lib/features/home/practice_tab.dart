@@ -8,6 +8,7 @@ import '../../core/offline/offline_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/app_card.dart';
 import '../../core/ui/app_icons.dart';
+import '../../core/ui/horizontal_scroll_area.dart';
 import '../../core/ui/part_accent.dart';
 import '../../core/ui/responsive.dart';
 import '../exam/exam_setup.dart';
@@ -45,6 +46,21 @@ class PracticeTab extends ConsumerWidget {
     final appUser = ref.watch(effectiveAppUserProvider).value;
     final scope = ref.watch(practiceTabScopeProvider);
     final totalWrong = appUser?.stats.totalWrong ?? 0;
+    final scopeChips = [
+      ScopeChip(
+        label: 'Tất cả đề',
+        selected: scope.isEmpty,
+        onTap: () =>
+            ref.read(practiceTabScopeProvider.notifier).setScope(const {}),
+      ),
+      for (final test in catalog)
+        ScopeChip(
+          label: examTestShortLabel(test.testId),
+          selected: scope.contains(test.testId),
+          onTap: () =>
+              ref.read(practiceTabScopeProvider.notifier).toggle(test.testId),
+        ),
+    ];
 
     return ContentMaxWidth(
       maxWidth: 1040,
@@ -57,27 +73,12 @@ class PracticeTab extends ConsumerWidget {
                 'Chọn Part để bắt đầu phiên ngẫu nhiên. Có thể giới hạn phạm vi đề ngay tại đây.',
           ),
           const SizedBox(height: 14),
-          SizedBox(
+          HorizontalScrollArea(
             height: 40,
-            child: ListView(
+            builder: (controller) => ListView(
+              controller: controller,
               scrollDirection: Axis.horizontal,
-              children: [
-                ScopeChip(
-                  label: 'Tất cả đề',
-                  selected: scope.isEmpty,
-                  onTap: () => ref
-                      .read(practiceTabScopeProvider.notifier)
-                      .setScope(const {}),
-                ),
-                for (final test in catalog)
-                  ScopeChip(
-                    label: examTestShortLabel(test.testId),
-                    selected: scope.contains(test.testId),
-                    onTap: () => ref
-                        .read(practiceTabScopeProvider.notifier)
-                        .toggle(test.testId),
-                  ),
-              ],
+              children: scopeChips,
             ),
           ),
           const SizedBox(height: 16),
@@ -221,7 +222,13 @@ class PartPracticeCard extends ConsumerWidget {
     return FadeSlideIn(
       delay: Duration(milliseconds: 30 * part.no),
       child: AppCard(
-        onTap: () => showSessionSetup(context, part.no, initialScope: scope),
+        onTap: () => showSessionSetup(
+          context,
+          part.no,
+          initialScope: scope,
+          onScopeChanged: (next) =>
+              ref.read(practiceTabScopeProvider.notifier).setScope(next),
+        ),
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

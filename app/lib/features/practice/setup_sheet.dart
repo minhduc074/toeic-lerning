@@ -9,6 +9,7 @@ import '../../core/offline/offline_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/app_buttons.dart';
 import '../../core/ui/app_icons.dart';
+import '../../core/ui/horizontal_scroll_area.dart';
 import '../../core/ui/part_accent.dart';
 import 'scope_store.dart';
 import 'session_controller.dart';
@@ -18,7 +19,7 @@ final partScopeTestsProvider = FutureProvider.autoDispose
     .family<List<String>, int>((ref, part) async {
       final content = ref.watch(contentRepositoryProvider);
       final index = await content.publishedPartIndex(part);
-      if (index.byTest.isNotEmpty) return index.testIds;
+      if (index.byTest.isNotEmpty) return [...index.testIds]..sort();
       final section = examSectionForPart(part);
       if (section == null) return const [];
       final catalog = await content.examCatalog();
@@ -34,12 +35,14 @@ Future<void> showSessionSetup(
   int part, {
   SessionSource source = SessionSource.fresh,
   Set<String>? initialScope,
+  ValueChanged<Set<String>>? onScopeChanged,
 }) {
   final size = MediaQuery.sizeOf(context);
   final sheet = _SetupSheet(
     part: part,
     initialSource: source,
     initialScope: initialScope,
+    onScopeChanged: onScopeChanged,
   );
   if (size.width >= 900) {
     return showDialog(
@@ -85,11 +88,13 @@ class _SetupSheet extends ConsumerStatefulWidget {
     required this.part,
     required this.initialSource,
     this.initialScope,
+    this.onScopeChanged,
   });
 
   final int part;
   final SessionSource initialSource;
   final Set<String>? initialScope;
+  final ValueChanged<Set<String>>? onScopeChanged;
 
   @override
   ConsumerState<_SetupSheet> createState() => _SetupSheetState();
@@ -125,6 +130,7 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
   void _setScope(Set<String> next) {
     _touched = true;
     setState(() => _testIds = next);
+    widget.onScopeChanged?.call({...next});
     ScopeStore.save(widget.part, next).ignore();
   }
 
@@ -163,8 +169,15 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
         ? _testIds
         : _testIds.where(available.contains).toSet();
     final scoped = selected.isNotEmpty;
-    final scopeLabel = selected.map(examTestShortLabel).join(', ');
-    final scopeSummary = scoped ? scopeLabel : 'Tất cả đề';
+    final orderedSelected = available == null
+        ? (selected.toList()..sort())
+        : available.where(selected.contains).toList();
+    final scopeLabel = orderedSelected.map(examTestShortLabel).join(', ');
+    final scopeSummary = scoped
+        ? scopeLabel.length <= 24
+              ? scopeLabel
+              : '${selected.length} đề đã chọn'
+        : 'Tất cả đề';
 
     final sourceHelp = switch (_source) {
       SessionSource.fresh =>
@@ -341,32 +354,34 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
                       error: (_, _) => const SizedBox.shrink(),
                       data: (ids) {
                         if (ids.isEmpty) return const SizedBox.shrink();
-                        return SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              ScopeChoiceChip(
-                                label: 'Tất cả đề',
-                                selected: !scoped,
-                                onTap: () => _setScope({}),
-                              ),
-                              for (final id in ids)
-                                ScopeChoiceChip(
-                                  label: examTestShortLabel(id),
-                                  tooltip: examTestTitle(id),
-                                  selected: selected.contains(id),
-                                  onTap: () {
-                                    final current = available == null
-                                        ? _testIds
-                                        : _testIds
-                                              .where(available.contains)
-                                              .toSet();
-                                    final next = {...current};
-                                    if (!next.remove(id)) next.add(id);
-                                    _setScope(next);
-                                  },
-                                ),
-                            ],
+                        final chips = [
+                          ScopeChoiceChip(
+                            label: 'Tất cả đề',
+                            selected: !scoped,
+                            onTap: () => _setScope({}),
+                          ),
+                          for (final id in ids)
+                            ScopeChoiceChip(
+                              label: examTestShortLabel(id),
+                              tooltip: examTestTitle(id),
+                              selected: selected.contains(id),
+                              onTap: () {
+                                final current = available == null
+                                    ? _testIds
+                                    : _testIds
+                                          .where(available.contains)
+                                          .toSet();
+                                final next = {...current};
+                                if (!next.remove(id)) next.add(id);
+                                _setScope(next);
+                              },
+                            ),
+                        ];
+                        return HorizontalScrollArea(
+                          builder: (controller) => SingleChildScrollView(
+                            controller: controller,
+                            scrollDirection: Axis.horizontal,
+                            child: Row(children: chips),
                           ),
                         );
                       },

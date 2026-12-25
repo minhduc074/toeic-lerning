@@ -704,7 +704,7 @@ class MainSidebar extends ConsumerWidget {
                   if (!compactHeight) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'TOEIC Practice v1.8.0',
+                      'TOEIC Practice v1.8.1',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
