@@ -13,6 +13,8 @@ import '../../core/models/study_group.dart';
 import '../../core/offline/offline_pack.dart';
 import '../../core/offline/offline_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/app_buttons.dart';
+import '../../core/ui/app_icons.dart';
 import 'audio_player_widget.dart';
 import 'group_view.dart';
 import 'landscape_mode.dart';
@@ -56,10 +58,9 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
     }
   }
 
-  Future<void> _toggleLandscape() =>
-      ref.read(landscapeModeProvider.notifier).setEnabled(
-        !ref.read(landscapeModeProvider),
-      );
+  Future<void> _toggleLandscape() => ref
+      .read(landscapeModeProvider.notifier)
+      .setEnabled(!ref.read(landscapeModeProvider));
 
   @override
   Widget build(BuildContext context) {
@@ -136,49 +137,48 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
     final showLandscapeToggle =
         (part == 3 || part == 4 || part == 7) &&
         !(isWeb && MediaQuery.sizeOf(context).width >= 840);
-    final hasAudioBar =
-        group.hasAudio && s.groupAudioRole != AudioRole.speaker;
-    final showBack = _showBackNav(s, group, review);
-    final canBack = _canGoBack(s, group, review);
-    final primary = _primaryNav(context, ref, s, group, review);
-    final ctrl = ref.read(sessionControllerProvider.notifier);
-
-    Widget? audioLeading;
-    Widget? audioTrailing;
-    if (hasAudioBar) {
-      audioLeading = showBack
-          ? _compactIconButton(
-              icon: Icons.arrow_back,
-              tooltip: 'Trước',
-              onPressed: canBack ? () => ctrl.goTo(s.groupIndex - 1) : null,
-            )
-          : null;
-      audioTrailing = _compactNextButton(primary);
-    }
 
     return _Shortcuts(
       group: group,
       review: review,
       child: Scaffold(
         appBar: AppBar(
-          toolbarHeight: 36,
-          leadingWidth: 34,
+          toolbarHeight: 58,
+          leadingWidth: 42,
           titleSpacing: 0,
           leading: IconButton(
             tooltip: review ? 'Đóng' : 'Thoát',
-            icon: const Icon(Icons.close, size: 18),
+            icon: const Icon(AppIcons.close, size: 20),
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+            constraints: const BoxConstraints.tightFor(width: 38, height: 38),
             visualDensity: VisualDensity.compact,
             onPressed: () =>
                 review ? context.pop() : _confirmQuit(context, ref),
           ),
-          title: Text(
-            '${review ? 'Xem lại · ' : ''}$examPrefix'
-            'P$part · '
-            '${part <= 2 || part == 5 ? 'Câu' : 'Bộ'} ${s.groupIndex + 1}/${s.groups.length}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            overflow: TextOverflow.ellipsis,
+          title: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${review ? 'Xem lại · ' : ''}$examPrefix'
+                'Part $part · '
+                '${part <= 2 || part == 5 ? 'Câu' : 'Bài'} ${s.groupIndex + 1}/${s.groups.length}',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                _practiceSubtitle(part),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: context.tokens.text3,
+                  fontWeight: FontWeight.w500,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
           actions: [
             if (!review &&
@@ -226,7 +226,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
             ),
           ],
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(2),
+            preferredSize: const Size.fromHeight(3),
             child: LinearProgressIndicator(
               value: s.isExam
                   ? s.answers.length / s.totalQuestions
@@ -255,8 +255,8 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                 key: ValueKey('${group.id}-$review'),
                 group: group,
                 review: review,
-                audioLeading: audioLeading,
-                audioTrailing: audioTrailing,
+                audioLeading: null,
+                audioTrailing: null,
                 onAudioCompleted:
                     !review &&
                         s.groupAudioRole == AudioRole.host &&
@@ -267,11 +267,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
             ),
           ],
         ),
-        bottomNavigationBar: hasAudioBar
-            ? (!review && s.isExam && !s.isLastGroup
-                  ? const _ExamSubmitBar()
-                  : null)
-            : _NavBar(group: group, review: review),
+        bottomNavigationBar: _NavBar(group: group, review: review),
       ),
     );
   }
@@ -371,16 +367,23 @@ class _MakeExamBanner extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-            TextButton(
-              onPressed: onTap,
-              child: const Text('Làm đề đó'),
-            ),
+            TextButton(onPressed: onTap, child: const Text('Làm đề đó')),
           ],
         ),
       ),
     );
   }
 }
+
+String _practiceSubtitle(int part) => switch (part) {
+  1 => 'Photographs · Nghe mô tả ảnh',
+  2 => 'Question–Response · Nghe câu hỏi',
+  3 => 'Conversations · 3 câu mỗi bài',
+  4 => 'Talks · 3 câu mỗi bài',
+  5 => 'Incomplete Sentences · Ngữ pháp và từ vựng',
+  6 => 'Text Completion · 4 câu mỗi bài',
+  _ => 'Reading · đọc đoạn văn và trả lời',
+};
 
 /// Web/desktop keys (DESIGN §8.3): 1–4 / A–D choose for the first
 /// unanswered question, Space play/pause, ←/→ seek 5 s, Enter next.
@@ -820,27 +823,56 @@ class _NavBar extends ConsumerWidget {
     final showBack = _showBackNav(s, group, review);
     final canBack = _canGoBack(s, group, review);
     final primary = _primaryNav(context, ref, s, group, review);
+    final tokens = context.tokens;
+    final unit = group.part <= 2 || group.part == 5 ? 'Câu' : 'Bài';
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
-        child: Row(
-          children: [
-            if (showBack) ...[
-              _compactIconButton(
-                icon: Icons.arrow_back,
-                tooltip: 'Trước',
-                onPressed: canBack ? () => ctrl.goTo(s.groupIndex - 1) : null,
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border(top: BorderSide(color: tokens.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          child: Row(
+            children: [
+              if (showBack)
+                SecondaryButton(
+                  label: 'Trước',
+                  icon: AppIcons.previous,
+                  compact: true,
+                  expand: false,
+                  onPressed: canBack ? () => ctrl.goTo(s.groupIndex - 1) : null,
+                )
+              else
+                const SizedBox(width: 4),
+              if (!review && s.isExam && !s.isLastGroup) ...[
+                const SizedBox(width: 8),
+                SecondaryButton(
+                  label: 'Nộp',
+                  compact: true,
+                  expand: false,
+                  tone: SecondaryButtonTone.accent,
+                  onPressed: () => submitSession(context, ref, s),
+                ),
+              ],
+              Expanded(
+                child: Text(
+                  '$unit ${s.groupIndex + 1}/${s.groups.length}',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
               ),
-              const SizedBox(width: 4),
+              PrimaryButton(
+                label: primary.label,
+                icon: primary.icon,
+                compact: true,
+                expand: false,
+                onPressed: primary.onPressed,
+              ),
             ],
-            if (!review && s.isExam && !s.isLastGroup) ...[
-              _compactSubmitButton(context, ref, s),
-              const SizedBox(width: 4),
-            ],
-            const Spacer(),
-            _compactNextButton(primary),
-          ],
+          ),
         ),
       ),
     );
@@ -905,28 +937,38 @@ class _ElapsedClockState extends State<_ElapsedClock> {
     final text =
         '${over ? '-' : ''}${(a ~/ 60).toString().padLeft(2, '0')}:${(a % 60).toString().padLeft(2, '0')}';
     final color = over ? context.tokens.wrong : null;
+    final tokens = context.tokens;
     return Center(
       child: Tooltip(
         message: budget == null
             ? 'Thời gian đã làm'
             : 'Thời gian còn lại (gợi ý theo đề thật)',
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Container(
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          decoration: BoxDecoration(
+            color: over ? tokens.wrongSoft : tokens.surface2,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: over ? tokens.wrongBorder : tokens.border,
+            ),
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                budget == null ? Icons.timer_outlined : Icons.hourglass_bottom,
-                size: 13,
-                color: color,
+                budget == null ? AppIcons.timer : Icons.hourglass_bottom,
+                size: 14,
+                color: color ?? tokens.text2,
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: 4),
               Text(
                 text,
                 style: TextStyle(
                   fontSize: 11,
-                  color: color,
-                  fontWeight: over ? FontWeight.w700 : null,
+                  color: color ?? tokens.text2,
+                  fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),

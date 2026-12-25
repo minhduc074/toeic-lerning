@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toeic_app/core/firebase/auth_repository.dart';
-import 'package:toeic_app/core/firebase/providers.dart'
-    hide authRepositoryProvider;
+import 'package:toeic_app/core/firebase/providers.dart';
 import 'package:toeic_app/core/theme/app_theme.dart';
 import 'package:toeic_app/features/auth/login_screen.dart';
 
@@ -37,6 +36,17 @@ class _FakeAuthRepository implements AuthRepository {
     String password, {
     bool createAccount = false,
   }) => throw UnimplementedError();
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> sendEmailVerification() => throw UnimplementedError();
+
+  @override
+  Future<void> updateDisplayName(String displayName) =>
+      throw UnimplementedError();
 
   @override
   Future<void> signOut() => throw UnimplementedError();
@@ -83,7 +93,7 @@ void main() {
     );
     await t.pumpAndSettle();
 
-    expect(find.text('Đăng nhập bằng Google'), findsOneWidget);
+    expect(find.text('Tiếp tục với Google'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Tiếp tục ẩn danh'), findsNothing);
   });

@@ -19,16 +19,34 @@ class AuthRepository {
     final account = await GoogleSignIn.instance.authenticate();
     final idToken = account.authentication.idToken;
     return _auth.signInWithCredential(
-        GoogleAuthProvider.credential(idToken: idToken));
+      GoogleAuthProvider.credential(idToken: idToken),
+    );
   }
 
-  Future<UserCredential> signInWithEmail(String email, String password,
-          {bool createAccount = false}) =>
-      createAccount
-          ? _auth.createUserWithEmailAndPassword(
-              email: email, password: password)
-          : _auth.signInWithEmailAndPassword(
-              email: email, password: password);
+  Future<UserCredential> signInWithEmail(
+    String email,
+    String password, {
+    bool createAccount = false,
+  }) => createAccount
+      ? _auth.createUserWithEmailAndPassword(email: email, password: password)
+      : _auth.signInWithEmailAndPassword(email: email, password: password);
+
+  Future<void> sendPasswordResetEmail(String email) =>
+      _auth.sendPasswordResetEmail(email: email);
+
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user != null && !user.emailVerified) {
+      await user.sendEmailVerification();
+    }
+  }
+
+  Future<void> updateDisplayName(String displayName) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await user.updateDisplayName(displayName.trim());
+    await user.reload();
+  }
 
   Future<void> signOut() => _auth.signOut();
 }

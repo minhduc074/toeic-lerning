@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../core/theme/app_theme.dart';
+
 /// Player of the clip currently on screen, for keyboard shortcuts
 /// (Space play/pause, ←/→ seek). Null when no clip is mounted.
 final activeAudio = ValueNotifier<AudioControls?>(null);
@@ -279,29 +281,59 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
   );
 
   Widget _buildCompact(BuildContext context, bool blockPlay, TextTheme text) {
-    final scheme = Theme.of(context).colorScheme;
+    final tokens = context.tokens;
     final playButton = _loading
-        ? const SizedBox(
-            width: 28,
-            height: 28,
-            child: Padding(
-              padding: EdgeInsets.all(6),
-              child: CircularProgressIndicator(strokeWidth: 2),
+        ? Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tokens.primarySoft,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox(
+              width: 19,
+              height: 19,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: tokens.primaryStrong,
+              ),
             ),
           )
         : StreamBuilder<bool>(
             stream: _player.playingStream,
             builder: (_, snap) {
               final playing = snap.data ?? false;
-              return IconButton.filled(
-                tooltip: _playTooltip(playing),
-                icon: Icon(playing ? Icons.pause : Icons.play_arrow, size: 16),
-                onPressed: blockPlay && !playing ? null : _togglePlayback,
-                style: IconButton.styleFrom(
-                  fixedSize: const Size(28, 28),
-                  padding: EdgeInsets.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.compact,
+              final enabled = !(blockPlay && !playing);
+              return Tooltip(
+                message: _playTooltip(playing),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: enabled ? _togglePlayback : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: enabled ? tokens.brandMarkGradient : null,
+                      color: enabled ? null : tokens.surface2,
+                      shape: BoxShape.circle,
+                      boxShadow: enabled
+                          ? [
+                              BoxShadow(
+                                color: tokens.primary.withValues(alpha: 0.3),
+                                blurRadius: 12,
+                                offset: const Offset(0, 5),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Icon(
+                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 23,
+                      color: enabled ? Colors.white : tokens.text3,
+                    ),
+                  ),
                 ),
               );
             },
@@ -317,90 +349,134 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
               _player.setSpeed(v);
             },
             itemBuilder: (_) => [
-              for (final s in [0.75, 1.0, 1.25])
-                PopupMenuItem(value: s, child: Text('${s}x')),
+              for (final speed in [0.75, 1.0, 1.25])
+                PopupMenuItem(value: speed, child: Text('${speed}x')),
             ],
-            child: SizedBox(
-              width: 26,
-              height: 28,
-              child: Center(
-                child: Text(
-                  '${_speed}x',
-                  style: text.labelSmall?.copyWith(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
+            child: Container(
+              width: 38,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: tokens.surface2,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: tokens.border),
+              ),
+              child: Text(
+                '${_speed}x',
+                style: text.labelSmall?.copyWith(
+                  fontSize: 10.5,
+                  color: tokens.primaryStrong,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
           );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      height: 54,
+      padding: const EdgeInsets.fromLTRB(7, 6, 7, 6),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: tokens.border),
+        boxShadow: [
+          BoxShadow(
+            color: tokens.text.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
           playButton,
-          const SizedBox(width: 3),
+          const SizedBox(width: 8),
           Expanded(
             child: widget.limitOnePlay
-                ? Text(
-                    _completedOnce
-                        ? 'Đã nghe xong'
-                        : 'Nghe 1 lần — tập trung nhé',
-                    style: text.labelSmall,
-                    overflow: TextOverflow.ellipsis,
+                ? Row(
+                    children: [
+                      Icon(
+                        Icons.headphones_rounded,
+                        size: 17,
+                        color: tokens.primaryStrong,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _completedOnce
+                              ? 'Đã nghe xong'
+                              : 'Nghe 1 lần — tập trung nhé',
+                          style: text.labelMedium?.copyWith(
+                            color: tokens.text2,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   )
                 : StreamBuilder<Duration>(
                     stream: _player.positionStream,
                     builder: (_, snap) {
                       final pos = snap.data ?? Duration.zero;
                       final dur = _player.duration ?? Duration.zero;
-                      return Row(
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Expanded(
+                          SizedBox(
+                            height: 18,
                             child: SliderTheme(
                               data: SliderTheme.of(context).copyWith(
-                                trackHeight: 1.5,
-                                activeTrackColor: scheme.primary,
-                                inactiveTrackColor: scheme.outlineVariant,
-                                thumbColor: scheme.primary,
+                                trackHeight: 4,
+                                activeTrackColor: tokens.primary,
+                                inactiveTrackColor: tokens.border,
+                                thumbColor: tokens.primary,
                                 thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 4,
+                                  enabledThumbRadius: 5,
                                 ),
                                 overlayShape: SliderComponentShape.noOverlay,
                               ),
-                              child: SizedBox(
-                                height: 16,
-                                child: Slider(
-                                  value: dur.inMilliseconds == 0
-                                      ? 0
-                                      : (pos.inMilliseconds /
-                                                dur.inMilliseconds)
-                                            .clamp(0, 1),
-                                  onChanged: (v) => _player.seek(
-                                    Duration(
-                                      milliseconds:
-                                          (v * dur.inMilliseconds).round(),
-                                    ),
+                              child: Slider(
+                                value: dur.inMilliseconds == 0
+                                    ? 0
+                                    : (pos.inMilliseconds / dur.inMilliseconds)
+                                          .clamp(0, 1),
+                                onChanged: (v) => _player.seek(
+                                  Duration(
+                                    milliseconds: (v * dur.inMilliseconds)
+                                        .round(),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${_fmt(pos)}/${_fmt(dur)}',
-                            style: text.labelSmall?.copyWith(fontSize: 9),
+                          Row(
+                            children: [
+                              Text(
+                                '${_fmt(pos)} / ${_fmt(dur)}',
+                                style: text.labelSmall?.copyWith(
+                                  fontSize: 10,
+                                  color: tokens.text3,
+                                ),
+                              ),
+                              const Spacer(),
+                              Flexible(
+                                child: Text(
+                                  'Nghe và chọn đáp án',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelSmall?.copyWith(
+                                    fontSize: 10,
+                                    color: tokens.text3,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       );
                     },
                   ),
           ),
-          if (speed != null) ...[const SizedBox(width: 3), speed],
+          if (speed != null) ...[const SizedBox(width: 7), speed],
         ],
       ),
     );

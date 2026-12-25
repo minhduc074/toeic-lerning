@@ -838,3 +838,83 @@ void _showError(BuildContext context, String message) {
     SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
   );
 }
+
+/// Embeddable body used by the Blue Study “Học nhóm” tab (no nested AppBar).
+class GroupsTabBody extends ConsumerWidget {
+  const GroupsTabBody({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authStateProvider).value;
+    if (user == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final groups = ref.watch(myStudyGroupsProvider(user.uid));
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: groups.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => _GroupsError(
+            message: 'Không tải được nhóm: $error',
+            onRetry: () => ref.invalidate(myStudyGroupsProvider(user.uid)),
+          ),
+          data: (items) => items.isEmpty
+              ? _EmptyGroups(
+                  onCreate: () => _createGroup(context, ref, user),
+                  onJoin: () => _joinGroup(context, ref, user),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                  children: [
+                    Text(
+                      'Nhóm của bạn',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Học cùng bạn bè: mỗi người làm cùng một bài, so kết quả sau khi nộp bài.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 14),
+                    for (final group in items)
+                      _GroupCard(
+                        group: group,
+                        onTap: () => context.push('/groups/${group.id}'),
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () => _createGroup(context, ref, user),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Tạo nhóm'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _joinGroup(context, ref, user),
+                            icon: const Icon(Icons.key_outlined),
+                            label: const Text('Tham gia bằng mã'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(14),
+                        child: Text(
+                          'Mời bạn bè bằng mã 6 ký tự. Kết quả nhóm chỉ hiện sau khi mọi người nộp bài.',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}

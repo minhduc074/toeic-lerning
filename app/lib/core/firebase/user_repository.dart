@@ -36,6 +36,12 @@ class UserRepository {
   Future<void> updateSettings(String uid, UserSettings settings) =>
       _doc(uid).update({'settings': settings.toJson()});
 
+  Future<void> updateProfile(String uid, {String? displayName}) =>
+      _doc(uid).update({
+        if (displayName != null) 'displayName': displayName.trim(),
+        'lastActiveAt': FieldValue.serverTimestamp(),
+      });
+
   /// One-way: the exam section stays unlocked for this account.
   Future<void> setExamsUnlocked(String uid) =>
       _doc(uid).update({'examsUnlocked': true});

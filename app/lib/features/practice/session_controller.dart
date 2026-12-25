@@ -655,6 +655,35 @@ class SessionController extends Notifier<PracticeState?> {
     }
   }
 
+  /// Load an already-saved finished session for read-only review/history.
+  /// This does not write progress or resume state; it only reuses the normal
+  /// GroupView/Review rendering pipeline.
+  void loadFinished(PracticeSession session, List<QuestionGroup> groups) {
+    final section = ExamSection.values.asNameMap()[session.section];
+    state = PracticeState(
+      phase: PracticePhase.finished,
+      part: session.part,
+      mode: session.mode,
+      source: session.source,
+      count: groups.length,
+      groups: groups,
+      groupIndex: 0,
+      answers: session.answers,
+      sessionId: session.id,
+      startedAt: session.startedAt,
+      correctCount: session.correct,
+      durationSec: session.durationSec,
+      section: section,
+      testId: session.testId,
+      qStart: session.qStart,
+      qEnd: session.qEnd,
+      studyGroupId: session.studyGroupId,
+      roundId: session.roundId,
+      groupAudioRole: AudioRole.values.asNameMap()[session.groupAudioRole],
+    );
+    _syncMediaPreload();
+  }
+
   /// Advance to the next group, or finish + persist when done.
   Future<void> next() async {
     final s = state;

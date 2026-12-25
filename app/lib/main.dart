@@ -19,6 +19,7 @@ import 'core/offline/offline_providers.dart';
 import 'core/offline/user_snapshot.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode_controller.dart';
 import 'features/practice/landscape_mode.dart';
 import 'firebase_options.dart';
 
@@ -33,6 +34,7 @@ Future<void> main() async {
     );
   }
   final landscapeMode = await readSavedLandscapeMode();
+  final themeMode = await readSavedThemeMode();
 
   final groupRepository = GroupRepository(
     FirebaseFirestore.instance,
@@ -53,6 +55,9 @@ Future<void> main() async {
       overrides: [
         landscapeModeProvider.overrideWith(
           () => LandscapeModeController(initial: landscapeMode),
+        ),
+        themeModeProvider.overrideWith(
+          () => ThemeModeController(initial: themeMode),
         ),
         groupRepositoryProvider.overrideWithValue(groupRepository),
         offlinePackRepositoryProvider.overrideWithValue(offlineRepository),
@@ -129,8 +134,9 @@ class _ToeicAppState extends ConsumerState<ToeicApp> {
     return MaterialApp.router(
       title: 'TOEIC Practice',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.learnerLight(),
+      darkTheme: AppTheme.learnerDark(),
+      themeMode: ref.watch(themeModeProvider),
       routerConfig: ref.watch(routerProvider),
     );
   }

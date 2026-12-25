@@ -11,6 +11,10 @@ import '../../core/models/app_user.dart';
 import '../../core/models/question_group.dart';
 import '../../core/models/study_group.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/blue_study_theme.dart';
+import '../../core/ui/app_card.dart';
+import '../../core/ui/app_icons.dart';
+import '../../core/ui/full_screen_image.dart';
 import 'audio_player_widget.dart';
 import 'landscape_mode.dart';
 import 'media_cache.dart';
@@ -218,8 +222,7 @@ class _GroupViewState extends ConsumerState<GroupView> {
         }
         // Mobile with scan images: images stay put, questions scroll beneath.
         // Several P7 scans would each get a sliver of the screen, so they go to the tabs.
-        if (group.imagePaths.isNotEmpty &&
-            !(group.part == 7 && group.imagePaths.length > 1)) {
+        if (group.imagePaths.isNotEmpty && group.part != 7) {
           return _ImageOnTop(
             imagePaths: group.imagePaths,
             questions: questions,
@@ -397,7 +400,9 @@ class _ListeningContent extends StatelessWidget {
           landscapeMode && constraints.maxWidth > constraints.maxHeight;
       final split =
           group.imagePaths.isNotEmpty &&
-          (group.part == 3 || group.part == 4) &&
+          (group.part == 3 ||
+              group.part == 4 ||
+              (group.part == 1 && wideWeb)) &&
           (wideWeb || landscapeSplit);
       if (split) {
         return _SplitView(
@@ -410,10 +415,7 @@ class _ListeningContent extends StatelessWidget {
       return _Constrained(
         child: group.imagePaths.isNotEmpty
             ? _ImageOnTop(imagePaths: group.imagePaths, questions: questions)
-            : ListView(
-                padding: const EdgeInsets.all(6),
-                children: questions,
-              ),
+            : ListView(padding: const EdgeInsets.all(6), children: questions),
       );
     },
   );
@@ -461,27 +463,32 @@ class _ImageOnTop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (_, c) => Column(
-      children: [
-        for (final p in imagePaths)
+    builder: (_, c) {
+      // Pinned visual area: compact enough that the scrollable question region
+      // is visible immediately instead of pushing questions below the fold.
+      final perImage = math.min(c.maxHeight * 0.38, 250.0);
+      return Column(
+        children: [
+          for (final path in imagePaths)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+              child: SizedBox(
+                height: perImage,
+                child: GroupImage(path: path),
+              ),
+            ),
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-              child: GroupImage(path: p),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(10, 7, 10, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: questions,
+              ),
             ),
           ),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: c.maxHeight * 0.6),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: questions,
-            ),
-          ),
-        ),
-      ],
-    ),
+        ],
+      );
+    },
   );
 }
 
@@ -512,36 +519,102 @@ class _Transcript extends StatefulWidget {
 
 class _TranscriptState extends State<_Transcript> {
   bool _vi = true;
+  bool _open = false;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final tt = Theme.of(context).textTheme;
     final hasVi = widget.textVi?.trim().isNotEmpty ?? false;
     final showVi = hasVi && _vi;
-    return Card(
-      child: ExpansionTile(
-        leading: const Icon(Icons.subject),
-        title: const Text('Transcript'),
-        shape: const Border(),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
         children: [
-          if (hasVi)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('EN')),
-                  ButtonSegment(value: true, label: Text('VI')),
+          InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.lg),
+            onTap: () => setState(() => _open = !_open),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: tokens.primarySoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      AppIcons.transcript,
+                      color: tokens.primaryStrong,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Transcript', style: tt.titleSmall),
+                        const SizedBox(height: 1),
+                        Text(
+                          hasVi
+                              ? 'EN / VI · kiểm tra lại sau khi trả lời'
+                              : 'EN · kiểm tra lại sau khi trả lời',
+                          style: tt.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(
+                      AppIcons.chevronDown,
+                      size: 18,
+                      color: tokens.text3,
+                    ),
+                  ),
                 ],
-                selected: {_vi},
-                onSelectionChanged: (s) => setState(() => _vi = s.first),
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
               ),
             ),
-          SelectableText(
-            showVi ? widget.textVi! : widget.text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(height: 1.6),
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 180),
+            crossFadeState: _open
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox(width: double.infinity),
+            secondChild: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasVi)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(value: false, label: Text('EN')),
+                          ButtonSegment(value: true, label: Text('VI')),
+                        ],
+                        selected: {_vi},
+                        onSelectionChanged: (s) =>
+                            setState(() => _vi = s.first),
+                        style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ),
+                  SelectableText(
+                    showVi ? widget.textVi! : widget.text,
+                    style: tt.bodyMedium?.copyWith(height: 1.65),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -572,12 +645,60 @@ class GroupImage extends ConsumerWidget {
           );
         }
         final image = snap.data!;
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: _ZoomableImage(
-            child: image.bytes != null
-                ? Image.memory(image.bytes!, fit: BoxFit.contain)
-                : Image.network(image.remoteUrl!, fit: BoxFit.contain),
+        final provider = image.bytes != null
+            ? MemoryImage(image.bytes!) as ImageProvider
+            : NetworkImage(image.remoteUrl!);
+        final picture = image.bytes != null
+            ? Image.memory(image.bytes!, fit: BoxFit.contain)
+            : Image.network(image.remoteUrl!, fit: BoxFit.contain);
+        final tokens = context.tokens;
+        return Container(
+          decoration: BoxDecoration(
+            color: tokens.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: tokens.border),
+            boxShadow: [
+              BoxShadow(
+                color: tokens.text.withValues(alpha: 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(
+                color: tokens.surface2,
+                child: _ZoomableImage(child: picture),
+              ),
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Tooltip(
+                  message: 'Phóng to',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => showFullScreenImage(context, image: provider),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: tokens.text.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        AppIcons.expand,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -648,9 +769,7 @@ class _ZoomableImageState extends State<_ZoomableImage> {
 
   void _applyPointerSignal(PointerSignalEvent event) {
     final factor = switch (event) {
-      PointerScrollEvent(:final scrollDelta) => math.exp(
-        -scrollDelta.dy / 200,
-      ),
+      PointerScrollEvent(:final scrollDelta) => math.exp(-scrollDelta.dy / 200),
       PointerScaleEvent(:final scale) => scale,
       _ => 1.0,
     };
@@ -809,69 +928,104 @@ class QuestionTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sessionControllerProvider)!;
     final tokens = context.tokens;
+    final tt = Theme.of(context).textTheme;
     final chosen = s.answerOf(group.id, question.no);
     final revealed = review || (!s.isTest && chosen != null);
     final canAnswer = !review && (s.isTest || chosen == null);
 
     final letters = optionLetters(group, question);
     final textOf = {for (final o in question.options) o.key: o.text};
+    final listeningHiddenText = group.part <= 2 && !revealed;
+    final prompt = question.prompt.isNotEmpty
+        ? question.prompt
+        : group.part <= 2
+        ? 'Nghe và chọn đáp án đúng'
+        : 'Chọn đáp án đúng';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 3),
-          child: group.part == 5 && question.prompt.isNotEmpty
-              ? BlankText(
-                  text: '${question.no}. ${question.prompt}',
-                  qnos: [question.no],
-                  blank: (qno) =>
-                      BlankChip(group: group, qno: qno, review: review),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    height: 1.6,
-                    fontWeight: FontWeight.w500,
-                  ),
-                )
-              : Text(
-                  question.prompt.isNotEmpty
-                      ? '${question.no}. ${question.prompt}'
-                      : 'Câu ${question.no}',
-                  style: Theme.of(context).textTheme.titleSmall,
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                constraints: const BoxConstraints(minWidth: 34),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: tokens.primarySoft,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: tokens.primaryBorder),
                 ),
-        ),
-        for (final letter in letters)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 3),
-            child: OptionButton(
-              letter: letter,
-              // P1/P2 option text is audio-only: show it after answering
-              text: group.part <= 2 && !revealed ? null : textOf[letter],
-              chosen: chosen == letter,
-              state: !revealed
-                  ? OptionState.plain
-                  : letter == question.answer
-                  ? OptionState.correct
-                  : chosen == letter
-                  ? OptionState.wrong
-                  : OptionState.dimmed,
-              onTap: canAnswer
-                  ? () => ref
-                        .read(sessionControllerProvider.notifier)
-                        .answer(group.id, question.no, letter)
-                  : null,
+                alignment: Alignment.center,
+                child: Text(
+                  '${question.no}',
+                  style: tt.labelLarge?.copyWith(
+                    color: tokens.primaryStrong,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: group.part == 5 && question.prompt.isNotEmpty
+                      ? BlankText(
+                          text: prompt,
+                          qnos: [question.no],
+                          blank: (qno) =>
+                              BlankChip(group: group, qno: qno, review: review),
+                          style: tt.titleMedium?.copyWith(
+                            height: 1.6,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        )
+                      : Text(
+                          prompt,
+                          style: tt.titleSmall?.copyWith(height: 1.45),
+                        ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
+          for (final letter in letters)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: OptionButton(
+                letter: letter,
+                // P1/P2 option text is audio-only: show a placeholder before answering.
+                text: listeningHiddenText ? 'Nghe và chọn' : textOf[letter],
+                chosen: chosen == letter,
+                state: !revealed
+                    ? OptionState.plain
+                    : letter == question.answer
+                    ? OptionState.correct
+                    : chosen == letter
+                    ? OptionState.wrong
+                    : OptionState.dimmed,
+                onTap: canAnswer
+                    ? () => ref
+                          .read(sessionControllerProvider.notifier)
+                          .answer(group.id, question.no, letter)
+                    : null,
+              ),
             ),
-          ),
-        if (revealed) ...[
-          const SizedBox(height: 4),
-          FeedbackLine(
-            correct: chosen == question.answer,
-            unanswered: chosen == null,
-            question: question,
-            correctColor: tokens.correct,
-            wrongColor: tokens.wrong,
-          ),
+          if (revealed) ...[
+            const SizedBox(height: 2),
+            FeedbackLine(
+              correct: chosen == question.answer,
+              unanswered: chosen == null,
+              question: question,
+              correctColor: tokens.correct,
+              wrongColor: tokens.wrong,
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -896,58 +1050,104 @@ class OptionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final tokens = context.tokens;
-    final (bg, border, icon) = switch (state) {
+    final tt = Theme.of(context).textTheme;
+    final enabled = onTap != null;
+    final (bg, border, letterBg, letterColor, icon, opacity) = switch (state) {
       OptionState.correct => (
-        tokens.correct.withValues(alpha: 0.12),
+        tokens.correctSoft,
         tokens.correct,
+        tokens.correct,
+        Colors.white,
         Icon(Icons.check_circle, color: tokens.correct, size: 20),
+        1.0,
       ),
       OptionState.wrong => (
-        tokens.wrong.withValues(alpha: 0.12),
+        tokens.wrongSoft,
         tokens.wrong,
+        tokens.wrong,
+        Colors.white,
         Icon(Icons.cancel, color: tokens.wrong, size: 20),
+        1.0,
       ),
       OptionState.dimmed => (
-        Colors.transparent,
-        scheme.outlineVariant,
+        tokens.surface,
+        tokens.border,
+        tokens.surface2,
+        tokens.text3,
         const SizedBox(width: 20),
+        0.62,
       ),
       OptionState.plain => (
-        chosen ? scheme.primaryContainer : Colors.transparent,
-        chosen ? scheme.primary : scheme.outlineVariant,
+        chosen ? tokens.primarySoft : tokens.surface,
+        chosen ? tokens.primary : tokens.border,
+        chosen ? tokens.primary : tokens.surface2,
+        chosen ? Colors.white : tokens.text2,
         chosen
-            ? Icon(Icons.radio_button_checked, color: scheme.primary, size: 20)
+            ? Icon(Icons.check_circle, color: tokens.primary, size: 20)
             : const SizedBox(width: 20),
+        enabled ? 1.0 : 0.72,
       ),
     };
 
     return Semantics(
       button: true,
       selected: chosen,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          constraints: const BoxConstraints(minHeight: 42),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: bg,
-            border: Border.all(color: border),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Row(
-            children: [
-              Text(
-                '($letter)',
-                style: const TextStyle(fontWeight: FontWeight.w600),
+      child: Opacity(
+        opacity: opacity,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(13),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            constraints: const BoxConstraints(minHeight: 46),
+            padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
+            decoration: BoxDecoration(
+              color: bg,
+              border: Border.all(
+                color: border,
+                width: chosen || state != OptionState.plain ? 1.4 : 1,
               ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(text ?? '')),
-              icon,
-            ],
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 29,
+                  height: 29,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: letterBg,
+                    borderRadius: BorderRadius.circular(9),
+                    border: state == OptionState.plain && !chosen
+                        ? Border.all(color: tokens.border)
+                        : null,
+                  ),
+                  child: Text(
+                    letter,
+                    style: tt.labelLarge?.copyWith(
+                      color: letterColor,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    text ?? '',
+                    style: tt.bodyMedium?.copyWith(
+                      color: state == OptionState.dimmed
+                          ? tokens.text3
+                          : tokens.text,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                icon,
+              ],
+            ),
           ),
         ),
       ),
@@ -987,89 +1187,161 @@ class _FeedbackLineState extends ConsumerState<FeedbackLine> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final tt = Theme.of(context).textTheme;
     final question = widget.question;
-    final color = widget.correct ? widget.correctColor : widget.wrongColor;
-    final label = widget.correct
+    final correct = widget.correct;
+    final color = correct ? widget.correctColor : widget.wrongColor;
+    final label = correct
         ? 'Chính xác!'
         : widget.unanswered
-        ? 'Chưa trả lời — đáp án là (${question.answer})'
-        : 'Sai — đáp án là (${question.answer})';
+        ? 'Chưa trả lời — đáp án là ${question.answer}'
+        : 'Sai — đáp án là ${question.answer}';
     final profile = ref.watch(appUserProvider).value;
     final lang = profile?.settings.explanationLang ?? ExplanationLang.vi;
     final explanation = lang == ExplanationLang.en
         ? question.explanation ?? question.explanationVi
         : question.explanationVi ?? question.explanation;
     final hasDetail = explanation != null || question.vocab.isNotEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(
-              widget.correct ? Icons.check_circle : Icons.cancel,
-              size: 18,
-              color: color,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                style: TextStyle(color: color, fontWeight: FontWeight.w600),
+    final soft = correct ? tokens.correctSoft : tokens.wrongSoft;
+    final border = correct ? tokens.correctBorder : tokens.wrongBorder;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+      decoration: BoxDecoration(
+        color: soft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                correct ? Icons.check_circle : Icons.cancel,
+                size: 18,
+                color: color,
               ),
-            ),
-            if (hasDetail)
-              TextButton.icon(
-                onPressed: () => setState(() => _open = !_open),
-                icon: Icon(
-                  _open ? Icons.expand_less : Icons.lightbulb_outline,
-                  size: 18,
-                ),
-                label: Text(_open ? 'Ẩn giải thích' : 'Giải thích'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  style: tt.labelLarge?.copyWith(color: color),
                 ),
               ),
-          ],
-        ),
-        if (_open) ...[
-          if (profile != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: SegmentedButton<ExplanationLang>(
-                segments: const [
-                  ButtonSegment(value: ExplanationLang.en, label: Text('EN')),
-                  ButtonSegment(value: ExplanationLang.vi, label: Text('VI')),
-                ],
-                selected: {lang},
-                onSelectionChanged: (s) => _setLang(profile, s.first),
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              ),
-            ),
-          if (explanation != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                explanation,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          if (question.vocab.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              if (hasDetail)
+                TextButton.icon(
+                  onPressed: () => setState(() => _open = !_open),
+                  icon: Icon(
+                    _open ? Icons.expand_less : AppIcons.explain,
+                    size: 17,
+                  ),
+                  label: Text(_open ? 'Ẩn' : 'Giải thích'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+            ],
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 180),
+            crossFadeState: _open
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox(width: double.infinity),
+            secondChild: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final v in question.vocab)
-                    Chip(
-                      visualDensity: VisualDensity.compact,
-                      label: Text('${v.word}: ${v.meaningVi}'),
+                  if (profile != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: SegmentedButton<ExplanationLang>(
+                        segments: const [
+                          ButtonSegment(
+                            value: ExplanationLang.en,
+                            label: Text('EN'),
+                          ),
+                          ButtonSegment(
+                            value: ExplanationLang.vi,
+                            label: Text('VI'),
+                          ),
+                        ],
+                        selected: {lang},
+                        onSelectionChanged: (s) => _setLang(profile, s.first),
+                        style: const ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ),
+                  if (explanation != null)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: tokens.surface,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: tokens.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Vì sao?',
+                            style: tt.labelLarge?.copyWith(
+                              color: tokens.primaryStrong,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            explanation,
+                            style: tt.bodySmall?.copyWith(
+                              height: 1.55,
+                              color: tokens.text2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (question.vocab.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final v in question.vocab)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.surface,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: tokens.border),
+                              ),
+                              child: Text(
+                                '${v.word}: ${v.meaningVi}',
+                                style: tt.labelSmall?.copyWith(
+                                  color: tokens.text2,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                 ],
               ),
             ),
+          ),
         ],
-      ],
+      ),
     );
   }
 }

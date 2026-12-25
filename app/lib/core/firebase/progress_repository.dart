@@ -25,6 +25,53 @@ class ProgressRepository {
     return snap.exists ? PracticeSession.fromDoc(snap) : null;
   }
 
+  /// Latest finished sessions, most recent first. Falls back to a small
+  /// unordered fetch when the timestamp index/server ordering is unavailable.
+  Future<List<PracticeSession>> recentSessions(
+    String uid, {
+    int limit = 5,
+  }) async {
+    try {
+      final snap = await _sessions(
+        uid,
+      ).orderBy('finishedAt', descending: true).limit(limit).get();
+      return snap.docs.map(PracticeSession.fromDoc).toList();
+    } catch (_) {
+      final snap = await _sessions(uid).limit(30).get();
+      final sessions = snap.docs.map(PracticeSession.fromDoc).toList()
+        ..sort(
+          (a, b) => (b.finishedAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+              .compareTo(
+                a.finishedAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+              ),
+        );
+      return sessions.take(limit).toList();
+    }
+  }
+
+  /// Sessions finished in the inclusive local-date range [startDay, endDay].
+  /// Reads a bounded recent window and filters client-side to avoid requiring
+  /// composite indexes.
+  Future<List<PracticeSession>> sessionsBetween(
+    String uid,
+    DateTime startDay,
+    DateTime endDay,
+  ) async {
+    final snap = await _sessions(uid).limit(250).get();
+    final start = DateTime(startDay.year, startDay.month, startDay.day);
+    final end = DateTime(
+      endDay.year,
+      endDay.month,
+      endDay.day,
+    ).add(const Duration(days: 1));
+    return snap.docs.map(PracticeSession.fromDoc).where((session) {
+      final finished = session.finishedAt;
+      return finished != null &&
+          !finished.isBefore(start) &&
+          finished.isBefore(end);
+    }).toList();
+  }
+
   /// Persist a finished session and update progress + stats atomically.
   ///
   /// Random-without-repeat: newly seen groups are unioned into seenGroupIds;
@@ -160,4 +207,60 @@ class ProgressRepository {
       }, SetOptions(merge: true));
     });
   }
+}
+
+/// Aggregated activity for one local day, derived from finished sessions.
+class ActivityDay {
+  const ActivityDay({
+    required this.date,
+    this.answered = 0,
+    this.correct = 0,
+    this.durationSec = 0,
+  });
+
+  final DateTime date;
+  final int answered;
+  final int correct;
+  final int durationSec;
+
+  double get accuracy => answered == 0 ? 0 : correct / answered;
+}
+
+/// Last [days] local days including today, oldest first.
+Future<List<ActivityDay>> loadActivityDays(
+  ProgressRepository repository,
+  String uid, {
+  int days = 7,
+}) async {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final first = today.subtract(Duration(days: days - 1));
+  final sessions = await repository.sessionsBetween(uid, first, today);
+  final buckets = {
+    for (var i = 0; i < days; i++)
+      dayKey(first.add(Duration(days: i))): ActivityDay(
+        date: first.add(Duration(days: i)),
+      ),
+  };
+  final answered = {for (final e in buckets.entries) e.key: 0};
+  final correct = {for (final e in buckets.entries) e.key: 0};
+  final duration = {for (final e in buckets.entries) e.key: 0};
+  for (final session in sessions) {
+    final finished = session.finishedAt;
+    if (finished == null) continue;
+    final key = dayKey(finished);
+    if (!answered.containsKey(key)) continue;
+    answered[key] = answered[key]! + session.total;
+    correct[key] = correct[key]! + session.correct;
+    duration[key] = duration[key]! + session.durationSec;
+  }
+  return [
+    for (final entry in buckets.entries)
+      ActivityDay(
+        date: entry.value.date,
+        answered: answered[entry.key] ?? 0,
+        correct: correct[entry.key] ?? 0,
+        durationSec: duration[entry.key] ?? 0,
+      ),
+  ];
 }

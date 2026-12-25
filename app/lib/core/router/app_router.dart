@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/login_screen.dart';
+import '../../features/home/history_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/groups/groups_screen.dart';
 import '../../features/groups/group_round_screen.dart';
@@ -13,6 +14,7 @@ import '../../features/practice/practice_screen.dart';
 import '../../features/practice/result_screen.dart';
 import '../firebase/providers.dart';
 import '../models/exam.dart';
+import 'page_transitions.dart';
 
 const _lockedRoutes = [
   '/practice/',
@@ -21,6 +23,7 @@ const _lockedRoutes = [
   '/leaderboard/',
   '/groups',
   '/offline',
+  '/history',
 ];
 
 /// One router for the app lifetime; auth changes only re-run [redirect]
@@ -60,60 +63,113 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(
-        path: '/',
-        builder: (_, state) => HomeScreen(
-          setupPart: int.tryParse(state.uri.queryParameters['setup'] ?? ''),
-          setupExam: switch (state.uri.queryParameters['exam']) {
-            'listening' => ExamSection.listening,
-            'reading' => ExamSection.reading,
-            _ => null,
-          },
+        path: '/login',
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: LoginScreen(
+            initialMode: state.uri.queryParameters['mode'] == 'signup'
+                ? AuthMode.signup
+                : AuthMode.login,
+          ),
         ),
       ),
-      GoRoute(path: '/groups', builder: (_, _) => const GroupsScreen()),
+      GoRoute(
+        path: '/',
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          instant: true,
+          child: HomeScreen(
+            setupPart: int.tryParse(state.uri.queryParameters['setup'] ?? ''),
+            setupExam: switch (state.uri.queryParameters['exam']) {
+              'listening' => ExamSection.listening,
+              'reading' => ExamSection.reading,
+              _ => null,
+            },
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/history',
+        pageBuilder: (_, state) =>
+            blueStudyPage(key: state.pageKey, child: const HistoryScreen()),
+      ),
+      GoRoute(
+        path: '/history/:id',
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: SessionDetailScreen(sessionId: state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: '/groups',
+        pageBuilder: (_, state) =>
+            blueStudyPage(key: state.pageKey, child: const GroupsScreen()),
+      ),
       GoRoute(
         path: '/offline',
-        builder: (_, _) => const OfflinePacksScreen(),
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: const OfflinePacksScreen(),
+        ),
       ),
       GoRoute(
         path: '/groups/join/:code',
-        builder: (_, state) =>
-            JoinGroupByCodeScreen(code: state.pathParameters['code']!),
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: JoinGroupByCodeScreen(code: state.pathParameters['code']!),
+        ),
       ),
       GoRoute(
         path: '/groups/:gid',
-        builder: (_, state) =>
-            GroupDetailScreen(gid: state.pathParameters['gid']!),
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: GroupDetailScreen(gid: state.pathParameters['gid']!),
+        ),
       ),
       GoRoute(
         path: '/groups/:gid/rounds/:rid',
-        builder: (_, state) => GroupRoundScreen(
-          gid: state.pathParameters['gid']!,
-          rid: state.pathParameters['rid']!,
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: GroupRoundScreen(
+            gid: state.pathParameters['gid']!,
+            rid: state.pathParameters['rid']!,
+          ),
         ),
       ),
       GoRoute(
         path: '/practice/:part',
-        builder: (_, state) =>
-            PracticeScreen(part: int.parse(state.pathParameters['part']!)),
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: PracticeScreen(part: int.parse(state.pathParameters['part']!)),
+        ),
       ),
       GoRoute(
         path: '/review/:part',
-        builder: (_, state) => PracticeScreen(
-          part: int.parse(state.pathParameters['part']!),
-          review: true,
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: PracticeScreen(
+            part: int.parse(state.pathParameters['part']!),
+            review: true,
+          ),
         ),
       ),
-      GoRoute(path: '/result', builder: (_, _) => const ResultScreen()),
+      GoRoute(
+        path: '/result',
+        pageBuilder: (_, state) =>
+            blueStudyPage(key: state.pageKey, child: const ResultScreen()),
+      ),
       GoRoute(
         path: '/leaderboard/:testId/:section',
-        builder: (_, state) => LeaderboardScreen(
-          testId: state.pathParameters['testId']!,
-          section:
-              ExamSection.values.asNameMap()[state.pathParameters['section']] ??
-              ExamSection.listening,
+        pageBuilder: (_, state) => blueStudyPage(
+          key: state.pageKey,
+          child: LeaderboardScreen(
+            testId: state.pathParameters['testId']!,
+            section:
+                ExamSection.values
+                    .asNameMap()[state.pathParameters['section']] ??
+                ExamSection.listening,
+          ),
         ),
       ),
     ],
