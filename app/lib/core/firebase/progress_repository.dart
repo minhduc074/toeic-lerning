@@ -226,7 +226,7 @@ class ActivityDay {
   double get accuracy => answered == 0 ? 0 : correct / answered;
 }
 
-/// Last [days] local days including today, oldest first.
+/// Local calendar week (Monday–Sunday) containing today, oldest first.
 Future<List<ActivityDay>> loadActivityDays(
   ProgressRepository repository,
   String uid, {
@@ -234,7 +234,7 @@ Future<List<ActivityDay>> loadActivityDays(
 }) async {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
-  final first = today.subtract(Duration(days: days - 1));
+  final first = today.subtract(Duration(days: today.weekday - 1));
   final sessions = await repository.sessionsBetween(uid, first, today);
   final buckets = {
     for (var i = 0; i < days; i++)

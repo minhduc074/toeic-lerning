@@ -76,6 +76,8 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  final Set<int> _visitedTabs = {0};
+
   @override
   void initState() {
     super.initState();
@@ -100,16 +102,32 @@ class _MainShellState extends ConsumerState<MainShell> {
     final wide = isWideLayout(context);
     final active = ref.watch(mainTabProvider);
     final unlocked = ref.watch(examsUnlockedProvider);
+    _visitedTabs.add(active);
 
     final content = unlocked
         ? IndexedStack(
             index: active,
             children: [
-              HomeTab(setupPart: widget.setupPart),
-              const ExamTab(),
-              const PracticeTab(),
-              const GroupsTabBody(),
-              const LibraryTab(),
+              if (_visitedTabs.contains(0))
+                HomeTab(setupPart: widget.setupPart)
+              else
+                const SizedBox.shrink(),
+              if (_visitedTabs.contains(1))
+                const ExamTab()
+              else
+                const SizedBox.shrink(),
+              if (_visitedTabs.contains(2))
+                const PracticeTab()
+              else
+                const SizedBox.shrink(),
+              if (_visitedTabs.contains(3))
+                const GroupsTabBody()
+              else
+                const SizedBox.shrink(),
+              if (_visitedTabs.contains(4))
+                const LibraryTab()
+              else
+                const SizedBox.shrink(),
             ],
           )
         : const LockedNotice();
@@ -124,7 +142,14 @@ class _MainShellState extends ConsumerState<MainShell> {
                   child: Column(
                     children: [
                       const MainHeader(),
-                      Expanded(child: content),
+                      Expanded(
+                        child: SafeArea(
+                          top: false,
+                          left: false,
+                          right: false,
+                          child: content,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -222,6 +247,7 @@ class MainHeader extends ConsumerWidget {
             const SizedBox(width: 8),
           ],
           InkWell(
+            key: const ValueKey('account-avatar'),
             borderRadius: BorderRadius.circular(999),
             onTap: () => showAccountSheet(context),
             child: Container(
@@ -286,7 +312,7 @@ class MetaPillLike extends StatelessWidget {
 }
 
 /// Mobile floating dock with the animated circular active badge.
-class FloatingDockNav extends StatelessWidget {
+class FloatingDockNav extends StatefulWidget {
   const FloatingDockNav({
     super.key,
     required this.active,
@@ -295,6 +321,50 @@ class FloatingDockNav extends StatelessWidget {
 
   final int active;
   final ValueChanged<int> onSelect;
+
+  @override
+  State<FloatingDockNav> createState() => _FloatingDockNavState();
+}
+
+class _FloatingDockNavState extends State<FloatingDockNav>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late double _from = widget.active.toDouble();
+  late double _target = widget.active.toDouble();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppMotion.panel,
+      value: 1,
+    );
+  }
+
+  @override
+  void didUpdateWidget(FloatingDockNav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    _from = _value;
+    _target = widget.active.toDouble();
+    if (AppMotion.reduced(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double get _value {
+    final t = AppMotion.easeSpring.transform(_controller.value);
+    return _from + (_target - _from) * t;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -306,13 +376,10 @@ class FloatingDockNav extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final slot = constraints.maxWidth / navItems.length;
-          return TweenAnimationBuilder<double>(
-            tween: Tween(begin: active.toDouble(), end: active.toDouble()),
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 360),
-            curve: AppMotion.easeSpring,
-            builder: (context, animatedActive, child) {
+          return AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final animatedActive = reduced ? _target : _value;
               final x = slot * (animatedActive + 0.5);
               return SizedBox(
                 height: 66,
@@ -377,8 +444,8 @@ class FloatingDockNav extends StatelessWidget {
                                   ),
                                 ),
                             child: Icon(
-                              navItems[active].icon,
-                              key: ValueKey(active),
+                              navItems[widget.active].icon,
+                              key: ValueKey(widget.active),
                               color: tokens.primaryStrong,
                               size: 22,
                             ),
@@ -393,8 +460,8 @@ class FloatingDockNav extends StatelessWidget {
                             Expanded(
                               child: _DockItem(
                                 index: i,
-                                active: active,
-                                onSelect: onSelect,
+                                active: widget.active,
+                                onSelect: widget.onSelect,
                               ),
                             ),
                         ],
@@ -427,6 +494,7 @@ class _DockItem extends StatelessWidget {
     final tokens = context.tokens;
     final item = navItems[index];
     final selected = index == active;
+    final itemMotion = AppMotion.duration(context, AppMotion.fast);
     return Semantics(
       selected: selected,
       button: true,
@@ -442,10 +510,10 @@ class _DockItem extends StatelessWidget {
               Expanded(
                 child: AnimatedOpacity(
                   opacity: selected ? 0 : 1,
-                  duration: AppMotion.fast,
+                  duration: itemMotion,
                   child: AnimatedScale(
                     scale: selected ? 0.6 : 1,
-                    duration: AppMotion.fast,
+                    duration: itemMotion,
                     child: Icon(
                       item.icon,
                       size: 22,
@@ -455,7 +523,7 @@ class _DockItem extends StatelessWidget {
                 ),
               ),
               AnimatedDefaultTextStyle(
-                duration: AppMotion.fast,
+                duration: itemMotion,
                 style: Theme.of(context).textTheme.labelSmall!.copyWith(
                   fontSize: 9.8,
                   color: selected ? tokens.text : tokens.text3,
@@ -497,114 +565,154 @@ class MainSidebar extends ConsumerWidget {
         border: Border(right: BorderSide(color: tokens.border)),
       ),
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Row(
-                children: [
-                  BrandMark(size: 36),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'TOEIC Practice',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text('Blue Study', style: TextStyle(fontSize: 10.5)),
-                      ],
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compactHeight = constraints.maxHeight < 520;
+            final nav = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!compactHeight) _SideLabel('Học tập'),
+                for (var i = 0; i < 4; i++)
+                  _SideLink(
+                    item: navItems[i],
+                    active: active == i,
+                    compact: compactHeight,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      ref.read(mainTabProvider.notifier).select(i);
+                    },
                   ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              _SideLabel('Học tập'),
-              for (var i = 0; i < 4; i++)
+                SizedBox(height: compactHeight ? 2 : 10),
+                if (!compactHeight) _SideLabel('Thư viện'),
                 _SideLink(
-                  item: navItems[i],
-                  active: active == i,
+                  item: navItems[4],
+                  active: active == 4,
+                  compact: compactHeight,
+                  count: packs.isEmpty ? null : packs.length,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    ref.read(mainTabProvider.notifier).select(i);
+                    ref.read(mainTabProvider.notifier).select(4);
                   },
                 ),
-              const SizedBox(height: 10),
-              _SideLabel('Thư viện'),
-              _SideLink(
-                item: navItems[4],
-                active: active == 4,
-                count: packs.isEmpty ? null : packs.length,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  ref.read(mainTabProvider.notifier).select(4);
-                },
+              ],
+            );
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                compactHeight ? 10 : 18,
+                16,
+                compactHeight ? 10 : 16,
               ),
-              const Spacer(),
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => showAccountSheet(context),
-                child: Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: tokens.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: tokens.border),
-                  ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 17,
-                        backgroundColor: tokens.primarySoft,
-                        child: Text(
-                          initial,
-                          style: TextStyle(
-                            color: tokens.primaryStrong,
-                            fontWeight: FontWeight.w700,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (compactHeight)
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: BrandMark(size: 28),
+                    )
+                  else
+                    const Row(
+                      children: [
+                        BrandMark(size: 36),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'TOEIC Practice',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Blue Study',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 10.5),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name.isEmpty ? 'Tài khoản' : name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelLarge,
-                            ),
-                            Text(
-                              streak > 0
-                                  ? 'Chuỗi $streak ngày'
-                                  : (user?.email ?? ''),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(AppIcons.next, size: 18, color: tokens.text3),
-                    ],
+                      ],
+                    ),
+                  SizedBox(height: compactHeight ? 6 : 18),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: compactHeight
+                          ? null
+                          : const NeverScrollableScrollPhysics(),
+                      child: nav,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => showAccountSheet(context),
+                    child: Container(
+                      padding: EdgeInsets.all(compactHeight ? 7 : 9),
+                      decoration: BoxDecoration(
+                        color: tokens.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: tokens.border),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 17,
+                            backgroundColor: tokens.primarySoft,
+                            child: Text(
+                              initial,
+                              style: TextStyle(
+                                color: tokens.primaryStrong,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name.isEmpty ? 'Tài khoản' : name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                                Text(
+                                  streak > 0
+                                      ? 'Chuỗi $streak ngày'
+                                      : (user?.email ?? ''),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(AppIcons.next, size: 18, color: tokens.text3),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (!compactHeight) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'TOEIC Practice v1.8.0',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                'TOEIC Practice v1.7.1',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
@@ -638,12 +746,14 @@ class _SideLink extends StatelessWidget {
     required this.active,
     required this.onTap,
     this.count,
+    this.compact = false,
   });
 
   final MainNavItem item;
   final bool active;
   final VoidCallback onTap;
   final int? count;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -656,7 +766,10 @@ class _SideLink extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: AppMotion.fast,
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: 11,
+            vertical: compact ? 7 : 10,
+          ),
           decoration: BoxDecoration(
             color: active ? tokens.primarySoft : Colors.transparent,
             borderRadius: BorderRadius.circular(12),

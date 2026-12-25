@@ -860,7 +860,7 @@ class TermsCheck extends StatelessWidget {
                   ),
                 ),
                 child: value
-                    ? const Icon(Icons.check, size: 13, color: Colors.white)
+                    ? Icon(Icons.check, size: 13, color: tokens.onAccent)
                     : null,
               ),
               const SizedBox(width: 9),

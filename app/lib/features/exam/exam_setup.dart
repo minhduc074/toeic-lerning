@@ -42,6 +42,27 @@ class ExamsUnlocked extends Notifier<bool> {
 
 /// Bottom sheet to pick one exam and do its full listening/reading section.
 Future<void> showExamSetup(BuildContext context, ExamSection section) {
+  final size = MediaQuery.sizeOf(context);
+  final sheet = _ExamSetupSheet(section: section);
+  if (size.width >= 900) {
+    return showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        backgroundColor: Colors.transparent,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 620,
+            maxHeight: size.height * 0.88,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Material(color: dialogContext.tokens.surface, child: sheet),
+          ),
+        ),
+      ),
+    );
+  }
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -50,7 +71,7 @@ Future<void> showExamSetup(BuildContext context, ExamSection section) {
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: _ExamSetupSheet(section: section),
+      child: sheet,
     ),
   );
 }

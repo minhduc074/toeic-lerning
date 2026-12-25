@@ -160,7 +160,7 @@ class SessionDetailScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${session.correct}/${session.total} ${partUnitLabel(session.part)} đúng · '
+                              '${session.correct}/${session.total} câu đúng · '
                               '${minutes > 0 ? '$minutes phút ' : ''}$seconds giây',
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(

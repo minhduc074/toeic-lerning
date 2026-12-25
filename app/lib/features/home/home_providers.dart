@@ -37,6 +37,7 @@ int? totalQuestionsForPart(int part, PartIndex? index) {
 final recentSessionsProvider = FutureProvider<List<PracticeSession>>((
   ref,
 ) async {
+  ref.watch(sessionCompletionVersionProvider);
   final uid = ref.watch(authStateProvider.select((a) => a.value?.uid));
   if (uid == null) return const [];
   return ref.watch(progressRepositoryProvider).recentSessions(uid, limit: 6);
@@ -45,12 +46,14 @@ final recentSessionsProvider = FutureProvider<List<PracticeSession>>((
 final allRecentSessionsProvider = FutureProvider<List<PracticeSession>>((
   ref,
 ) async {
+  ref.watch(sessionCompletionVersionProvider);
   final uid = ref.watch(authStateProvider.select((a) => a.value?.uid));
   if (uid == null) return const [];
   return ref.watch(progressRepositoryProvider).recentSessions(uid, limit: 60);
 });
 
 final weeklyActivityProvider = FutureProvider<List<ActivityDay>>((ref) async {
+  ref.watch(sessionCompletionVersionProvider);
   final uid = ref.watch(authStateProvider.select((a) => a.value?.uid));
   if (uid == null) return const [];
   return loadActivityDays(ref.watch(progressRepositoryProvider), uid, days: 7);

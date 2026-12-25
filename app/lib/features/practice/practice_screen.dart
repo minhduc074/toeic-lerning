@@ -250,6 +250,42 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                   makeExamSection,
                 ),
               ),
+            if (review)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.tokens.primarySoft,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: context.tokens.primaryBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        AppIcons.info,
+                        size: 17,
+                        color: context.tokens.primaryStrong,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Đang xem lại — đáp án và giải thích đã mở. Bạn có thể nghe lại thoải mái.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: context.tokens.primaryStrong,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Expanded(
               child: GroupView(
                 key: ValueKey('${group.id}-$review'),
@@ -740,75 +776,6 @@ Widget _compactAppBarIcon({
   constraints: const BoxConstraints.tightFor(width: 32, height: 32),
   visualDensity: VisualDensity.compact,
 );
-
-Widget _compactIconButton({
-  required IconData icon,
-  required String tooltip,
-  required VoidCallback? onPressed,
-}) => IconButton.outlined(
-  tooltip: tooltip,
-  icon: Icon(icon, size: 15),
-  onPressed: onPressed,
-  padding: EdgeInsets.zero,
-  constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-  visualDensity: VisualDensity.compact,
-  style: IconButton.styleFrom(
-    padding: EdgeInsets.zero,
-    minimumSize: const Size(30, 30),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-  ),
-);
-
-Widget _compactNextButton(
-  ({String label, IconData icon, VoidCallback? onPressed}) action,
-) => FilledButton.icon(
-  onPressed: action.onPressed,
-  icon: Icon(action.icon, size: 14),
-  label: Text(action.label),
-  style: FilledButton.styleFrom(
-    minimumSize: const Size(0, 30),
-    padding: const EdgeInsets.symmetric(horizontal: 8),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    visualDensity: VisualDensity.compact,
-    textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-  ),
-);
-
-Widget _compactSubmitButton(
-  BuildContext context,
-  WidgetRef ref,
-  PracticeState s,
-) => OutlinedButton(
-  onPressed: () => submitSession(context, ref, s),
-  style: OutlinedButton.styleFrom(
-    minimumSize: const Size(0, 30),
-    padding: const EdgeInsets.symmetric(horizontal: 8),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    visualDensity: VisualDensity.compact,
-    textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-  ),
-  child: const Text('Nộp'),
-);
-
-/// Slim submit button kept at the bottom for listening exams (the next
-/// button itself lives in the audio bar).
-class _ExamSubmitBar extends ConsumerWidget {
-  const _ExamSubmitBar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(sessionControllerProvider)!;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 0, 6, 4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [_compactSubmitButton(context, ref, s)],
-        ),
-      ),
-    );
-  }
-}
 
 class _NavBar extends ConsumerWidget {
   const _NavBar({required this.group, required this.review});

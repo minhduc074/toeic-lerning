@@ -35,6 +35,31 @@ Future<void> showSessionSetup(
   SessionSource source = SessionSource.fresh,
   Set<String>? initialScope,
 }) {
+  final size = MediaQuery.sizeOf(context);
+  final sheet = _SetupSheet(
+    part: part,
+    initialSource: source,
+    initialScope: initialScope,
+  );
+  if (size.width >= 900) {
+    return showDialog(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        backgroundColor: Colors.transparent,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 560,
+            maxHeight: size.height * 0.88,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Material(color: dialogContext.tokens.surface, child: sheet),
+          ),
+        ),
+      ),
+    );
+  }
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -45,13 +70,10 @@ Future<void> showSessionSetup(
       ),
       child: Align(
         alignment: Alignment.bottomCenter,
+        heightFactor: 1,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: _SetupSheet(
-            part: part,
-            initialSource: source,
-            initialScope: initialScope,
-          ),
+          child: sheet,
         ),
       ),
     ),
@@ -678,7 +700,7 @@ class ModeCard extends StatelessWidget {
                   child: Icon(
                     icon,
                     size: 18,
-                    color: selected ? Colors.white : tokens.text2,
+                    color: selected ? tokens.onAccent : tokens.text2,
                   ),
                 ),
                 const Spacer(),

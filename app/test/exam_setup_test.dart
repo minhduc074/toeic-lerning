@@ -71,4 +71,20 @@ void main() {
     await t.pump();
     expect(find.text('Làm toàn bộ Listening.'), findsOneWidget);
   });
+
+  testWidgets('wide layouts present exam setup as a centered dialog', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1200, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(sheetApp());
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(t.getCenter(find.byType(Dialog)).dx, closeTo(600, 1));
+    expect(find.text('Phạm vi câu'), findsOneWidget);
+  });
 }

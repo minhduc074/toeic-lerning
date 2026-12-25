@@ -784,6 +784,7 @@ class SessionController extends Notifier<PracticeState?> {
     } catch (_) {
       // Local progress snapshot is best-effort.
     }
+    ref.read(sessionCompletionVersionProvider.notifier).bump();
     if (queued) {
       await _clearPending();
       state = state?.copyWith(savedOffline: true);

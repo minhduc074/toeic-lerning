@@ -46,6 +46,18 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
   SharedPreferences, tự sync khi có mạng (`OfflineSyncService`). Web app shell
   offline cần `service_worker.js` + build `flutter build web --no-web-resources-cdn`.
   Chi tiết: `docs/DESIGN.md` §20; test `app/test/offline_*_test.dart`.
+- Blue Study UI (v1.8.0): app người học dùng theme `BlueStudyTheme` riêng (admin giữ
+  `AppTheme`), shell 5 tab với floating dock trên mobile và sidebar trên layout rộng
+  (`isWideLayout`, gồm landscape điện thoại). Auth có login/signup validation + legal;
+  Setup/Exam setup là bottom sheet mobile và dialog giữa màn trên wide; Practice
+  P1–P7 theo layout design-lab, P3/P4 ghim audio/graphic trên mobile, Result/History
+  vào review read-only. Tab trong `IndexedStack` được mount lười để tránh overflow
+  offline/catalog trên màn thấp; sidebar compact dưới 520 px chiều cao.
+- Home stats: “Tuần này” là tuần lịch Monday–Sunday (không phải rolling 7 ngày);
+  `sessionCompletionVersionProvider` bump khi nộp phiên để refresh phiên gần đây,
+  lịch sử và biểu đồ tuần ngay cả khi offline. `PracticeSession.source` decode cả
+  legacy `new` và enum hiện tại `fresh` (`SessionSourceConverter`). Audio player
+  khởi tạo theo `settings.playbackSpeed` và có các mức 0.75/1/1.25/1.5x.
 
 ## Stack
 

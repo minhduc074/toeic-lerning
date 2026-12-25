@@ -77,7 +77,7 @@ void main() {
 
     await t.pumpWidget(examApp(state));
     await t.pump();
-    expect(find.text('T01 · P5 · Câu 1/3'), findsOneWidget);
+    expect(find.text('T01 · Part 5 · Câu 1/3'), findsOneWidget);
     expect(find.text('Nộp'), findsOneWidget);
 
     await t.tap(find.byTooltip('Bảng câu hỏi'));
@@ -88,9 +88,9 @@ void main() {
     );
     await t.tap(find.text('103'));
     await t.pumpAndSettle();
-    expect(find.text('T01 · P5 · Câu 3/3'), findsOneWidget);
+    expect(find.text('T01 · Part 5 · Câu 3/3'), findsOneWidget);
 
-    await t.tap(find.text('(A)'));
+    await t.tap(find.text('A'));
     await t.pump();
     await t.tap(find.text('Nộp bài'));
     await t.pumpAndSettle();

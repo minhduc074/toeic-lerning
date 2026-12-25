@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/question_group.dart';
+import '../../core/theme/app_theme.dart';
 
 /// A piece of passage / sentence text: plain text or a numbered blank.
 sealed class TextPiece {
@@ -104,15 +105,23 @@ class PassageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = context.tokens;
     final style = Theme.of(
       context,
-    ).textTheme.bodyLarge?.copyWith(fontSize: 16, height: 1.6);
+    ).textTheme.bodyLarge?.copyWith(fontSize: 15.5, height: 1.68);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(12),
+        color: tokens.surface,
+        border: Border.all(color: tokens.border),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: tokens.text.withValues(alpha: 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

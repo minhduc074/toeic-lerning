@@ -15,8 +15,8 @@ import '../practice/setup_sheet.dart';
 import 'exam_tab.dart';
 import 'home_providers.dart';
 
-class _PartInfo {
-  const _PartInfo(this.no, this.name, this.desc);
+class PartInfo {
+  const PartInfo(this.no, this.name, this.desc);
 
   final int no;
   final String name;
@@ -24,13 +24,13 @@ class _PartInfo {
 }
 
 const practiceParts = [
-  _PartInfo(1, 'Photographs', 'Nghe mô tả ảnh'),
-  _PartInfo(2, 'Question–Response', 'Nghe hỏi–đáp'),
-  _PartInfo(3, 'Conversations', 'Nghe hội thoại'),
-  _PartInfo(4, 'Talks', 'Nghe bài nói'),
-  _PartInfo(5, 'Incomplete Sentences', 'Điền từ vào câu'),
-  _PartInfo(6, 'Text Completion', 'Điền vào đoạn văn'),
-  _PartInfo(7, 'Reading', 'Đọc hiểu · đoạn đơn, đôi và ba'),
+  PartInfo(1, 'Photographs', 'Nghe mô tả ảnh'),
+  PartInfo(2, 'Question–Response', 'Nghe hỏi–đáp'),
+  PartInfo(3, 'Conversations', 'Nghe hội thoại'),
+  PartInfo(4, 'Talks', 'Nghe bài nói'),
+  PartInfo(5, 'Incomplete Sentences', 'Điền từ vào câu'),
+  PartInfo(6, 'Text Completion', 'Điền vào đoạn văn'),
+  PartInfo(7, 'Reading', 'Đọc hiểu · đoạn đơn, đôi và ba'),
 ];
 
 /// “Luyện tập” tab with exam-scope chips and seven part cards.
@@ -154,7 +154,7 @@ class ScopeChip extends StatelessWidget {
 class PartGrid extends StatelessWidget {
   const PartGrid({super.key, required this.parts, this.reading = false});
 
-  final List<_PartInfo> parts;
+  final List<PartInfo> parts;
   final bool reading;
 
   @override
@@ -190,7 +190,7 @@ class PartGrid extends StatelessWidget {
 class PartPracticeCard extends ConsumerWidget {
   const PartPracticeCard({super.key, required this.part});
 
-  final _PartInfo part;
+  final PartInfo part;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -205,6 +205,14 @@ class PartPracticeCard extends ConsumerWidget {
     final index = ref.watch(partIndexProvider(part.no)).value;
     final total = totalQuestionsForPart(part.no, index);
     final unit = partUnitLabel(part.no);
+    final bankUnits = index?.groupIds.length;
+    final progressText = unit == 'câu'
+        ? total == null
+              ? 'Đã làm $answered câu'
+              : 'Đã làm $answered/$total câu'
+        : bankUnits == null
+        ? 'Đã làm $answered câu'
+        : '$bankUnits $unit · đã làm $answered câu';
     final percent = total != null && total > 0
         ? (answered / total).clamp(0.0, 1.0).toDouble()
         : (stats?.accuracy ?? 0);
@@ -278,9 +286,7 @@ class PartPracticeCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    total == null
-                        ? 'Đã làm $answered $unit'
-                        : 'Đã làm $answered/$total $unit',
+                    progressText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.labelSmall,

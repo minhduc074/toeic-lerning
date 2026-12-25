@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$PracticeSession {
 
- String get id; int get part; SessionMode get mode; SessionSource get source;/// For full-exam sessions: `listening`/`reading` and the source exam id
+ String get id; int get part; SessionMode get mode;@SessionSourceConverter() SessionSource get source;/// For full-exam sessions: `listening`/`reading` and the source exam id
 /// (e.g. `T01`). Null for ordinary part practice.
  String? get section; String? get testId;/// Question-number range of a partial exam session (null = whole section).
  int? get qStart; int? get qEnd; String? get studyGroupId; String? get roundId; String? get groupAudioRole;/// Parts actually represented in [groupIds] (normally just `[part]`).
@@ -59,7 +59,7 @@ abstract mixin class $PracticeSessionCopyWith<$Res>  {
   factory $PracticeSessionCopyWith(PracticeSession value, $Res Function(PracticeSession) _then) = _$PracticeSessionCopyWithImpl;
 @useResult
 $Res call({
- String id, int part, SessionMode mode, SessionSource source, String? section, String? testId, int? qStart, int? qEnd, String? studyGroupId, String? roundId, String? groupAudioRole, List<int> parts, List<String> groupIds, Map<String, String> answers, int correct, int total, int durationSec,@TimestampConverter() DateTime? startedAt,@TimestampConverter() DateTime? finishedAt
+ String id, int part, SessionMode mode,@SessionSourceConverter() SessionSource source, String? section, String? testId, int? qStart, int? qEnd, String? studyGroupId, String? roundId, String? groupAudioRole, List<int> parts, List<String> groupIds, Map<String, String> answers, int correct, int total, int durationSec,@TimestampConverter() DateTime? startedAt,@TimestampConverter() DateTime? finishedAt
 });
 
 
@@ -182,7 +182,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int part,  SessionMode mode,  SessionSource source,  String? section,  String? testId,  int? qStart,  int? qEnd,  String? studyGroupId,  String? roundId,  String? groupAudioRole,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  int part,  SessionMode mode, @SessionSourceConverter()  SessionSource source,  String? section,  String? testId,  int? qStart,  int? qEnd,  String? studyGroupId,  String? roundId,  String? groupAudioRole,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PracticeSession() when $default != null:
 return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.testId,_that.qStart,_that.qEnd,_that.studyGroupId,_that.roundId,_that.groupAudioRole,_that.parts,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
@@ -203,7 +203,7 @@ return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int part,  SessionMode mode,  SessionSource source,  String? section,  String? testId,  int? qStart,  int? qEnd,  String? studyGroupId,  String? roundId,  String? groupAudioRole,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  int part,  SessionMode mode, @SessionSourceConverter()  SessionSource source,  String? section,  String? testId,  int? qStart,  int? qEnd,  String? studyGroupId,  String? roundId,  String? groupAudioRole,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)  $default,) {final _that = this;
 switch (_that) {
 case _PracticeSession():
 return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.testId,_that.qStart,_that.qEnd,_that.studyGroupId,_that.roundId,_that.groupAudioRole,_that.parts,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
@@ -223,7 +223,7 @@ return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int part,  SessionMode mode,  SessionSource source,  String? section,  String? testId,  int? qStart,  int? qEnd,  String? studyGroupId,  String? roundId,  String? groupAudioRole,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  int part,  SessionMode mode, @SessionSourceConverter()  SessionSource source,  String? section,  String? testId,  int? qStart,  int? qEnd,  String? studyGroupId,  String? roundId,  String? groupAudioRole,  List<int> parts,  List<String> groupIds,  Map<String, String> answers,  int correct,  int total,  int durationSec, @TimestampConverter()  DateTime? startedAt, @TimestampConverter()  DateTime? finishedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _PracticeSession() when $default != null:
 return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.testId,_that.qStart,_that.qEnd,_that.studyGroupId,_that.roundId,_that.groupAudioRole,_that.parts,_that.groupIds,_that.answers,_that.correct,_that.total,_that.durationSec,_that.startedAt,_that.finishedAt);case _:
@@ -238,13 +238,13 @@ return $default(_that.id,_that.part,_that.mode,_that.source,_that.section,_that.
 @JsonSerializable()
 
 class _PracticeSession implements PracticeSession {
-  const _PracticeSession({required this.id, required this.part, required this.mode, required this.source, this.section, this.testId, this.qStart, this.qEnd, this.studyGroupId, this.roundId, this.groupAudioRole,  List<int> parts = const [],  List<String> groupIds = const [],  Map<String, String> answers = const {}, this.correct = 0, this.total = 0, this.durationSec = 0, @TimestampConverter() this.startedAt, @TimestampConverter() this.finishedAt}): _parts = parts,_groupIds = groupIds,_answers = answers;
+  const _PracticeSession({required this.id, required this.part, required this.mode, @SessionSourceConverter() required this.source, this.section, this.testId, this.qStart, this.qEnd, this.studyGroupId, this.roundId, this.groupAudioRole,  List<int> parts = const [],  List<String> groupIds = const [],  Map<String, String> answers = const {}, this.correct = 0, this.total = 0, this.durationSec = 0, @TimestampConverter() this.startedAt, @TimestampConverter() this.finishedAt}): _parts = parts,_groupIds = groupIds,_answers = answers;
   factory _PracticeSession.fromJson(Map<String, dynamic> json) => _$PracticeSessionFromJson(json);
 
 @override final  String id;
 @override final  int part;
 @override final  SessionMode mode;
-@override final  SessionSource source;
+@override@SessionSourceConverter() final  SessionSource source;
 /// For full-exam sessions: `listening`/`reading` and the source exam id
 /// (e.g. `T01`). Null for ordinary part practice.
 @override final  String? section;
@@ -321,7 +321,7 @@ abstract mixin class _$PracticeSessionCopyWith<$Res> implements $PracticeSession
   factory _$PracticeSessionCopyWith(_PracticeSession value, $Res Function(_PracticeSession) _then) = __$PracticeSessionCopyWithImpl;
 @override @useResult
 $Res call({
- String id, int part, SessionMode mode, SessionSource source, String? section, String? testId, int? qStart, int? qEnd, String? studyGroupId, String? roundId, String? groupAudioRole, List<int> parts, List<String> groupIds, Map<String, String> answers, int correct, int total, int durationSec,@TimestampConverter() DateTime? startedAt,@TimestampConverter() DateTime? finishedAt
+ String id, int part, SessionMode mode,@SessionSourceConverter() SessionSource source, String? section, String? testId, int? qStart, int? qEnd, String? studyGroupId, String? roundId, String? groupAudioRole, List<int> parts, List<String> groupIds, Map<String, String> answers, int correct, int total, int durationSec,@TimestampConverter() DateTime? startedAt,@TimestampConverter() DateTime? finishedAt
 });
 
 

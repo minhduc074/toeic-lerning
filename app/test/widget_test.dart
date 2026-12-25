@@ -88,7 +88,10 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWith((ref) => _FakeAuthRepository()),
         ],
-        child: const MaterialApp(home: LoginScreen()),
+        child: MaterialApp(
+          theme: AppTheme.learnerLight(),
+          home: const LoginScreen(),
+        ),
       ),
     );
     await t.pumpAndSettle();

@@ -85,12 +85,12 @@ void main() {
   ) async {
     await t.pumpWidget(app(p5));
     expect(
-      find.textContaining('101. The lecture', findRichText: true),
+      find.textContaining('The lecture', findRichText: true),
       findsOneWidget,
     );
-    await t.tap(find.text('(A)'));
+    await t.tap(find.text('A'));
     await t.pump();
-    expect(find.textContaining('Sai — đáp án là (B)'), findsOneWidget);
+    expect(find.textContaining('Sai — đáp án là B'), findsOneWidget);
     // blank chip shows the wrong pick struck out + the right word
     expect(
       find.textContaining('across after', findRichText: true),
@@ -104,7 +104,7 @@ void main() {
         .widgetList<BlankChip>(find.byType(BlankChip))
         .map((c) => c.qno);
     expect(chips, [131, 132]);
-    await t.tap(find.text('(A)').first);
+    await t.tap(find.text('A').first);
     await t.pump();
     expect(
       find.textContaining('131 pleased', findRichText: true),
@@ -116,9 +116,9 @@ void main() {
     t,
   ) async {
     await t.pumpWidget(app(p5, mode: SessionMode.test));
-    await t.tap(find.text('(A)'));
+    await t.tap(find.text('A'));
     await t.pump();
-    await t.tap(find.text('(B)'));
+    await t.tap(find.text('B'));
     await t.pump();
     expect(find.textContaining('đáp án là'), findsNothing);
     expect(find.textContaining('after', findRichText: true), findsWidgets);

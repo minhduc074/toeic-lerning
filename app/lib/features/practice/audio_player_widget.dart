@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/firebase/providers.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Player of the clip currently on screen, for keyboard shortcuts
@@ -42,7 +44,7 @@ class AudioControls {
 
 /// Audio player bar for one clip. In test mode ([limitOnePlay]) the play
 /// button is disabled after the first full playback and the seek bar hidden.
-class AudioPlayerWidget extends StatefulWidget {
+class AudioPlayerWidget extends ConsumerStatefulWidget {
   const AudioPlayerWidget({
     super.key,
     required this.url,
@@ -67,10 +69,10 @@ class AudioPlayerWidget extends StatefulWidget {
   final VoidCallback? onCompleted;
 
   @override
-  State<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
+  ConsumerState<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
 }
 
-class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
+class _AudioPlayerWidgetState extends ConsumerState<AudioPlayerWidget> {
   late final AudioPlayer _player;
   late final AudioControls _controls;
   bool _loading = true;
@@ -79,12 +81,15 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
   bool _autoPlayFailed = false;
   bool _sourceLoaded = false;
   double _speed = 1.0;
+  bool _speedTouched = false;
 
   @override
   void initState() {
     super.initState();
     _player = AudioPlayer();
     _controls = AudioControls(_player, !widget.limitOnePlay);
+    _speed = ref.read(appUserProvider).value?.settings.playbackSpeed ?? 1.0;
+    unawaited(_player.setSpeed(_speed));
     if (!widget.deferLoad) {
       activeAudio.value = _controls;
       audioPending.value = this;
@@ -165,8 +170,18 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     return '$m:${s.toString().padLeft(2, '0')}';
   }
 
+  void _syncDefaultSpeed() {
+    if (_speedTouched) return;
+    final speed = ref.watch(appUserProvider).value?.settings.playbackSpeed;
+    if (speed != null && speed != _speed) {
+      _speed = speed;
+      unawaited(_player.setSpeed(speed));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    _syncDefaultSpeed();
     if (_error != null) {
       return Row(
         children: [
@@ -271,11 +286,12 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     tooltip: 'Tốc độ',
     icon: Text('${_speed}x', style: style),
     onSelected: (v) {
+      _speedTouched = true;
       setState(() => _speed = v);
       _player.setSpeed(v);
     },
     itemBuilder: (_) => [
-      for (final s in [0.75, 1.0, 1.25])
+      for (final s in [0.75, 1.0, 1.25, 1.5])
         PopupMenuItem(value: s, child: Text('${s}x')),
     ],
   );
@@ -331,7 +347,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                     child: Icon(
                       playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                       size: 23,
-                      color: enabled ? Colors.white : tokens.text3,
+                      color: enabled ? tokens.onAccent : tokens.text3,
                     ),
                   ),
                 ),
@@ -345,11 +361,12 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
             padding: EdgeInsets.zero,
             position: PopupMenuPosition.under,
             onSelected: (v) {
+              _speedTouched = true;
               setState(() => _speed = v);
               _player.setSpeed(v);
             },
             itemBuilder: (_) => [
-              for (final speed in [0.75, 1.0, 1.25])
+              for (final speed in [0.75, 1.0, 1.25, 1.5])
                 PopupMenuItem(value: speed, child: Text('${speed}x')),
             ],
             child: Container(

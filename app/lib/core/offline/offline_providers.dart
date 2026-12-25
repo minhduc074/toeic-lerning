@@ -71,6 +71,21 @@ final offlineSyncServiceProvider = Provider<OfflineSyncService>((ref) {
   );
 });
 
+/// Bumped whenever a practice session is finished locally or remotely. Home
+/// statistics/history providers use this to refetch without waiting for app
+/// restart or account re-authentication.
+final sessionCompletionVersionProvider =
+    NotifierProvider<SessionCompletionVersion, int>(
+      SessionCompletionVersion.new,
+    );
+
+class SessionCompletionVersion extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
 /// Queued offline results of the signed-in user (empty when signed out).
 final pendingResultsProvider = FutureProvider<List<PendingResult>>((ref) async {
   final uid = ref.watch(authStateProvider.select((a) => a.value?.uid));

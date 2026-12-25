@@ -623,9 +623,13 @@ class _TranscriptState extends State<_Transcript> {
 }
 
 class GroupImage extends ConsumerWidget {
-  const GroupImage({super.key, required this.path});
+  const GroupImage({super.key, required this.path, this.fill = false});
 
   final String path;
+
+  /// Fill the fixed-height pinned media area. Unbounded scroll panes use an
+  /// aspect-ratio box instead so the image has a finite layout height.
+  final bool fill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -652,7 +656,7 @@ class GroupImage extends ConsumerWidget {
             ? Image.memory(image.bytes!, fit: BoxFit.contain)
             : Image.network(image.remoteUrl!, fit: BoxFit.contain);
         final tokens = context.tokens;
-        return Container(
+        final media = Container(
           decoration: BoxDecoration(
             color: tokens.surface,
             borderRadius: BorderRadius.circular(18),
@@ -700,6 +704,15 @@ class GroupImage extends ConsumerWidget {
               ),
             ],
           ),
+        );
+        if (fill) return media;
+        // P7 passage scans are portrait; P1/P3/P4 graphics are closer to
+        // landscape/page crops. A stable aspect box keeps unbounded scroll
+        // panes finite while still feeling like the scan-sized design cards.
+        final portraitPassage = path.contains('/p7/') || path.contains('p7');
+        return AspectRatio(
+          aspectRatio: portraitPassage ? 1.8 : 1.25,
+          child: media,
         );
       },
     );
@@ -887,9 +900,21 @@ class _AudioLoaderState extends ConsumerState<_AudioLoader> {
           return const Text('Không tải được audio');
         }
         if (!snap.hasData) {
-          return const SizedBox(
-            height: 28,
-            child: Center(child: LinearProgressIndicator()),
+          final tokens = context.tokens;
+          return Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(
+              color: tokens.surface,
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: tokens.border),
+            ),
+            alignment: Alignment.center,
+            child: LinearProgressIndicator(
+              minHeight: 4,
+              color: tokens.primary,
+              backgroundColor: tokens.surface3,
+            ),
           );
         }
         return AudioPlayerWidget(
@@ -1082,7 +1107,7 @@ class OptionButton extends StatelessWidget {
         chosen ? tokens.primarySoft : tokens.surface,
         chosen ? tokens.primary : tokens.border,
         chosen ? tokens.primary : tokens.surface2,
-        chosen ? Colors.white : tokens.text2,
+        chosen ? tokens.onAccent : tokens.text2,
         chosen
             ? Icon(Icons.check_circle, color: tokens.primary, size: 20)
             : const SizedBox(width: 20),

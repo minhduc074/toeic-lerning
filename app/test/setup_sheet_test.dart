@@ -40,7 +40,7 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('Phạm vi đề'), findsOneWidget);
-    expect(find.text('Tất cả đề'), findsOneWidget);
+    expect(find.text('Tất cả đề'), findsWidgets);
     expect(find.text('H2-01'), findsOneWidget);
     expect(find.text('H2-02'), findsOneWidget);
     expect(find.text('T01'), findsOneWidget);
@@ -58,8 +58,8 @@ void main() {
     await t.pump();
     expect(find.text('Chỉ rút câu từ: H2-01, H2-02.'), findsOneWidget);
 
-    await t.ensureVisible(find.text('Tất cả đề'));
-    await t.tap(find.text('Tất cả đề'));
+    await t.ensureVisible(find.text('Tất cả đề').last);
+    await t.tap(find.text('Tất cả đề').last);
     await t.pump();
     expect(find.text('Rút câu từ tất cả đề có Part 5.'), findsOneWidget);
     expect(await ScopeStore.load(5), isEmpty);
@@ -83,5 +83,18 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('Rút câu từ tất cả đề có Part 5.'), findsOneWidget);
+  });
+  testWidgets('wide layouts present setup as a centered dialog', (t) async {
+    t.view.physicalSize = const Size(1200, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(sheetApp());
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(t.getCenter(find.byType(Dialog)).dx, closeTo(600, 1));
+    expect(find.text('Phạm vi đề'), findsOneWidget);
   });
 }

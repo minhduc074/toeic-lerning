@@ -175,16 +175,14 @@ Future<Uint8List> _makePng(WidgetTester t, int width, int height) async {
 }
 
 void main() {
-  testWidgets('P3/P4 on wide web: graphic beside questions like P7', (
-    t,
-  ) async {
+  testWidgets('P3/P4 on wide web: graphic beside questions like P7', (t) async {
     for (final part in [3, 4]) {
       await pumpAt(t, listeningGroup(part), const Size(1000, 700), web: true);
       expect(find.byType(VerticalDivider), findsOneWidget);
       expect(find.byType(GroupImage), findsOneWidget);
       final imageX = t.getCenter(find.byType(GroupImage)).dx;
       final questionX = t
-          .getCenter(find.text('32. What are the speakers discussing?'))
+          .getCenter(find.text('What are the speakers discussing?'))
           .dx;
       expect(imageX, lessThan(questionX));
     }
@@ -195,7 +193,7 @@ void main() {
     expect(find.byType(VerticalDivider), findsNothing);
     final imageY = t.getCenter(find.byType(GroupImage)).dy;
     final questionY = t
-        .getCenter(find.text('32. What are the speakers discussing?'))
+        .getCenter(find.text('What are the speakers discussing?'))
         .dy;
     expect(imageY, lessThan(questionY));
   });
@@ -205,9 +203,9 @@ void main() {
     expect(find.byType(VerticalDivider), findsNothing);
   });
 
-  testWidgets('P1 on wide web keeps image on top', (t) async {
+  testWidgets('P1 on wide web splits image beside questions', (t) async {
     await pumpAt(t, p1Group(), const Size(1000, 700), web: true);
-    expect(find.byType(VerticalDivider), findsNothing);
+    expect(find.byType(VerticalDivider), findsOneWidget);
   });
 
   testWidgets('P7 on wide screen still splits passage and questions', (
@@ -219,7 +217,7 @@ void main() {
         .getCenter(find.text('The office will close early on Friday.'))
         .dx;
     final questionX = t
-        .getCenter(find.text('147. What is the purpose of the email?'))
+        .getCenter(find.text('What is the purpose of the email?'))
         .dx;
     expect(passageX, lessThan(questionX));
   });
@@ -239,7 +237,7 @@ void main() {
       expect(find.byType(GroupImage), findsOneWidget);
       final imageX = t.getCenter(find.byType(GroupImage)).dx;
       final questionX = t
-          .getCenter(find.text('32. What are the speakers discussing?'))
+          .getCenter(find.text('What are the speakers discussing?'))
           .dx;
       expect(imageX, lessThan(questionX));
     }
@@ -289,7 +287,7 @@ void main() {
         .getCenter(find.text('The office will close early on Friday.'))
         .dx;
     final questionX = t
-        .getCenter(find.text('147. What is the purpose of the email?'))
+        .getCenter(find.text('What is the purpose of the email?'))
         .dx;
     expect(passageX, lessThan(questionX));
   });

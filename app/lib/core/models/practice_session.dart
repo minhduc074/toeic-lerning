@@ -13,6 +13,24 @@ enum SessionMode { practice, test }
 
 enum SessionSource { fresh, mixed, wrong, exam }
 
+/// Backward-compatible session source decoding. Early builds wrote the fresh
+/// source as `new`; current code writes the enum name `fresh`.
+class SessionSourceConverter implements JsonConverter<SessionSource, Object?> {
+  const SessionSourceConverter();
+
+  @override
+  SessionSource fromJson(Object? json) => switch (json) {
+    'new' || 'fresh' => SessionSource.fresh,
+    'mixed' => SessionSource.mixed,
+    'wrong' => SessionSource.wrong,
+    'exam' => SessionSource.exam,
+    _ => SessionSource.fresh,
+  };
+
+  @override
+  Object? toJson(SessionSource source) => source.name;
+}
+
 /// Per-part outcome of a finished session. Normal sessions have one entry;
 /// full exam sessions have one entry per part in the section.
 class PartOutcome {
@@ -37,7 +55,7 @@ abstract class PracticeSession with _$PracticeSession {
     required String id,
     required int part,
     required SessionMode mode,
-    required SessionSource source,
+    @SessionSourceConverter() required SessionSource source,
 
     /// For full-exam sessions: `listening`/`reading` and the source exam id
     /// (e.g. `T01`). Null for ordinary part practice.

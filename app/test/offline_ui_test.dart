@@ -92,23 +92,24 @@ class _FakeSessionController extends SessionController {
   PracticeState? build() => initial;
 }
 
-PracticeState _state(QuestionGroup group, {bool exam = false}) =>
-    PracticeState(
-      phase: PracticePhase.ready,
-      part: group.part,
-      mode: exam ? SessionMode.test : SessionMode.practice,
-      source: exam ? SessionSource.exam : SessionSource.fresh,
-      count: 1,
-      section: exam ? ExamSection.listening : null,
-      testId: exam ? 'T01' : null,
-      groups: [group],
-      startedAt: DateTime(2026),
-    );
+PracticeState _state(QuestionGroup group, {bool exam = false}) => PracticeState(
+  phase: PracticePhase.ready,
+  part: group.part,
+  mode: exam ? SessionMode.test : SessionMode.practice,
+  source: exam ? SessionSource.exam : SessionSource.fresh,
+  count: 1,
+  section: exam ? ExamSection.listening : null,
+  testId: exam ? 'T01' : null,
+  groups: [group],
+  startedAt: DateTime(2026),
+);
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('offline screen shows installed packs and deletes them', (t) async {
+  testWidgets('offline screen shows installed packs and deletes them', (
+    t,
+  ) async {
     final repo = await _repoWithT01Listening();
     await t.pumpWidget(
       ProviderScope(
@@ -196,51 +197,53 @@ void main() {
     expect(buttons.every((button) => button.onPressed == null), isTrue);
   });
 
-  testWidgets('exam picker marks downloaded section and disables missing offline', (
-    t,
-  ) async {
-    final repo = await _repoWithT01Listening();
-    await t.pumpWidget(
-      ProviderScope(
-        overrides: [
-          examCatalogProvider.overrideWith(
-            (ref) async => const [
-              ExamTestInfo(
-                testId: 'T01',
-                sections: {
-                  ExamSection.listening: ExamSectionStatus(
-                    groupCount: 1,
-                    questionCount: 3,
-                    partCount: 1,
+  testWidgets(
+    'exam picker marks downloaded section and disables missing offline',
+    (t) async {
+      final repo = await _repoWithT01Listening();
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            examCatalogProvider.overrideWith(
+              (ref) async => const [
+                ExamTestInfo(
+                  testId: 'T01',
+                  sections: {
+                    ExamSection.listening: ExamSectionStatus(
+                      groupCount: 1,
+                      questionCount: 3,
+                      partCount: 1,
+                    ),
+                  },
+                ),
+              ],
+            ),
+            offlinePackRepositoryProvider.overrideWithValue(repo),
+            onlineProvider.overrideWith((ref) => Stream.value(false)),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () =>
+                        showExamSetup(context, ExamSection.listening),
+                    child: const Text('open'),
                   ),
-                },
-              ),
-            ],
-          ),
-          offlinePackRepositoryProvider.overrideWithValue(repo),
-          onlineProvider.overrideWith((ref) => Stream.value(false)),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Center(
-                child: FilledButton(
-                  onPressed: () => showExamSetup(context, ExamSection.listening),
-                  child: const Text('open'),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await t.tap(find.text('open'));
-    await t.pumpAndSettle();
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
 
-    expect(find.textContaining('Đã tải offline'), findsOneWidget);
-    expect(find.byIcon(Icons.cloud_done), findsOneWidget);
-  });
+      expect(find.textContaining('Đã tải offline'), findsOneWidget);
+      expect(find.byIcon(Icons.cloud_done), findsOneWidget);
+    },
+  );
 
   testWidgets('practice shows "Làm đề đó" for a downloaded test question', (
     t,
@@ -305,7 +308,9 @@ void main() {
     expect(find.text('Làm đề đó'), findsNothing);
   });
 
-  testWidgets('home lists downloaded packs and pending sync results', (t) async {
+  testWidgets('home lists downloaded packs and pending sync results', (
+    t,
+  ) async {
     final repo = await _repoWithT01Listening();
     final pending = PendingResult(
       id: 's1',
@@ -341,32 +346,26 @@ void main() {
           authStateProvider.overrideWith((ref) => Stream.value(_FakeUser())),
           appUserProvider.overrideWith(
             (ref) => Stream.value(
-              const AppUser(
-                uid: 'u1',
-                displayName: 'An',
-                examsUnlocked: true,
-              ),
+              const AppUser(uid: 'u1', displayName: 'An', examsUnlocked: true),
             ),
           ),
           pendingSessionProvider.overrideWith((ref) async => null),
           pendingResultsProvider.overrideWith((ref) async => [pending]),
           offlinePackRepositoryProvider.overrideWithValue(repo),
         ],
-        child: MaterialApp(theme: AppTheme.light(), home: const HomeScreen()),
+        child: MaterialApp(
+          theme: AppTheme.learnerLight(),
+          home: const HomeScreen(),
+        ),
       ),
     );
     await t.pumpAndSettle();
 
+    await t.tap(find.text('Thư viện').first);
+    await t.pumpAndSettle();
+
     expect(find.text('1 kết quả đang chờ đồng bộ'), findsOneWidget);
-    expect(find.text('ĐỀ ĐÃ TẢI'), findsOneWidget);
-    expect(find.text('T01 · Listening'), findsNothing);
-
-    await t.tap(find.text('ĐỀ ĐÃ TẢI'));
-    await t.pumpAndSettle();
+    expect(find.text('Đề đã tải'), findsOneWidget);
     expect(find.text('T01 · Listening'), findsOneWidget);
-
-    await t.tap(find.text('ĐỀ ĐÃ TẢI'));
-    await t.pumpAndSettle();
-    expect(find.text('T01 · Listening'), findsNothing);
   });
 }

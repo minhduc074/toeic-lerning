@@ -168,6 +168,11 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                       ],
                     ),
                   ),
+                  IconButton(
+                    tooltip: 'Đóng',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(AppIcons.close),
+                  ),
                 ],
               ),
               const SizedBox(height: 18),

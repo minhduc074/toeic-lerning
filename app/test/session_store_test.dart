@@ -36,4 +36,17 @@ void main() {
     expect(restored.groupIds, pending.groupIds);
     expect(restored.answers, pending.answers);
   });
+
+  test('finished session parses legacy fresh source written as new', () {
+    final session = PracticeSession.fromJson({
+      'id': 's1',
+      'part': 5,
+      'mode': 'practice',
+      'source': 'new',
+      'groupIds': const <String>[],
+      'answers': const <String, String>{},
+    });
+
+    expect(session.source, SessionSource.fresh);
+  });
 }

@@ -356,11 +356,14 @@ class ResumeCard extends ConsumerWidget {
             ),
             IconButton(
               tooltip: 'Bỏ phiên',
-              icon: Icon(AppIcons.close, color: tokens.text3),
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.all(4),
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              icon: Icon(AppIcons.close, size: 19, color: tokens.text3),
               onPressed: ctrl.discardPending,
             ),
             SizedBox(
-              width: 96,
+              width: 90,
               child: PrimaryButton(
                 label: 'Tiếp tục',
                 compact: true,
@@ -642,7 +645,7 @@ class SessionRow extends StatelessWidget {
           ? 'Hôm qua · $time'
           : '${finished.day}/${finished.month} · $time';
     }
-    return '$when · ${session.correct}/${session.total} ${partUnitLabel(session.part)}';
+    return '$when · ${session.correct}/${session.total} câu đúng';
   }
 
   @override

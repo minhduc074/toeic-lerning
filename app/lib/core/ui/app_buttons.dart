@@ -82,23 +82,23 @@ class PrimaryButton extends StatelessWidget {
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       children: [
         if (loading)
-          const SizedBox(
+          SizedBox(
             width: 18,
             height: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: Colors.white,
+              color: tokens.onAccent,
             ),
           )
         else if (icon != null)
-          Icon(icon, size: 19, color: Colors.white),
+          Icon(icon, size: 19, color: tokens.onAccent),
         if (loading || icon != null) const SizedBox(width: 9),
         Flexible(
           child: Text(
             label,
             overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Colors.white,
+              color: tokens.onAccent,
               fontWeight: FontWeight.w600,
             ),
           ),
