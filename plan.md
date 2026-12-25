@@ -2,7 +2,7 @@
 
 > **Cập nhật:** 2026-12-25
 >
-> **Trạng thái:** kế hoạch, **chưa implement M14**.
+> **Trạng thái:** M14 đã implement; backlog còn lại ở §2.
 >
 > **Phạm vi:** app người học (`app/lib/main.dart`, `app/lib/features/**`, `app/lib/core/**`, test + docs). Không đổi admin, rules, tools trừ khi ghi rõ.
 >
@@ -20,16 +20,17 @@
 - Học nhóm (M11), xoay ngang P3/P4/P7 (M12), tải đề offline + outbox sync (M13).
 - Random theo phạm vi đề, nhớ scope theo part trên thiết bị.
 - Blue Study UI v1.8.x: shell 5 tab, floating dock/sidebar, auth, setup, practice, result/review, dark mode theo setting, Android update checker.
-- v1.8.1 đã tag/release; automation ghi `latestAndroidVersion` đã có.
+- M14 Điều hướng nâng cao đã implement: keyboard web wide + guide trong AccountSheet, swipe mobile, tab Tư liệu/Câu hỏi P3/P4/P7, continuous listening exam audio.
+- v1.8.2 đã tag/release; automation ghi `latestAndroidVersion` đã có.
 
-### 1.2 Thay đổi vừa release trong v1.8.1
+### 1.2 Thay đổi vừa release trong v1.8.2
 
 - `HorizontalScrollArea` cho strip phạm vi đề: mouse wheel, mouse drag, scrollbar trên web.
 - Tab Luyện tập truyền scope hiện tại vào setup sheet và đồng bộ ngược khi đổi trong sheet.
-- Sắp xếp/rút gọn label phạm vi đề.
+- Sắp xếp/rút gọn label phạm vi đề; bỏ dòng lặp lại khi đã chọn scope.
 - Test tương ứng trong `horizontal_scroll_area_test.dart` và `setup_sheet_test.dart`.
 
-**Quy tắc:** các thay đổi này đã đóng gói trong v1.8.1; không revert/không trộn lại khi implement keyboard/swipe/continuous listening.
+**Quy tắc:** các thay đổi này đã đóng gói trong v1.8.2; không revert/không trộn lại khi implement M14.
 
 ---
 
@@ -45,19 +46,21 @@ Các mục này đã tồn tại từ trước nhưng README/plan cũ chưa ph�
 | Transcript data | Patch các transcript P3/P4 còn thiếu lượt thoại do capture boundary | Workflow `MANUAL_TRANSCRIPT_PATCHES` |
 | Quality/accessibility | Audit contrast, font scale 1.3/2.0, reduced motion toàn app; kiểm tra edge-to-edge/predictive back/haptics trên Android thật | Một phần foundation đã có, cần verify hệ thống |
 | Production manual | Verify Google sign-in production và Safari/PWA trên iPhone thật | Vẫn nằm trong `docs/TODO-MANUAL.md` |
-| Docs sau implementation | Cập nhật `docs/DESIGN.md` và `AGENTS.md` khi keyboard/swipe/continuous audio được implement | Không đổi trạng thái hiện tại khi mới là plan |
+| Docs sau implementation | Cập nhật `docs/DESIGN.md` và `AGENTS.md` khi keyboard/swipe/continuous audio được implement | Đã làm cùng đợt implement M14 |
 
 ---
 
-## 3. M14 — Điều hướng nâng cao
+## 3. M14 — Điều hướng nâng cao — ĐÃ IMPLEMENT
 
-M14 gồm 3 workstream:
+M14 gồm 3 workstream, cả 3 đã implement (commits `b7a68b5` keyboard, shell swipe, practice swipe + tabs, `ce42061` continuous listening):
 
-1. **Keyboard navigation trên web màn hình rộng** — nhỏ, độc lập, nên làm trước.
-2. **Swipe navigation trên mobile portrait** — vừa, tách shell/practice.
-3. **Continuous listening exam audio** — lớn, thay đổi kiến trúc audio/session, làm sau cùng.
+1. **Keyboard navigation trên web màn hình rộng** — xong. Keymap thực tế ở `app/lib/core/input/keyboard_nav.dart`; guide trong AccountSheet (`keyboard_shortcut_guide.dart`). Khác plan nhỏ: shell wide web cũng dùng arrows/WASD đổi 5 tab chính theo yêu cầu user; narrow web giữ legacy (A–D chọn đáp án, arrows tua audio).
+2. **Swipe navigation trên mobile portrait** — xong. `SwipeNavigationSurface` reusable (`app/lib/core/ui/swipe_navigation_surface.dart`): touch/stylus only, edge exclusion, không wrap, không submit. Shell narrow swipe đổi 5 tab; practice swipe content đổi group (P3/P4/P7 đổi tab), bottom nav swipe đổi group; P3/P4 có tab `Tư liệu`/`Câu hỏi` reuse pattern P7.
+3. **Continuous listening exam audio** — xong. `continuous_listening.dart` controller + `ContinuousAudioEngine` abstraction; bar `continuous_listening_bar.dart` ghim dưới AppBar; playlist `ConcatenatingAudioSource` từ group bắt đầu; visible/playback index tách biệt, pill "Về câu đang phát"; hết playlist không auto-submit; persist `audioGroupIndex`/`audioPositionMs`/`audioCompleted` trong `PendingSession`, resume không autoplay; bỏ cảnh báo không-quay-lại khi continuous active; question map mở cho listening continuous.
 
-Không gom tất cả vào một commit. Mỗi workstream có test + verify Web/Android riêng.
+Đã chốt khi implement: pause được phép và vẫn xếp hạng (vì không seek/nghe lại); label tab P3/P4 là `Tư liệu`; breakpoint keyboard wide là 900 px.
+
+Còn lại của M14: **manual verification** trên web thật (autoplay fallback, slight gap giữa clips, edge swipe Safari) và Android (edge gesture conflict, offline continuous audio) — xem §8; chưa release.
 
 ---
 
@@ -272,13 +275,11 @@ Flow:
 
 | Slice | Nội dung | Commit message gợi ý | Verify gate |
 |---|---|---|---|
-| 1 | Keyboard keymap web wide + AccountSheet shortcut guide | `Add wide-web keyboard navigation for practice` | keyboard tests, web 1440×810 + 899×700 regression |
-| 2 | Main shell swipe mobile portrait | `Add swipe navigation to the mobile home shell` | shell tests, Android/Safari edge behavior |
-| 3 | Practice group swipe + bottom nav swipe + P3/P4 tabs | `Add swipe navigation to practice layouts` | practice/group layout tests, zoom/slider/chips conflicts |
-| 4 | Continuous listening exam audio | `Add continuous audio playback for listening exams` | audio controller tests, offline/web/Android manual |
-| 5 | QA/docs/release | `Verify navigation UX on web and Android` | full test + manual matrix + README/DESIGN/AGENTS updates |
-
-Không implement slice 1–4 cho tới khi user duyệt plan và các quyết định mở quan trọng.
+| 1 | Keyboard keymap web wide + AccountSheet shortcut guide — **xong** (`b7a68b5`) | `Add wide-web keyboard navigation for practice` | keyboard tests pass; còn manual web regression |
+| 2 | Main shell swipe mobile portrait — **xong** | `Add swipe navigation to the mobile home shell` | shell tests pass; còn Android/Safari edge manual |
+| 3 | Practice group swipe + bottom nav swipe + P3/P4 tabs — **xong** | `Add swipe navigation to practice layouts` | practice/group layout tests pass; còn zoom/slider/chips manual |
+| 4 | Continuous listening exam audio — **xong** (`ce42061`) | `Add continuous audio playback for listening exams` | audio controller tests pass; còn offline/web/Android manual |
+| 5 | QA/docs/release — **đang làm** | `Verify navigation UX on web and Android` | analyze/test/build xong; docs đang cập nhật; manual matrix + release chưa làm |
 
 ---
 
@@ -309,14 +310,14 @@ Không implement slice 1–4 cho tới khi user duyệt plan và các quyết đ
 
 ---
 
-## 9. Quyết định cần user duyệt trước implementation
+## 9. Quyết định đã chốt khi implement M14
 
-1. **“Chuyển tab” có đúng là tab tài liệu/câu hỏi trong practice không?** Plan hiện giả định đúng; không dùng arrows/WASD trần cho 5 tab chính của shell.
-2. **Có chấp nhận bỏ A–D làm phím chọn đáp án trên web wide không?** Đề xuất có: `1–4` chọn đáp án, `A/W/S/D` điều hướng.
-3. **Breakpoint wide cho keyboard là 900 px** theo shell, hay 840 px theo practice split? Đề xuất 900 px.
-4. **Khi đổi group bằng phím/swipe, tab đang mở có giữ nguyên không?** Đề xuất giữ tab hiện tại nếu group mới cũng có tabs; nếu không có thì reset.
-5. **Label tab P3/P4:** `Đề`, `Tư liệu`, hay `Hình/Bảng`? Đề xuất `Tư liệu` vì graphic có thể là map/form/schedule.
-6. **Continuous listening:** cho pause và vẫn xếp hạng, hay phiên có pause/free navigation bị loại khỏi leaderboard?
+1. **“Chuyển tab”** là tab tài liệu/câu hỏi trong practice. Ngoài plan ban đầu, user yêu cầu shell wide web cũng đổi 5 tab chính bằng arrows/WASD — đã implement ở `main_shell.dart`.
+2. **Web wide bỏ A–D làm phím chọn đáp án:** `1–4` chọn đáp án, `A/W/S/D` điều hướng. Narrow web giữ legacy.
+3. **Breakpoint wide cho keyboard: 900 px.**
+4. **Đổi group giữ tab hiện tại** nếu group mới cũng có tabs; nếu không thì reset.
+5. **Label tab P3/P4: `Tư liệu`**.
+6. **Continuous listening cho pause và vẫn xếp hạng** vì không cho seek/nghe lại. Nếu sau này muốn nghiêm ngặt hơn thì thêm flag `continuousAudioPaused`/`freeNavUsed` và tách leaderboard.
 
 ---
 

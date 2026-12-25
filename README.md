@@ -24,6 +24,9 @@ hoặc làm nguyên đề Listening/Reading theo format thi thật. Mục đích
 - Bảng xếp hạng theo đề + độ khó từng câu (từ lần làm đầu của người học)
 - Giao diện Blue Study responsive: floating dock trên mobile, sidebar trên màn rộng, dark mode theo setting
 - Xoay ngang tùy chọn cho P3/P4/P7 trên Android và web mobile
+- Vuốt ngang trên mobile: chuyển 5 tab chính, chuyển bài/câu và chuyển tab Tư liệu/Câu hỏi ở P3/P4/P7
+- Phím tắt web màn hình rộng: mũi tên/WASD chuyển tab và câu, 1–4 chọn đáp án; hướng dẫn nằm trong Tài khoản
+- Listening exam phát audio liên tục cả đề; điều hướng tự do, audio tiếp tục khi xem câu khác
 - Resume phiên đang làm dở, phím tắt cơ bản trên web
 - App Android tự kiểm tra bản cập nhật (APK phát hành qua GitHub Releases)
 - Admin web riêng để duyệt ngân hàng câu hỏi, import, xử lý báo lỗi
@@ -45,11 +48,11 @@ hoặc làm nguyên đề Listening/Reading theo format thi thật. Mục đích
 | M12 Xoay ngang | Xong | Toggle xoay ngang P3/P4/P7 trên Android/web mobile, split view 2 cột (`docs/DESIGN.md` §19) |
 | M13 Tải đề offline | Xong | Tải section/cả đề, local pack Android/Web IndexedDB, random offline, outbox sync (`docs/DESIGN.md` §20) |
 | Blue Study UI | Xong | v1.8.x: shell 5 tab, auth/setup/practice/result restyle, dark mode, floating dock/sidebar |
-| M14 Điều hướng nâng cao | Đã lên kế hoạch | Keyboard web màn hình rộng, swipe mobile, continuous listening audio; chi tiết trong `plan.md` |
+| M14 Điều hướng nâng cao | Xong | Keyboard web màn hình rộng, swipe mobile, tab P3/P4/P7, continuous listening audio; chi tiết trong `plan.md` |
 
 ### TODO ưu tiên
 
-- [ ] Duyệt và implement M14 theo `plan.md`: keyboard web màn hình rộng + guide trong Account/Settings, swipe mobile, continuous listening audio
+- [ ] Kiểm tra thủ công M14 trên Chrome/Safari/Android: cử chỉ vuốt, phím tắt, audio listening liền mạch và resume
 - [ ] M10 còn lại: đo baseline reads/writes trên Web + APK, cache kết quả/leaderboard, verify media cache end-to-end, giảm writes không cần thiết
 - [ ] M8 còn lại: `generate` (sinh câu mới), thống kê charts, màn câu sai chuyên biệt
 - [ ] Hoàn thiện admin/editor cho M7: edit `transcriptVi`, approve từng group, preserve explanation fields khi lưu
@@ -110,6 +113,9 @@ bank, or sit a full Listening/Reading test in the real exam format. Built for se
 - Per-exam leaderboard and per-question difficulty (from learners' first attempts)
 - Responsive Blue Study UI: floating dock on mobile, sidebar on wide layouts, configurable dark mode
 - Optional landscape mode for P3/P4/P7 on Android and mobile web
+- Mobile horizontal swipes: switch the 5 main tabs, move between question groups, and switch Material/Questions tabs in P3/P4/P7
+- Wide-web keyboard shortcuts: arrows/WASD for tabs and questions, 1–4 for answers; a shortcut guide lives in Account
+- Continuous listening exam audio; navigate freely while audio keeps playing in exam order
 - Session resume, basic keyboard shortcuts on web
 - Android app self-checks for updates (APKs distributed via GitHub Releases)
 - Separate admin web app for bank curation, import review and report handling
@@ -131,11 +137,11 @@ bank, or sit a full Listening/Reading test in the real exam format. Built for se
 | M12 Landscape mode | Done | Optional landscape toggle for P3/P4/P7 on Android/mobile web with two-column split view (`docs/DESIGN.md` §19) |
 | M13 Offline exam packs | Done | Section/full-exam downloads, local packs on Android/Web IndexedDB, offline random drills, outbox sync (`docs/DESIGN.md` §20) |
 | Blue Study UI | Done | v1.8.x: five-tab shell, auth/setup/practice/result restyle, dark mode, floating dock/sidebar |
-| M14 Advanced navigation UX | Planned | Wide-web keyboard navigation, mobile swipe gestures, continuous listening audio; details in `plan.md` |
+| M14 Advanced navigation UX | Done | Wide-web keyboard navigation, mobile swipes, P3/P4/P7 tabs, continuous listening audio; details in `plan.md` |
 
 ### Priority TODO
 
-- [ ] Review and implement M14 from `plan.md`: wide-web keyboard navigation + Account/Settings shortcut guide, mobile swipe gestures, continuous listening audio
+- [ ] Manually verify M14 on Chrome/Safari/Android: swipe gestures, keyboard shortcuts, continuous listening audio and resume
 - [ ] Remaining M10 items: measure baseline reads/writes on Web + APK, cache results/leaderboard, verify media caching end-to-end, reduce unnecessary writes
 - [ ] Remaining M8 items: `generate` (new question synthesis), charted stats, dedicated wrong-answer screen
 - [ ] Finish the M7 admin/editor flow: edit `transcriptVi`, approve individual groups, preserve explanation fields on save

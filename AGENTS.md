@@ -18,9 +18,17 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
   waveform peaks T01–T03 đã upload.
 - App (M4+M5): luyện đủ 7 part — random không lặp (cycle reset), nguồn câu
   mới/trộn/câu sai, practice vs test (listening nghe 1 lần, reading đếm ngược
-  theo pace thật 22/30/60 s mỗi câu), phím tắt web (1-4/A-D, Space, ←/→, Enter),
+  theo pace thật 22/30/60 s mỗi câu), phím tắt web (M14: wide ≥900px dùng 1-4 chọn,
+  WASD/mũi tên điều hướng bài + tab tài liệu/câu hỏi, Ctrl+←/→ tua, guide trong
+  AccountSheet; narrow giữ legacy 1-4/A-D, ←/→ tua; Space, Enter),
   review + làm lại câu sai, resume phiên (shared_preferences `pendingSession.v1`),
   streak/today stats ở Home, báo lỗi câu hỏi (collection `reports`).
+- M14 điều hướng nâng cao (chưa release): vuốt mobile portrait — shell narrow đổi
+  5 tab, practice content/bottom nav đổi bài (P3/P4/P7 content đổi tab
+  Tư liệu/Đoạn văn ↔ Câu hỏi, touch/stylus only, edge exclusion, không tự nộp);
+  đề Listening phát continuous playlist (visible/playback index tách biệt, bar ghim
+  dưới AppBar, không seek/speed, hết playlist không auto-submit, tiến độ audio lưu
+  trong PendingSession). Chi tiết `plan.md`.
 - M12 xoay ngang: web rộng (≥ 840 px) P3/P4 có graphic dùng split view như P7;
   Android + web mobile có công tắc xoay ngang on/off trong AppBar Practice/Review
   (P3/P4/P7) — bật thì lock landscape và dùng 2 cột (ảnh/passage | câu hỏi + đáp án),
