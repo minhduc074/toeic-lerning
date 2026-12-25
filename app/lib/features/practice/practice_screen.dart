@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/firebase/providers.dart';
+import '../../core/input/keyboard_nav.dart';
 import '../../core/models/exam.dart';
 import '../../core/models/question_group.dart';
 import '../../core/models/study_group.dart';
@@ -421,8 +422,9 @@ String _practiceSubtitle(int part) => switch (part) {
   _ => 'Reading · đọc đoạn văn và trả lời',
 };
 
-/// Web/desktop keys (DESIGN §8.3): 1–4 / A–D choose for the first
-/// unanswered question, Space play/pause, ←/→ seek 5 s, Enter next.
+/// Web/desktop shortcuts. Wide web uses WASD/arrows for group navigation,
+/// 1–4 for answers and Ctrl+arrows for audio seek; narrow web keeps the
+/// legacy 1–4/A–D answer and arrow-seek mapping.
 class _Shortcuts extends ConsumerWidget {
   const _Shortcuts({
     required this.group,
@@ -440,51 +442,72 @@ class _Shortcuts extends ConsumerWidget {
       autofocus: true,
       onKeyEvent: (_, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final focus = FocusManager.instance.primaryFocus?.context?.widget;
+        if (focus is EditableText) return KeyEventResult.ignored;
+
         final ctrl = ref.read(sessionControllerProvider.notifier);
         final s = ref.read(sessionControllerProvider);
         if (s == null) return KeyEventResult.ignored;
-        final key = event.logicalKey;
         final audio = activeAudio.value;
+        final keyboard = HardwareKeyboard.instance;
+        final wideWeb =
+            ref.read(webLayoutProvider) &&
+            MediaQuery.sizeOf(context).width >= 900;
+        final action = practiceKeyAction(
+          event.logicalKey,
+          wideWeb: wideWeb,
+          review: review,
+          audioAvailable: audio != null,
+          audioCanSeek: audio?.canSeek ?? false,
+          control: keyboard.isControlPressed,
+          shift: keyboard.isShiftPressed,
+          alt: keyboard.isAltPressed,
+          meta: keyboard.isMetaPressed,
+        );
+        if (action == null) return KeyEventResult.ignored;
 
-        if (key == LogicalKeyboardKey.space && audio != null) {
-          audio.toggle();
-          return KeyEventResult.handled;
-        }
-        if (key == LogicalKeyboardKey.arrowLeft ||
-            key == LogicalKeyboardKey.arrowRight) {
-          final back = key == LogicalKeyboardKey.arrowLeft;
-          if (audio != null && audio.canSeek) {
-            audio.seekBy(Duration(seconds: back ? -5 : 5));
-          } else if (review) {
-            ctrl.goTo(s.groupIndex + (back ? -1 : 1));
-          }
-          return KeyEventResult.handled;
-        }
-        if (key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter) {
-          if (review) {
-            ctrl.goTo(s.groupIndex + 1);
-          } else if (canAdvance(s, group)) {
-            onNext(context, ref, s);
-          }
-          return KeyEventResult.handled;
-        }
-        if (review) return KeyEventResult.ignored;
-
-        final label = key.keyLabel.toUpperCase();
-        final letter = switch (label) {
-          '1' || 'A' => 'A',
-          '2' || 'B' => 'B',
-          '3' || 'C' => 'C',
-          '4' || 'D' => 'D',
-          _ => null,
-        };
-        if (letter == null) return KeyEventResult.ignored;
-        final target = group.questions
-            .where((q) => s.answerOf(group.id, q.no) == null)
-            .firstOrNull;
-        if (target != null && optionLetters(group, target).contains(letter)) {
-          ctrl.answer(group.id, target.no, letter);
+        switch (action) {
+          case PracticeKeyAction.toggleAudio:
+            audio!.toggle();
+          case PracticeKeyAction.seekBack:
+            audio!.seekBy(const Duration(seconds: -5));
+          case PracticeKeyAction.seekForward:
+            audio!.seekBy(const Duration(seconds: 5));
+          case PracticeKeyAction.previousGroup:
+            if (review || _canGoBack(s, group, review)) {
+              ctrl.goTo(s.groupIndex - 1);
+            }
+          case PracticeKeyAction.nextGroup:
+            if (review) {
+              if (!s.isLastGroup) ctrl.goTo(s.groupIndex + 1);
+            } else if (!s.isLastGroup && canAdvance(s, group)) {
+              unawaited(onNext(context, ref, s));
+            }
+          case PracticeKeyAction.primaryNext:
+            if (review) {
+              if (!s.isLastGroup) ctrl.goTo(s.groupIndex + 1);
+            } else if (canAdvance(s, group)) {
+              unawaited(onNext(context, ref, s));
+            }
+          case PracticeKeyAction.answerA ||
+              PracticeKeyAction.answerB ||
+              PracticeKeyAction.answerC ||
+              PracticeKeyAction.answerD:
+            if (review) return KeyEventResult.ignored;
+            final letter = switch (action) {
+              PracticeKeyAction.answerA => 'A',
+              PracticeKeyAction.answerB => 'B',
+              PracticeKeyAction.answerC => 'C',
+              PracticeKeyAction.answerD => 'D',
+              _ => throw StateError('unreachable'),
+            };
+            final target = group.questions
+                .where((q) => s.answerOf(group.id, q.no) == null)
+                .firstOrNull;
+            if (target != null &&
+                optionLetters(group, target).contains(letter)) {
+              ctrl.answer(group.id, target.no, letter);
+            }
         }
         return KeyEventResult.handled;
       },

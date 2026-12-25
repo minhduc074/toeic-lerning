@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase/providers.dart';
+import '../../core/input/keyboard_nav.dart';
 import '../../core/models/exam.dart';
 import '../../core/offline/offline_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -100,6 +101,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final wide = isWideLayout(context);
+    final keyboardNav = wide && ref.watch(webPlatformProvider);
     final active = ref.watch(mainTabProvider);
     final unlocked = ref.watch(examsUnlockedProvider);
     _visitedTabs.add(active);
@@ -132,7 +134,7 @@ class _MainShellState extends ConsumerState<MainShell> {
           )
         : const LockedNotice();
 
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: context.tokens.bg,
       body: wide
           ? Row(
@@ -168,6 +170,35 @@ class _MainShellState extends ConsumerState<MainShell> {
                 ),
               ],
             ),
+    );
+    return Focus(
+      autofocus: keyboardNav,
+      onKeyEvent: keyboardNav
+          ? (_, event) {
+              if (event is! KeyDownEvent) return KeyEventResult.ignored;
+              final focus = FocusManager.instance.primaryFocus?.context?.widget;
+              if (focus is EditableText) return KeyEventResult.ignored;
+              final keyboard = HardwareKeyboard.instance;
+              final direction = shellTabDirection(
+                event.logicalKey,
+                control: keyboard.isControlPressed,
+                shift: keyboard.isShiftPressed,
+                alt: keyboard.isAltPressed,
+                meta: keyboard.isMetaPressed,
+              );
+              if (direction == null) return KeyEventResult.ignored;
+              final current = ref.read(mainTabProvider);
+              final next =
+                  current + (direction == TabNavDirection.next ? 1 : -1);
+              if (next < 0 || next >= navItems.length) {
+                return KeyEventResult.handled;
+              }
+              HapticFeedback.selectionClick();
+              ref.read(mainTabProvider.notifier).select(next);
+              return KeyEventResult.handled;
+            }
+          : null,
+      child: scaffold,
     );
   }
 }

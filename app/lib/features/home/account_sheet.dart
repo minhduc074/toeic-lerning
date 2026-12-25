@@ -10,6 +10,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_mode_controller.dart';
 import '../../core/ui/app_buttons.dart';
 import '../../core/ui/app_icons.dart';
+import '../../core/ui/keyboard_shortcut_guide.dart';
+import '../../core/ui/responsive.dart';
 
 import 'install_guide.dart';
 import '../../core/update/update_checker.dart';
@@ -118,6 +120,9 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     final email = user?.email ?? user?.uid ?? 'Tài khoản';
     final name = (appUser?.displayName ?? user?.displayName ?? '').trim();
     final initial = name.isEmpty ? 'T' : name.characters.first.toUpperCase();
+    final showShortcutGuide =
+        ref.watch(webPlatformProvider) &&
+        MediaQuery.sizeOf(context).width >= 900;
 
     return SafeArea(
       child: ConstrainedBox(
@@ -278,6 +283,10 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                 onChanged: (value) =>
                     _saveSettings(settings.copyWith(showOnLeaderboard: value)),
               ),
+              if (showShortcutGuide) ...[
+                const SizedBox(height: 8),
+                const KeyboardShortcutGuide(),
+              ],
               const Divider(height: 26),
               if (kIsWeb) ...[
                 SecondaryButton(

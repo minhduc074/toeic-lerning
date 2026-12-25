@@ -1,4 +1,8 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final webPlatformProvider = Provider<bool>((_) => kIsWeb);
 
 /// Wide 16:9 navigation layout starts at 900 px (design-lab media query).
 bool isWideLayout(BuildContext context) =>
