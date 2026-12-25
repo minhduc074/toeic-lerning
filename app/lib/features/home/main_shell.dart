@@ -13,6 +13,7 @@ import '../../core/ui/app_card.dart';
 import '../../core/ui/app_icons.dart';
 import '../../core/ui/brand_mark.dart';
 import '../../core/ui/responsive.dart';
+import '../../core/ui/swipe_navigation_surface.dart';
 import '../../core/update/update_checker.dart';
 import '../exam/exam_setup.dart';
 import '../groups/groups_screen.dart';
@@ -160,7 +161,27 @@ class _MainShellState extends ConsumerState<MainShell> {
           : Column(
               children: [
                 const MainHeader(),
-                Expanded(child: content),
+                Expanded(
+                  child: SwipeNavigationSurface(
+                    onSwipePrevious: active > 0
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            ref
+                                .read(mainTabProvider.notifier)
+                                .select(active - 1);
+                          }
+                        : null,
+                    onSwipeNext: active < navItems.length - 1
+                        ? () {
+                            HapticFeedback.selectionClick();
+                            ref
+                                .read(mainTabProvider.notifier)
+                                .select(active + 1);
+                          }
+                        : null,
+                    child: content,
+                  ),
+                ),
                 FloatingDockNav(
                   active: active,
                   onSelect: (index) {
