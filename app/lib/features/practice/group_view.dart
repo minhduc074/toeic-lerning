@@ -36,6 +36,7 @@ class GroupView extends ConsumerStatefulWidget {
     this.audioLeading,
     this.audioTrailing,
     this.tabIndex,
+    this.showAudio = true,
   });
 
   final QuestionGroup group;
@@ -50,6 +51,9 @@ class GroupView extends ConsumerStatefulWidget {
 
   /// Shared material/question tab index across question groups.
   final ValueNotifier<int>? tabIndex;
+
+  /// False when a continuous listening player owns audio playback.
+  final bool showAudio;
 
   @override
   ConsumerState<GroupView> createState() => _GroupViewState();
@@ -107,7 +111,9 @@ class _GroupViewState extends ConsumerState<GroupView> {
         ),
     ];
 
-    if (group.hasAudio && s.groupAudioRole != AudioRole.speaker) {
+    if (widget.showAudio &&
+        group.hasAudio &&
+        s.groupAudioRole != AudioRole.speaker) {
       // Listening: compact player row pinned on top (with optional prev/next
       // flanking it), content scrolls underneath.
       return Column(
@@ -157,7 +163,9 @@ class _GroupViewState extends ConsumerState<GroupView> {
       );
     }
 
-    if (group.hasAudio && s.groupAudioRole == AudioRole.speaker) {
+    if (widget.showAudio &&
+        group.hasAudio &&
+        s.groupAudioRole == AudioRole.speaker) {
       return Column(
         children: [
           Padding(

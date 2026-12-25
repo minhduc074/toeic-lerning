@@ -18,8 +18,11 @@ import '../../core/ui/app_buttons.dart';
 import '../../core/ui/app_icons.dart';
 import '../../core/ui/swipe_navigation_surface.dart';
 import 'audio_player_widget.dart';
+import 'continuous_listening.dart';
+import 'continuous_listening_bar.dart';
 import 'group_view.dart';
 import 'landscape_mode.dart';
+import 'media_cache.dart';
 import 'session_controller.dart';
 
 /// Practice / test screen for every part. With [review] it walks the
@@ -34,22 +37,128 @@ class PracticeScreen extends ConsumerStatefulWidget {
   ConsumerState<PracticeScreen> createState() => _PracticeScreenState();
 }
 
-class _PracticeScreenState extends ConsumerState<PracticeScreen> {
+class _PracticeScreenState extends ConsumerState<PracticeScreen>
+    with WidgetsBindingObserver {
   final ValueNotifier<int> _tabIndex = ValueNotifier(0);
+  ContinuousListeningController? _listening;
+  String? _listeningSessionId;
+  int? _lastPlaybackGroup;
+  ProviderSubscription<PracticeState?>? _sessionSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _sessionSub = ref.listenManual<PracticeState?>(
+      sessionControllerProvider,
+      (_, next) => _syncListening(next),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _applyLandscape(ref.read(landscapeModeProvider));
+      if (!mounted) return;
+      _applyLandscape(ref.read(landscapeModeProvider));
+      _syncListening(ref.read(sessionControllerProvider));
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_listening?.pause());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _sessionSub?.close();
+    _disposeListeningController();
     _tabIndex.dispose();
     unawaited(applyLandscapeOrientation(false));
     super.dispose();
+  }
+
+  void _syncListening(PracticeState? s) {
+    final continuous =
+        s != null &&
+        s.phase == PracticePhase.ready &&
+        !widget.review &&
+        isContinuousListening(s);
+    final id = continuous ? s.sessionId : null;
+    if (id == _listeningSessionId) return;
+    _listeningSessionId = id;
+    _disposeListeningController();
+    if (!continuous) return;
+
+    final startGroup = s.audioGroupIndex.clamp(
+      0,
+      s.groups.isEmpty ? 0 : s.groups.length - 1,
+    );
+    final startPosition = Duration(
+      milliseconds: s.audioPositionMs < 0 ? 0 : s.audioPositionMs,
+    );
+    final container = ProviderScope.containerOf(context, listen: false);
+    final controller = ContinuousListeningController(
+      sessionId: s.sessionId,
+      groups: s.groups,
+      prepareAudio: (path) =>
+          ref.read(practiceMediaCacheProvider).prepareAudio(path),
+      engine: ref.read(continuousAudioEngineProvider)(),
+      startGroupIndex: startGroup,
+      initialPosition: startPosition,
+      initiallyCompleted: s.audioCompleted,
+      autoPlay:
+          !s.audioCompleted &&
+          startGroup == 0 &&
+          startPosition == Duration.zero,
+      onProgress: (groupIndex, position, completed) {
+        final current = container.read(sessionControllerProvider);
+        if (current == null || current.sessionId != s.sessionId) return;
+        container
+            .read(sessionControllerProvider.notifier)
+            .setListeningAudioProgress(
+              groupIndex: groupIndex,
+              positionMs: position.inMilliseconds,
+              completed: completed,
+            );
+      },
+    );
+    _listening = controller;
+    _lastPlaybackGroup = controller.playbackGroupIndex;
+    controller.addListener(_onListeningChanged);
+    unawaited(controller.start());
+    if (mounted) setState(() {});
+  }
+
+  void _disposeListeningController() {
+    final controller = _listening;
+    _listening = null;
+    _lastPlaybackGroup = null;
+    if (controller != null) {
+      controller.removeListener(_onListeningChanged);
+      controller.dispose();
+    }
+  }
+
+  void _onListeningChanged() {
+    final controller = _listening;
+    if (controller == null) return;
+    final playback = controller.playbackGroupIndex;
+    final previous = _lastPlaybackGroup;
+    if (playback == previous) return;
+    _lastPlaybackGroup = playback;
+    final s = ref.read(sessionControllerProvider);
+    if (previous != null && s != null && s.groupIndex == previous) {
+      ref.read(sessionControllerProvider.notifier).goTo(playback);
+    }
+  }
+
+  void _returnToAudio() {
+    final controller = _listening;
+    if (controller == null) return;
+    ref
+        .read(sessionControllerProvider.notifier)
+        .goTo(controller.playbackGroupIndex);
   }
 
   Future<void> _applyLandscape(bool enabled) async {
@@ -142,6 +251,8 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
     final examPrefix = s.isExam ? '${s.examLabel} · ' : '';
     final landscape = ref.watch(landscapeModeProvider);
     final isWeb = ref.watch(webLayoutProvider);
+    final listening = _listening;
+    final continuous = listening != null;
     final showLandscapeToggle =
         (part == 3 || part == 4 || part == 7) &&
         !(isWeb && MediaQuery.sizeOf(context).width >= 840);
@@ -165,6 +276,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
     return _Shortcuts(
       group: group,
       review: review,
+      listening: listening,
       child: Scaffold(
         appBar: AppBar(
           toolbarHeight: 58,
@@ -208,11 +320,13 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
             if (!review &&
                 (s.section == ExamSection.reading ||
                     s.groupAudioRole == AudioRole.speaker ||
-                    s.groupAudioRole == AudioRole.host))
+                    s.groupAudioRole == AudioRole.host ||
+                    continuous))
               _compactAppBarIcon(
                 icon: Icons.grid_view_outlined,
                 tooltip: 'Bảng câu hỏi',
-                onPressed: () => showQuestionMap(context, ref),
+                onPressed: () =>
+                    showQuestionMap(context, ref, listening: listening),
               ),
             if (!review && s.groupAudioRole == AudioRole.speaker)
               _compactAppBarIcon(
@@ -310,6 +424,12 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                   ),
                 ),
               ),
+            if (listening != null)
+              ContinuousListeningBar(
+                controller: listening,
+                visibleGroupIndex: s.groupIndex,
+                onReturnToAudio: _returnToAudio,
+              ),
             Expanded(
               child: SwipeNavigationSurface(
                 onSwipePrevious: swipePrevious,
@@ -321,6 +441,7 @@ class _PracticeScreenState extends ConsumerState<PracticeScreen> {
                   audioLeading: null,
                   audioTrailing: null,
                   tabIndex: _tabIndex,
+                  showAudio: !continuous,
                   onAudioCompleted:
                       !review &&
                           s.groupAudioRole == AudioRole.host &&
@@ -462,11 +583,13 @@ class _Shortcuts extends ConsumerWidget {
     required this.group,
     required this.review,
     required this.child,
+    this.listening,
   });
 
   final QuestionGroup group;
   final bool review;
   final Widget child;
+  final ContinuousListeningController? listening;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -489,8 +612,8 @@ class _Shortcuts extends ConsumerWidget {
           event.logicalKey,
           wideWeb: wideWeb,
           review: review,
-          audioAvailable: audio != null,
-          audioCanSeek: audio?.canSeek ?? false,
+          audioAvailable: listening != null || audio != null,
+          audioCanSeek: listening == null && (audio?.canSeek ?? false),
           control: keyboard.isControlPressed,
           shift: keyboard.isShiftPressed,
           alt: keyboard.isAltPressed,
@@ -500,7 +623,11 @@ class _Shortcuts extends ConsumerWidget {
 
         switch (action) {
           case PracticeKeyAction.toggleAudio:
-            audio!.toggle();
+            if (listening != null) {
+              unawaited(listening!.toggle());
+            } else {
+              audio!.toggle();
+            }
           case PracticeKeyAction.seekBack:
             audio!.seekBy(const Duration(seconds: -5));
           case PracticeKeyAction.seekForward:
@@ -541,6 +668,9 @@ class _Shortcuts extends ConsumerWidget {
     );
   }
 }
+
+bool isContinuousListening(PracticeState s) =>
+    s.isExam && s.section == ExamSection.listening && s.studyGroupId == null;
 
 /// Practice needs every question answered before moving on; test mode can
 /// skip (unanswered counts as wrong).
@@ -650,6 +780,7 @@ Future<void> onNext(
   final ctrl = ref.read(sessionControllerProvider.notifier);
   if (!s.isLastGroup) {
     if (s.section == ExamSection.listening &&
+        !isContinuousListening(s) &&
         s.groupAudioRole != AudioRole.speaker &&
         s.groupAudioRole != AudioRole.host) {
       final group = s.currentGroup!;
@@ -688,65 +819,82 @@ Future<void> onNext(
 
 /// Question-number map for full reading exams: jump directly to the group
 /// containing any question and see which questions are still unanswered.
-Future<void> showQuestionMap(BuildContext context, WidgetRef ref) {
+Future<void> showQuestionMap(
+  BuildContext context,
+  WidgetRef ref, {
+  ContinuousListeningController? listening,
+}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => Consumer(
       builder: (context, ref, _) {
-        final s = ref.watch(sessionControllerProvider)!;
-        final ctrl = ref.read(sessionControllerProvider.notifier);
-        final entries = [
-          for (final (groupIndex, g) in s.groups.indexed)
-            for (final q in g.questions)
-              (groupIndex: groupIndex, qno: q.no, groupId: g.id),
-        ];
-        final answered = s.answers.length;
-        final scheme = Theme.of(context).colorScheme;
+        Widget buildMap() {
+          final s = ref.watch(sessionControllerProvider)!;
+          final ctrl = ref.read(sessionControllerProvider.notifier);
+          final entries = [
+            for (final (groupIndex, g) in s.groups.indexed)
+              for (final q in g.questions)
+                (groupIndex: groupIndex, qno: q.no, groupId: g.id),
+          ];
+          final answered = s.answers.length;
+          final scheme = Theme.of(context).colorScheme;
 
-        return SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.72,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Bảng câu hỏi',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$answered/${s.totalQuestions} câu đã trả lời — chạm một số để nhảy tới.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final entry in entries)
-                          _QuestionMapChip(
-                            qno: entry.qno,
-                            answered:
-                                s.answerOf(entry.groupId, entry.qno) != null,
-                            current: entry.groupIndex == s.groupIndex,
-                            color: scheme.primary,
-                            onTap: () {
-                              ctrl.goTo(entry.groupIndex);
-                              Navigator.of(context).pop();
-                            },
-                          ),
-                      ],
+          return SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.72,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Bảng câu hỏi',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$answered/${s.totalQuestions} câu đã trả lời — chạm một số để nhảy tới.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final entry in entries)
+                            _QuestionMapChip(
+                              qno: entry.qno,
+                              answered:
+                                  s.answerOf(entry.groupId, entry.qno) != null,
+                              current: entry.groupIndex == s.groupIndex,
+                              playing:
+                                  listening != null &&
+                                  !listening.completed &&
+                                  entry.groupIndex ==
+                                      listening.playbackGroupIndex,
+                              color: scheme.primary,
+                              onTap: () {
+                                ctrl.goTo(entry.groupIndex);
+                                Navigator.of(context).pop();
+                              },
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          );
+        }
+
+        if (listening == null) return buildMap();
+        return AnimatedBuilder(
+          animation: listening,
+          builder: (_, _) => buildMap(),
         );
       },
     ),
@@ -760,11 +908,13 @@ class _QuestionMapChip extends StatelessWidget {
     required this.current,
     required this.color,
     required this.onTap,
+    this.playing = false,
   });
 
   final int qno;
   final bool answered;
   final bool current;
+  final bool playing;
   final Color color;
   final VoidCallback onTap;
 
@@ -773,6 +923,8 @@ class _QuestionMapChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final border = current
         ? color
+        : playing
+        ? scheme.tertiary
         : answered
         ? scheme.primary
         : scheme.outlineVariant;
@@ -788,12 +940,27 @@ class _QuestionMapChip extends StatelessWidget {
           border: Border.all(color: border, width: current ? 2 : 1),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(
-          '$qno',
-          style: TextStyle(
-            fontWeight: current || answered ? FontWeight.w700 : null,
-            color: answered ? scheme.onPrimaryContainer : null,
-          ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Text(
+              '$qno',
+              style: TextStyle(
+                fontWeight: current || answered ? FontWeight.w700 : null,
+                color: answered ? scheme.onPrimaryContainer : null,
+              ),
+            ),
+            if (playing)
+              Positioned(
+                right: 2,
+                top: 2,
+                child: Icon(
+                  Icons.headphones_outlined,
+                  size: 11,
+                  color: scheme.tertiary,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -808,7 +975,11 @@ bool _showBackNav(PracticeState s, QuestionGroup group, bool review) {
   final freeListeningNavigation =
       s.groupAudioRole == AudioRole.speaker ||
       s.groupAudioRole == AudioRole.host;
-  return review || readingTest || freeListeningNavigation || !s.isTest;
+  return review ||
+      readingTest ||
+      freeListeningNavigation ||
+      isContinuousListening(s) ||
+      !s.isTest;
 }
 
 bool _canGoBack(PracticeState s, QuestionGroup group, bool review) =>
@@ -877,46 +1048,53 @@ class _NavBar extends ConsumerWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-          child: Row(
-            children: [
-              if (showBack)
-                SecondaryButton(
-                  label: 'Trước',
-                  icon: AppIcons.previous,
-                  compact: true,
-                  expand: false,
-                  onPressed: canBack ? () => ctrl.goTo(s.groupIndex - 1) : null,
-                )
-              else
-                const SizedBox(width: 4),
-              if (!review && s.isExam && !s.isLastGroup) ...[
-                const SizedBox(width: 8),
-                SecondaryButton(
-                  label: 'Nộp',
-                  compact: true,
-                  expand: false,
-                  tone: SecondaryButtonTone.accent,
-                  onPressed: () => submitSession(context, ref, s),
-                ),
-              ],
-              Expanded(
-                child: Text(
-                  '$unit ${s.groupIndex + 1}/${s.groups.length}',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final tight = constraints.maxWidth < 400;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Row(
+                children: [
+                  if (showBack)
+                    SecondaryButton(
+                      label: 'Trước',
+                      icon: tight ? null : AppIcons.previous,
+                      compact: true,
+                      expand: false,
+                      onPressed: canBack
+                          ? () => ctrl.goTo(s.groupIndex - 1)
+                          : null,
+                    )
+                  else
+                    const SizedBox(width: 4),
+                  if (!review && s.isExam && !s.isLastGroup) ...[
+                    SizedBox(width: tight ? 4 : 8),
+                    SecondaryButton(
+                      label: 'Nộp',
+                      compact: true,
+                      expand: false,
+                      tone: SecondaryButtonTone.accent,
+                      onPressed: () => submitSession(context, ref, s),
+                    ),
+                  ],
+                  Expanded(
+                    child: Text(
+                      '$unit ${s.groupIndex + 1}/${s.groups.length}',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                  PrimaryButton(
+                    label: primary.label,
+                    icon: tight ? null : primary.icon,
+                    compact: true,
+                    expand: false,
+                    onPressed: primary.onPressed,
+                  ),
+                ],
               ),
-              PrimaryButton(
-                label: primary.label,
-                icon: primary.icon,
-                compact: true,
-                expand: false,
-                onPressed: primary.onPressed,
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

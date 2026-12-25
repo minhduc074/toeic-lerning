@@ -29,6 +29,9 @@ class PendingSession {
     this.roundId,
     this.groupAudioRole,
     this.groupAutoAdvance = true,
+    this.audioGroupIndex = 0,
+    this.audioPositionMs = 0,
+    this.audioCompleted = false,
   });
 
   final String uid;
@@ -49,6 +52,9 @@ class PendingSession {
   final String? roundId;
   final AudioRole? groupAudioRole;
   final bool groupAutoAdvance;
+  final int audioGroupIndex;
+  final int audioPositionMs;
+  final bool audioCompleted;
 
   Map<String, Object?> toJson() => {
     'uid': uid,
@@ -69,6 +75,9 @@ class PendingSession {
     'roundId': roundId,
     'groupAudioRole': groupAudioRole?.name,
     'groupAutoAdvance': groupAutoAdvance,
+    'audioGroupIndex': audioGroupIndex,
+    'audioPositionMs': audioPositionMs,
+    'audioCompleted': audioCompleted,
   };
 
   factory PendingSession.fromJson(Map<String, dynamic> j) => PendingSession(
@@ -94,6 +103,9 @@ class PendingSession {
         ? null
         : AudioRole.values.byName(j['groupAudioRole'] as String),
     groupAutoAdvance: j['groupAutoAdvance'] as bool? ?? true,
+    audioGroupIndex: j['audioGroupIndex'] as int? ?? 0,
+    audioPositionMs: j['audioPositionMs'] as int? ?? 0,
+    audioCompleted: j['audioCompleted'] as bool? ?? false,
   );
 }
 

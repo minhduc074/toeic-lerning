@@ -44,6 +44,9 @@ class PracticeState {
     this.roundId,
     this.groupAudioRole,
     this.groupAutoAdvance = true,
+    this.audioGroupIndex = 0,
+    this.audioPositionMs = 0,
+    this.audioCompleted = false,
   });
 
   final PracticePhase phase;
@@ -77,6 +80,9 @@ class PracticeState {
   final String? roundId;
   final AudioRole? groupAudioRole;
   final bool groupAutoAdvance;
+  final int audioGroupIndex;
+  final int audioPositionMs;
+  final bool audioCompleted;
 
   bool get finished => phase == PracticePhase.finished;
   bool get isTest => mode == SessionMode.test;
@@ -126,6 +132,9 @@ class PracticeState {
     String? roundId,
     AudioRole? groupAudioRole,
     bool? groupAutoAdvance,
+    int? audioGroupIndex,
+    int? audioPositionMs,
+    bool? audioCompleted,
   }) => PracticeState(
     phase: phase ?? this.phase,
     part: part,
@@ -151,6 +160,9 @@ class PracticeState {
     roundId: roundId ?? this.roundId,
     groupAudioRole: groupAudioRole ?? this.groupAudioRole,
     groupAutoAdvance: groupAutoAdvance ?? this.groupAutoAdvance,
+    audioGroupIndex: audioGroupIndex ?? this.audioGroupIndex,
+    audioPositionMs: audioPositionMs ?? this.audioPositionMs,
+    audioCompleted: audioCompleted ?? this.audioCompleted,
   );
 }
 
@@ -533,6 +545,30 @@ class SessionController extends Notifier<PracticeState?> {
     _persist().ignore();
   }
 
+  void setListeningAudioProgress({
+    required int groupIndex,
+    required int positionMs,
+    required bool completed,
+  }) {
+    final s = state;
+    if (s == null || s.phase != PracticePhase.ready) return;
+    final index = groupIndex.clamp(
+      0,
+      s.groups.isEmpty ? 0 : s.groups.length - 1,
+    );
+    if (s.audioGroupIndex == index &&
+        s.audioPositionMs == positionMs &&
+        s.audioCompleted == completed) {
+      return;
+    }
+    state = s.copyWith(
+      audioGroupIndex: index,
+      audioPositionMs: positionMs,
+      audioCompleted: completed,
+    );
+    _persist().ignore();
+  }
+
   void _fail(String msg) =>
       state = state?.copyWith(phase: PracticePhase.error, error: msg);
 
@@ -592,6 +628,9 @@ class SessionController extends Notifier<PracticeState?> {
         roundId: s.roundId,
         groupAudioRole: s.groupAudioRole,
         groupAutoAdvance: s.groupAutoAdvance,
+        audioGroupIndex: s.audioGroupIndex,
+        audioPositionMs: s.audioPositionMs,
+        audioCompleted: s.audioCompleted,
       ),
     );
   }
@@ -646,6 +685,9 @@ class SessionController extends Notifier<PracticeState?> {
         sessionId: p.sessionId,
         startedAt: DateTime.now().subtract(Duration(seconds: p.elapsedSec)),
         resetSeen: p.resetSeen,
+        audioGroupIndex: p.audioGroupIndex,
+        audioPositionMs: p.audioPositionMs,
+        audioCompleted: p.audioCompleted,
       );
       _syncMediaPreload();
       return true;

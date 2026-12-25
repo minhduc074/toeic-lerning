@@ -25,6 +25,9 @@ void main() {
       roundId: 'round-1',
       groupAudioRole: AudioRole.speaker,
       groupAutoAdvance: false,
+      audioGroupIndex: 3,
+      audioPositionMs: 12500,
+      audioCompleted: true,
     );
 
     final restored = PendingSession.fromJson(pending.toJson());
@@ -33,6 +36,9 @@ void main() {
     expect(restored.roundId, 'round-1');
     expect(restored.groupAudioRole, AudioRole.speaker);
     expect(restored.groupAutoAdvance, isFalse);
+    expect(restored.audioGroupIndex, 3);
+    expect(restored.audioPositionMs, 12500);
+    expect(restored.audioCompleted, isTrue);
     expect(restored.groupIds, pending.groupIds);
     expect(restored.answers, pending.answers);
   });
