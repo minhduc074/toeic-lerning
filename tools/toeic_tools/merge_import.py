@@ -161,7 +161,10 @@ def bump_content_version(auth: FirebaseCliAuth) -> None:
         firestore_write(version_path, {"version": 1}, auth)
         return
     root = fs_base().rsplit("/documents", 1)[0]
-    document = f"{fs_base()}/{version_path}"
+    document = (
+        fs_base().split("https://firestore.googleapis.com/v1/", 1)[1]
+        + f"/{version_path}"
+    )
     body = json.dumps({
         "writes": [{
             "transform": {
@@ -232,7 +235,7 @@ def build_groups(test: str, answers: dict[str, str], questions: list[dict],
         opts = (src or {}).get("options", {})
         if not opts and tr.get("optionsText"):
             opts = tr["optionsText"]
-        q = {"no": qno, "prompt": (src or {}).get("prompt", ""),
+        q = {"no": qno, "prompt": "" if part <= 2 else (src or {}).get("prompt", ""),
              "options": [{"key": k, "text": v} for k, v in sorted(opts.items())],
              "answer": answers.get(str(qno), "")}
         g["questions"].append(q)

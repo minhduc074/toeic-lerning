@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from toeic_tools.merge_import import bump_content_version
+from toeic_tools.merge_import import build_groups, bump_content_version
 
 
 class _Auth:
@@ -41,10 +41,34 @@ class ContentVersionTests(unittest.TestCase):
                 "increment": {"integerValue": "1"},
             },
         )
+        document = payload["writes"][0]["transform"]["document"]
+        self.assertTrue(document.startswith("projects/"))
+        self.assertNotIn("https://", document)
         self.assertEqual(
-            payload["writes"][0]["transform"]["document"].split("/documents/")[-1],
+            document.split("/documents/")[-1],
             "meta/contentVersion",
         )
+
+
+class MergeImportTests(unittest.TestCase):
+    def test_p1_p2_prompts_are_audio_only(self):
+        questions = [
+            {"no": 1, "prompt": "leaked photo prompt", "options": {}},
+            {"no": 7, "prompt": "leaked question", "options": {}},
+        ]
+        groups = dict(
+            build_groups(
+                "t99",
+                {str(no): "A" for no in range(1, 101)},
+                questions,
+                [],
+                None,
+                None,
+            )
+        )
+
+        self.assertEqual(groups["t99-p1-q001"]["questions"][0]["prompt"], "")
+        self.assertEqual(groups["t99-p2-q007"]["questions"][0]["prompt"], "")
 
 
 if __name__ == "__main__":
