@@ -104,6 +104,10 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
    Đổi asset đã attach: `gh.exe release delete-asset vX.Y.Z <tên-cũ> --yes` rồi `release upload` lại.
    (`gh.exe` có sẵn ở `C:\Program Files\GitHub CLI\` nhưng KHÔNG nằm trên PATH — gọi full path;
    đã login sẵn account owner.)
+6. Cập nhật cờ update trong production để APK cũ hiện dialog "Có bản cập nhật mới":
+   `cd tools && .venv/Scripts/python.exe -m toeic_tools.cli set-latest-android --version X.Y.Z+B`.
+   App Android đọc `meta/appConfig.latestAndroidVersion` một lần mỗi process sau khi đăng nhập;
+   quên bước này thì bản cũ không báo update dù release đã có trên GitHub.
 
 ## Gotchas Android build (Flutter 3.50)
 - Gradle 9.5.0 + AGP 9.3.1 + Kotlin 2.4.20 (template mới của `flutter create` 3.50).
@@ -120,6 +124,7 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
 - `.venv/Scripts/python.exe -m toeic_tools.cli neutralize-test-ids` — dry-run scan provenance ids; ghi production chỉ với `--no-dry-run --yes` (rewrite `source.testId`/`collection` sang dạng trung lập `Tnn`/`practice` + rebuild `meta/exams`).
 - `.venv/Scripts/python.exe -m toeic_tools.cli extract-visuals --tests t01,t02,t03` — crop graphic P3/P4 + TẤT CẢ passage P7 (q147-200, kể cả double/triple passage; spill sang trang sau thành ảnh `-passage2`) vào `data/de-mau-build/images/` + manifest `data/extract2/graphics_tNN.json`. Passage crop là `-v2` (geometry anchor header, xmerge header width). P7 passage text bị app ẩn khi group có imagePaths (text vẫn giữ trong Firestore).
 - `.venv/Scripts/python.exe -m toeic_tools.cli sync-graphics --tests t01,t02,t03 --dry-run` rồi bỏ `--dry-run` — upload visual assets immutable + merge `imagePaths`; `audit-visual --tests ... --remote` để kiểm tra.
+- `.venv/Scripts/python.exe -m toeic_tools.cli set-latest-android --version 1.8.0+18` — cập nhật `meta/appConfig.latestAndroidVersion` cho update prompt của Android APK.
 - Auth cho tools: tái dùng refresh token của `firebase login` (configstore) + client creds đọc từ package firebase-tools — `toeic_tools/gauth.py`, không cần service account.
 - Project id/bucket KHÔNG hardcode trong code — `toeic_tools/settings.py` đọc từ env `TOEIC_PROJECT`/`TOEIC_BUCKET` hoặc `tools/toeic_tools/config.local.json` (gitignored, mẫu ở `config.local.example.json`).
 - Đã upload: T01–T10 (540 clip) + ảnh P1/P3/P4/P7 — toàn bộ 10 đề đã live.

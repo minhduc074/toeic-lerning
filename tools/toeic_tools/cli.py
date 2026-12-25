@@ -1016,6 +1016,21 @@ def recut_cmd(
         raise typer.Exit(1)
 
 
+@app.command("set-latest-android")
+def set_latest_android_cmd(
+    version: str = typer.Option(..., help="latest released APK version, e.g. 1.8.0+18"),
+) -> None:
+    """Publish the Android version used by the learner app's update prompt."""
+    from .gauth import FirebaseCliAuth
+    from .merge_import import firestore_patch, firestore_read
+    auth = FirebaseCliAuth()
+    firestore_patch("meta/appConfig", {"latestAndroidVersion": version}, auth)
+    current = firestore_read("meta/appConfig", auth) or {}
+    console.print(
+        f"[green]latestAndroidVersion={current.get('latestAndroidVersion')}[/]"
+    )
+
+
 @app.command("set-admin")
 def set_admin_cmd(
     email: str = typer.Option(..., help="Firebase Auth user email"),
