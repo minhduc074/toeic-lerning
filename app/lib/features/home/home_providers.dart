@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/firebase/progress_repository.dart';
 import '../../core/firebase/providers.dart';
+import '../../core/models/app_user.dart';
 import '../../core/models/part_index.dart';
 import '../../core/models/practice_session.dart';
 import '../../core/offline/offline_providers.dart';
@@ -64,6 +65,17 @@ const weeklyQuestionGoal = 100;
 
 int weeklyAnswered(List<ActivityDay> days) =>
     days.fold(0, (sum, day) => sum + day.answered);
+
+/// The activity bucket of [date]'s local calendar day, or null when the week
+/// list does not cover it. Week lists are Monday-first, so indexing by
+/// position or taking the last entry does not yield "today".
+ActivityDay? activityDayOn(List<ActivityDay> days, DateTime date) {
+  final key = dayKey(date);
+  for (final day in days) {
+    if (dayKey(day.date) == key) return day;
+  }
+  return null;
+}
 
 /// Ephemeral exam-scope selection shared by the Practice tab and the setup
 /// sheet. Empty means all published exams.

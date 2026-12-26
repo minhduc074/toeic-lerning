@@ -118,7 +118,7 @@ class TodayHero extends StatelessWidget {
     final answered = today?.answered ?? 0;
     final correct = today?.correct ?? 0;
     final accuracy = answered == 0 ? 0.0 : correct / answered;
-    final todayActivity = activity.isEmpty ? null : activity.last;
+    final todayActivity = activityDayOn(activity, now);
     final minutes = ((todayActivity?.durationSec ?? 0) / 60).round();
     final streak = appUser?.stats.currentStreak(now) ?? 0;
 
