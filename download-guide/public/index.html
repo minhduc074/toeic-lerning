@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TOEIC Practice — Tải app</title>
+  <meta name="description" content="Tải app TOEIC Practice cho Android hoặc dùng ngay bản web trên iPhone và máy tính. Miễn phí, học offline, đồng bộ tiến độ." />
+  <meta name="theme-color" content="#2F6BFF" />
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ══════════ HERO ══════════ -->
+  <header class="hero">
+    <div class="hero-orb orb-1"></div>
+    <div class="hero-orb orb-2"></div>
+    <div class="hero-orb orb-3"></div>
+
+    <div class="hero-inner">
+      <div class="brand reveal" style="--d:.0s">
+        <img src="assets/icon.png" alt="TOEIC Practice" class="brand-icon" />
+        <span class="brand-name">TOEIC Practice</span>
+      </div>
+      <h1 class="hero-title reveal" style="--d:.08s">
+        Luyện TOEIC mọi lúc,<br />mọi nơi.
+      </h1>
+      <p class="hero-sub reveal" style="--d:.16s">
+        Tải app về điện thoại hoặc dùng ngay bản web — miễn phí, học offline,
+        đồng bộ tiến độ trên mọi thiết bị.
+      </p>
+    </div>
+  </header>
+
+  <!-- ══════════ MAIN CARD ══════════ -->
+  <main class="main">
+    <section class="card reveal" style="--d:.24s">
+      <p class="detect-note" id="detect-note">
+        Đang hiện hướng dẫn cho <strong id="detect-label">thiết bị của bạn</strong>
+      </p>
+
+      <!-- Segmented tabs -->
+      <div class="tabs" role="tablist" aria-label="Chọn thiết bị">
+        <div class="tab-glider" id="tab-glider"></div>
+        <button class="tab" role="tab" id="tab-android" data-platform="android" aria-selected="false">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path fill="currentColor" d="M17.6 9.48l1.84-3.18c.11-.19.05-.42-.14-.53-.19-.11-.42-.05-.53.14l-1.87 3.22a11.68 11.68 0 0 0-9.8 0L5.23 5.91c-.11-.19-.34-.25-.53-.14-.19.11-.25.34-.14.53L6.4 9.48A10.81 10.81 0 0 0 1 18h22a10.81 10.81 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+          <span>Android</span>
+        </button>
+        <button class="tab" role="tab" id="tab-ios" data-platform="ios" aria-selected="false">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.73c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+          <span>iPhone/iPad</span>
+        </button>
+        <button class="tab" role="tab" id="tab-desktop" data-platform="desktop" aria-selected="false">
+          <svg viewBox="0 0 24 24" class="tab-icon"><path fill="currentColor" d="M20 3H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h6l-2 3h8l-2-3h6c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 13H4V5h16v11z"/></svg>
+          <span>Máy tính</span>
+        </button>
+      </div>
+
+      <!-- ═══ Panel: Android ═══ -->
+      <div class="panel" id="panel-android" role="tabpanel" hidden>
+        <a class="cta-primary" id="apk-cta" href="https://github.com/minhduc074/toeic-lerning/releases/latest" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" class="cta-icon"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l2.3-2.3a1 1 0 1 1 1.4 1.42l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.42l2.3 2.3V4a1 1 0 0 1 1-1zM5 19a1 1 0 0 1 1-1h12a1 1 0 1 1 0 2H6a1 1 0 0 1-1-1z"/></svg>
+          <span class="cta-text">
+            <span class="cta-label">Tải APK Android</span>
+            <span class="cta-sub" id="apk-version">Bản mới nhất · miễn phí</span>
+          </span>
+        </a>
+
+        <ol class="steps">
+          <li class="step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <strong>Bấm nút tải ở trên.</strong> Nếu Chrome cảnh báo
+              <em>"tệp có thể gây hại"</em> thì chọn <strong>Vẫn tải xuống</strong> —
+              đó là cảnh báo mặc định với mọi app phát hành ngoài Play Store.
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              Mở tệp vừa tải (từ thanh thông báo hoặc thư mục
+              <strong>Tải xuống</strong>).
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              Khi được hỏi, chọn <strong>Cho phép cài ứng dụng từ nguồn này</strong>
+              rồi bấm <strong>Cài đặt</strong>.
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">4</div>
+            <div class="step-body">
+              Mở <strong>TOEIC Practice</strong>, đăng nhập và bắt đầu học.
+              App sẽ tự nhắc khi có bản cập nhật mới.
+            </div>
+          </li>
+        </ol>
+
+        <div class="alt-row">
+          <span>Không muốn cài đặt?</span>
+          <a href="#" class="alt-link webapp-link" target="_blank" rel="noopener">Dùng bản web ngay →</a>
+        </div>
+      </div>
+
+      <!-- ═══ Panel: iOS ═══ -->
+      <div class="panel" id="panel-ios" role="tabpanel" hidden>
+        <div class="info-strip">
+          <svg viewBox="0 0 24 24" class="info-icon"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <p>iPhone không cài được tệp APK — nhưng <strong>bản web chạy đầy đủ mọi tính năng</strong> và cài lên màn hình chính y như app thật.</p>
+        </div>
+
+        <a class="cta-primary webapp-link" href="#" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" class="cta-icon"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5.7 5.7l-2.9 6.8-6.8 2.9 2.9-6.8 6.8-2.9zM12 12a.5.5 0 1 0 0-.01.5.5 0 0 0 0 .01z" opacity=".95"/></svg>
+          <span class="cta-text">
+            <span class="cta-label">Mở TOEIC Practice</span>
+            <span class="cta-sub">Bản web — không cần cài đặt</span>
+          </span>
+        </a>
+
+        <p class="panel-hint">Cài lên màn hình chính để mở nhanh như app:</p>
+        <ol class="steps">
+          <li class="step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              Mở link ở trên bằng <strong>Safari</strong>, rồi bấm nút
+              <strong>Chia sẻ</strong>
+              <svg viewBox="0 0 24 24" class="inline-icon"><path fill="currentColor" d="M12 2a1 1 0 0 1 1 1v8.59l1.3-1.3a1 1 0 1 1 1.4 1.42l-3 3a1 1 0 0 1-1.4 0l-3-3a1 1 0 1 1 1.4-1.42l1.3 1.3V3a1 1 0 0 1 1-1zM5 10a1 1 0 0 1 1 1v8h12v-8a1 1 0 1 1 2 0v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/></svg>
+              ở thanh dưới.
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              Kéo xuống và chọn <strong>"Thêm vào Màn hình chính"</strong>
+              <em>(Add to Home Screen)</em>.
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              Mở app từ biểu tượng <strong>TOEIC</strong> vừa xuất hiện —
+              đăng nhập ổn định hơn và học offline được.
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <!-- ═══ Panel: Desktop ═══ -->
+      <div class="panel" id="panel-desktop" role="tabpanel" hidden>
+        <a class="cta-primary webapp-link" href="#" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" class="cta-icon"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm5.7 5.7l-2.9 6.8-6.8 2.9 2.9-6.8 6.8-2.9z" opacity=".95"/></svg>
+          <span class="cta-text">
+            <span class="cta-label">Mở TOEIC Practice</span>
+            <span class="cta-sub">Chạy ngay trên trình duyệt — không cần cài</span>
+          </span>
+        </a>
+
+        <ol class="steps">
+          <li class="step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              Bấm nút trên và đăng nhập — tiến độ đồng bộ với điện thoại của bạn.
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <em>(Tuỳ chọn)</em> Trên Chrome/Edge, bấm biểu tượng
+              <strong>cài đặt</strong> ở thanh địa chỉ để mở app trong cửa sổ riêng.
+            </div>
+          </li>
+        </ol>
+
+        <div class="qr-handoff">
+          <div class="qr-frame">
+            <canvas id="qr-canvas" width="164" height="164" aria-label="Mã QR mở trang này trên điện thoại"></canvas>
+          </div>
+          <div class="qr-copy">
+            <strong>Học trên điện thoại?</strong>
+            <p>Quét mã này bằng camera điện thoại để mở đúng hướng dẫn cho máy bạn.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ FEATURES ══════════ -->
+    <section class="features reveal" style="--d:.34s">
+      <div class="feature">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>
+        </div>
+        <strong>Miễn phí 100%</strong>
+        <span>Không quảng cáo,<br />không phí ẩn</span>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3a9 9 0 0 0-9 9v5a3 3 0 0 0 3 3h1a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H5v-1a7 7 0 0 1 14 0v1h-2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1a3 3 0 0 0 3-3v-5a9 9 0 0 0-9-9z"/></svg>
+        </div>
+        <strong>Đủ 7 Part</strong>
+        <span>Nghe + đọc, có giải<br />thích và transcript</span>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5 5-5-5h3v-4h4v4h3z"/></svg>
+        </div>
+        <strong>Học offline</strong>
+        <span>Tải đề về máy,<br />đồng bộ khi có mạng</span>
+      </div>
+    </section>
+
+    <footer class="footer reveal" style="--d:.42s">
+      <span id="footer-version">TOEIC Practice · Blue Study</span>
+      <span class="footer-dot">·</span>
+      <a href="https://github.com/minhduc074/toeic-lerning/releases" target="_blank" rel="noopener" class="footer-link">Ghi chú phát hành</a>
+    </footer>
+  </main>
+
+  <script src="guide-config.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
