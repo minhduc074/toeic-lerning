@@ -14,7 +14,7 @@ import '../../core/ui/keyboard_shortcut_guide.dart';
 import '../../core/ui/responsive.dart';
 
 import 'install_guide.dart';
-import '../../core/update/update_checker.dart';
+import '../../core/ui/share_app_qr.dart';
 import '../exam/exam_setup.dart';
 
 Future<void> showAccountSheet(BuildContext context) {
@@ -288,6 +288,15 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                 const KeyboardShortcutGuide(),
               ],
               const Divider(height: 26),
+              SecondaryButton(
+                label: 'Chia sẻ app — mã QR tải',
+                icon: Icons.qr_code_2_rounded,
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  showShareAppDialog(context);
+                },
+              ),
+              const SizedBox(height: 10),
               if (kIsWeb) ...[
                 SecondaryButton(
                   label: 'Cài lên màn hình chính',
@@ -302,7 +311,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                   label: 'Tải APK Android',
                   icon: AppIcons.offline,
                   onPressed: () => launchUrl(
-                    Uri.parse(kReleaseUrl),
+                    Uri.parse(kDownloadGuideUrl),
                     mode: LaunchMode.externalApplication,
                   ),
                 ),

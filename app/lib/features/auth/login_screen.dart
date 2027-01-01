@@ -10,6 +10,7 @@ import '../../core/ui/app_buttons.dart';
 import '../../core/ui/app_icons.dart';
 import '../../core/ui/brand_mark.dart';
 import '../../core/ui/responsive.dart';
+import '../../core/ui/share_app_qr.dart';
 
 enum AuthMode { login, signup }
 
@@ -260,6 +261,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       onSwitchMode: _switchMode,
     );
 
+    final formWithShare = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        form,
+        const SizedBox(height: 10),
+        TextButton.icon(
+          onPressed: () => showShareAppDialog(context),
+          icon: Icon(
+            Icons.qr_code_2_rounded,
+            size: 18,
+            color: context.tokens.text3,
+          ),
+          label: Text(
+            'Chia sẻ app cho bạn bè',
+            style: TextStyle(color: context.tokens.text3, fontSize: 13),
+          ),
+        ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: context.tokens.bg,
       body: wide
@@ -271,7 +292,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Center(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(28),
-                      child: form,
+                      child: formWithShare,
                     ),
                   ),
                 ),
@@ -284,7 +305,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     horizontal: 16,
                     vertical: 22,
                   ),
-                  child: form,
+                  child: formWithShare,
                 ),
               ),
             ),

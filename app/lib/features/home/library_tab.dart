@@ -13,6 +13,7 @@ import '../../core/ui/app_buttons.dart';
 import '../../core/ui/app_card.dart';
 import '../../core/ui/app_icons.dart';
 import '../../core/ui/responsive.dart';
+import '../../core/ui/share_app_qr.dart';
 import '../exam/exam_setup.dart';
 import '../practice/session_controller.dart';
 import 'exam_tab.dart';
@@ -146,15 +147,25 @@ class LibraryTab extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Cài TOEIC Practice lên màn hình chính để mở nhanh và dùng offline ổn định hơn.',
+                    'Cài TOEIC Practice lên màn hình chính để mở nhanh và dùng offline ổn định hơn — hoặc chia sẻ cho bạn bè bằng mã QR.',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
-                if (kIsWeb)
-                  TextButton(
-                    onPressed: () => showInstallGuide(context),
-                    child: const Text('Cài app'),
-                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (kIsWeb)
+                      TextButton(
+                        onPressed: () => showInstallGuide(context),
+                        child: const Text('Cài app'),
+                      ),
+                    TextButton.icon(
+                      onPressed: () => showShareAppDialog(context),
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                      label: const Text('QR tải'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
