@@ -188,6 +188,10 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
         scoped
             ? 'Ngẫu nhiên trong các đề đã chọn, kể cả đã làm.'
             : 'Ngẫu nhiên trong toàn bộ ngân hàng, kể cả đã làm.',
+      SessionSource.attempted =>
+        scoped
+            ? 'Ngẫu nhiên trong các bài bạn đã làm thuộc phạm vi đã chọn, không phân biệt đúng sai. Chỉ ghi nhận từ bản cập nhật này.'
+            : 'Ngẫu nhiên trong các bài bạn đã làm, không phân biệt đúng sai. Chỉ ghi nhận từ bản cập nhật này.',
       SessionSource.wrong =>
         scoped
             ? 'Ôn các câu đã làm sai trong các đề đã chọn; làm đúng sẽ được gỡ khỏi danh sách.'
@@ -651,14 +655,26 @@ class SourceSegmented extends StatelessWidget {
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: tokens.border),
       ),
-      child: Row(
+      child: Column(
         children: [
-          item(SessionSource.fresh, 'Câu mới'),
-          item(SessionSource.mixed, 'Trộn'),
-          item(
-            SessionSource.wrong,
-            'Câu sai ($wrongCount)',
-            enabled: wrongCount > 0,
+          Row(
+            children: [
+              item(SessionSource.fresh, 'Câu mới'),
+              const SizedBox(width: 3),
+              item(SessionSource.mixed, 'Trộn'),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              item(SessionSource.attempted, 'Đã làm'),
+              const SizedBox(width: 3),
+              item(
+                SessionSource.wrong,
+                'Câu sai ($wrongCount)',
+                enabled: wrongCount > 0,
+              ),
+            ],
           ),
         ],
       ),

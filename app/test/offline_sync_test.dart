@@ -105,6 +105,7 @@ PendingResult _pending(
         total: total,
         wrongQuestionKeys: const {'g1#2'},
         correctQuestionKeys: const {'g1#1'},
+        attemptedGroupIds: const {'g1'},
       ),
     },
     resetSeen: false,
@@ -129,7 +130,8 @@ void main() {
   test('pending result JSON roundtrip keeps session, outcomes and extras', () {
     final original = _pending('s1', createdAt: DateTime.utc(2026, 12, 22, 10));
     final restored = PendingResult.fromJson(
-      (jsonDecode(jsonEncode(original.toJson())) as Map).cast<String, dynamic>(),
+      (jsonDecode(jsonEncode(original.toJson())) as Map)
+          .cast<String, dynamic>(),
     );
 
     expect(restored.id, 's1');
@@ -141,8 +143,20 @@ void main() {
     expect(restored.outcomes[1]!.total, 100);
     expect(restored.outcomes[1]!.wrongQuestionKeys, {'g1#2'});
     expect(restored.outcomes[1]!.correctQuestionKeys, {'g1#1'});
+    expect(restored.outcomes[1]!.attemptedGroupIds, {'g1'});
     expect(restored.leaderboard?.sessionId, 's1');
     expect(restored.attempts.single.key, 'g1#1');
+  });
+
+  test('legacy pending result JSON without attempted ids decodes as empty', () {
+    final raw = (jsonDecode(jsonEncode(_pending('legacy').toJson())) as Map)
+        .cast<String, dynamic>();
+    ((raw['outcomes'] as Map)['1'] as Map).remove('attemptedGroupIds');
+
+    final restored = PendingResult.fromJson(raw);
+
+    expect(restored.outcomes[1]!.attemptedGroupIds, isEmpty);
+    expect(restored.outcomes[1]!.correctQuestionKeys, {'g1#1'});
   });
 
   test('applyPartOutcome mirrors server progress rules', () {
@@ -152,10 +166,12 @@ void main() {
       total: 2,
       wrongQuestionKeys: {'g1#1', 'g2#1'},
       correctQuestionKeys: {'g1#2'},
+      attemptedGroupIds: {'g1', 'g2'},
     );
     final updated = applyPartOutcome(
       const PartProgress(
         seenGroupIds: {'old'},
+        attemptedGroupIds: {'legacy'},
         wrongQuestionKeys: {'g1#2', 'old#1'},
         cycle: 2,
       ),
@@ -164,6 +180,7 @@ void main() {
       singlePart: true,
     );
     expect(updated.seenGroupIds, {'g1', 'g2'});
+    expect(updated.attemptedGroupIds, {'legacy', 'g1', 'g2'});
     expect(updated.wrongQuestionKeys, {'g1#1', 'g2#1', 'old#1'});
     expect(updated.cycle, 3);
 
@@ -179,21 +196,14 @@ void main() {
 
   test('progress service falls back to local snapshot when offline', () async {
     final local = LocalProgressStore();
-    await local.save(
-      'u1',
-      3,
-      const PartProgress(seenGroupIds: {'local'}),
-    );
+    await local.save('u1', 3, const PartProgress(seenGroupIds: {'local'}));
     final remote = _FakeProgress(failGet: true);
     final offlineService = OfflineProgressService(
       remote: remote,
       local: local,
       isOnline: () async => true,
     );
-    expect(
-      (await offlineService.get('u1', 3)).seenGroupIds,
-      {'local'},
-    );
+    expect((await offlineService.get('u1', 3)).seenGroupIds, {'local'});
 
     remote.failGet = false;
     final online = await offlineService.get('u1', 3);
@@ -274,9 +284,7 @@ void main() {
       uid: 'u1',
       displayName: 'An',
       stats: UserStats(
-        byPart: const {
-          '1': PartStats(answered: 10, correct: 5, wrong: 2),
-        },
+        byPart: const {'1': PartStats(answered: 10, correct: 5, wrong: 2)},
         streak: 1,
         lastActiveDate: '2026-12-21',
         today: DayStats(date: '2026-12-21', answered: 10, correct: 5),

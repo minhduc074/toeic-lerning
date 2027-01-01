@@ -187,4 +187,48 @@ void main() {
       expect(state.resetSeen, isTrue);
     },
   );
+
+  test(
+    'attempted start samples only attempted groups inside the scope',
+    () async {
+      final container = await containerFor(
+        index: index,
+        groups: groups,
+        progress: const PartProgress(attemptedGroupIds: {'h202-a', 't01-a'}),
+      );
+      final controller = container.read(sessionControllerProvider.notifier);
+      await controller.start(
+        part: 5,
+        mode: SessionMode.practice,
+        count: 5,
+        source: SessionSource.attempted,
+        testIds: const {'H202'},
+      );
+
+      final state = container.read(sessionControllerProvider)!;
+      expect(state.phase, PracticePhase.ready, reason: state.error);
+      expect(state.groups.map((g) => g.id), ['h202-a']);
+      expect(state.resetSeen, isFalse);
+    },
+  );
+
+  test('attempted start explains when nothing has been recorded yet', () async {
+    final container = await containerFor(
+      index: index,
+      groups: groups,
+      progress: const PartProgress(),
+    );
+    final controller = container.read(sessionControllerProvider.notifier);
+    await controller.start(
+      part: 5,
+      mode: SessionMode.practice,
+      count: 2,
+      source: SessionSource.attempted,
+    );
+
+    final state = container.read(sessionControllerProvider)!;
+    expect(state.phase, PracticePhase.error);
+    expect(state.error, contains('Chưa có câu đã làm'));
+    expect(state.error, contains('sau bản cập nhật này'));
+  });
 }

@@ -55,4 +55,31 @@ void main() {
     );
     expect(r.picked.map((x) => x.id).toSet(), {'g3', 'g7'});
   });
+
+  test('attempted picks only attempted groups without starting a cycle', () {
+    final r = pickGroups(
+      all: all,
+      progress: const PartProgress(attemptedGroupIds: {'g2', 'g5', 'g9'}),
+      count: 5,
+      source: SessionSource.attempted,
+      random: Random(3),
+    );
+
+    expect(r.resetSeen, isFalse);
+    expect(r.picked.map((x) => x.id).toSet(), {'g2', 'g5', 'g9'});
+  });
+
+  test(
+    'attempted ignores progress ids that are outside the published pool',
+    () {
+      final r = pickGroups(
+        all: all,
+        progress: const PartProgress(attemptedGroupIds: {'g4', 'archived'}),
+        count: 5,
+        source: SessionSource.attempted,
+      );
+
+      expect(r.picked.map((x) => x.id), ['g4']);
+    },
+  );
 }

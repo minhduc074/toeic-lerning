@@ -74,6 +74,9 @@ _PartProgress _$PartProgressFromJson(Map<String, dynamic> json) =>
       seenGroupIds: json['seenGroupIds'] == null
           ? const {}
           : const StringSetConverter().fromJson(json['seenGroupIds']),
+      attemptedGroupIds: json['attemptedGroupIds'] == null
+          ? const {}
+          : const StringSetConverter().fromJson(json['attemptedGroupIds']),
       wrongQuestionKeys: json['wrongQuestionKeys'] == null
           ? const {}
           : const StringSetConverter().fromJson(json['wrongQuestionKeys']),
@@ -83,6 +86,9 @@ _PartProgress _$PartProgressFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$PartProgressToJson(_PartProgress instance) =>
     <String, dynamic>{
       'seenGroupIds': const StringSetConverter().toJson(instance.seenGroupIds),
+      'attemptedGroupIds': const StringSetConverter().toJson(
+        instance.attemptedGroupIds,
+      ),
       'wrongQuestionKeys': const StringSetConverter().toJson(
         instance.wrongQuestionKeys,
       ),

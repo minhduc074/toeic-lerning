@@ -88,10 +88,9 @@ PracticeSession _sessionFromJson(Map<String, dynamic> json) {
   final copy = Map<String, dynamic>.from(json)
     ..remove('startedAt')
     ..remove('finishedAt');
-  return PracticeSession.fromJson(copy).copyWith(
-    startedAt: startedAt,
-    finishedAt: finishedAt,
-  );
+  return PracticeSession.fromJson(
+    copy,
+  ).copyWith(startedAt: startedAt, finishedAt: finishedAt);
 }
 
 Map<String, Object?> _outcomeToJson(PartOutcome outcome) => {
@@ -100,6 +99,7 @@ Map<String, Object?> _outcomeToJson(PartOutcome outcome) => {
   'total': outcome.total,
   'wrongQuestionKeys': outcome.wrongQuestionKeys.toList()..sort(),
   'correctQuestionKeys': outcome.correctQuestionKeys.toList()..sort(),
+  'attemptedGroupIds': outcome.attemptedGroupIds.toList()..sort(),
 };
 
 PartOutcome _outcomeFromJson(Map<String, dynamic> json) => PartOutcome(
@@ -110,7 +110,11 @@ PartOutcome _outcomeFromJson(Map<String, dynamic> json) => PartOutcome(
     for (final key in (json['wrongQuestionKeys'] as List? ?? const [])) '$key',
   },
   correctQuestionKeys: {
-    for (final key in (json['correctQuestionKeys'] as List? ?? const [])) '$key',
+    for (final key in (json['correctQuestionKeys'] as List? ?? const []))
+      '$key',
+  },
+  attemptedGroupIds: {
+    for (final id in (json['attemptedGroupIds'] as List? ?? const [])) '$id',
   },
 );
 
@@ -264,7 +268,9 @@ AppUser applyPendingResults(
 }) {
   if (pending.isEmpty) return user;
   final today = dayKey(now ?? DateTime.now());
-  final yesterday = dayKey((now ?? DateTime.now()).subtract(const Duration(days: 1)));
+  final yesterday = dayKey(
+    (now ?? DateTime.now()).subtract(const Duration(days: 1)),
+  );
   final byPart = {
     for (final entry in user.stats.byPart.entries)
       entry.key: entry.value.copyWith(),
@@ -297,7 +303,10 @@ AppUser applyPendingResults(
     if (day == today || day == yesterday) {
       streak = switch (lastActive) {
         final d when d == day => streak,
-        final d when d == dayKey(item.createdAt.subtract(const Duration(days: 1))) => streak + 1,
+        final d
+            when d ==
+                dayKey(item.createdAt.subtract(const Duration(days: 1))) =>
+          streak + 1,
         _ => 1,
       };
       lastActive = day;

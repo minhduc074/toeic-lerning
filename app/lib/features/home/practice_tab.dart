@@ -100,8 +100,10 @@ class PracticeTab extends ConsumerWidget {
             parts: practiceParts.where((p) => p.no >= 5).toList(),
             reading: true,
           ),
+          const SizedBox(height: 14),
+          const AttemptedReviewCard(),
           if (totalWrong > 0) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             WrongReviewCard(totalWrong: totalWrong, appUser: appUser!),
           ],
         ],
@@ -312,6 +314,116 @@ class PartPracticeCard extends ConsumerWidget {
   }
 }
 
+Future<int?> showPracticePartPicker({
+  required BuildContext context,
+  required Iterable<PartInfo> parts,
+  String? Function(PartInfo part)? trailingText,
+}) {
+  final tokens = context.tokens;
+  return showModalBottomSheet<int>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final p in parts)
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: partAccentColors(ctx, p.no).soft,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    'P${p.no}',
+                    style: TextStyle(
+                      color: partAccentColors(ctx, p.no).accent,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                title: Text(p.name),
+                trailing: trailingText == null
+                    ? null
+                    : Text(
+                        trailingText(p) ?? '',
+                        style: TextStyle(color: tokens.text3),
+                      ),
+                onTap: () => Navigator.of(ctx).pop(p.no),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class AttemptedReviewCard extends ConsumerWidget {
+  const AttemptedReviewCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tokens = context.tokens;
+    return FadeSlideIn(
+      delay: const Duration(milliseconds: 160),
+      child: AppCard(
+        onTap: () => _pickAttemptedPart(context, ref),
+        child: Row(
+          children: [
+            AppIconTile(
+              icon: AppIcons.history,
+              color: tokens.primaryStrong,
+              background: tokens.primarySoft,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ôn câu đã làm',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Làm lại ngẫu nhiên cả câu đúng lẫn sai',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            Icon(AppIcons.next, color: tokens.text3),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAttemptedPart(BuildContext context, WidgetRef ref) async {
+    final initialScope = ref.read(practiceTabScopeProvider);
+    final scopeController = ref.read(practiceTabScopeProvider.notifier);
+    final part = await showPracticePartPicker(
+      context: context,
+      parts: practiceParts,
+    );
+    if (part != null && context.mounted) {
+      showSessionSetup(
+        context,
+        part,
+        source: SessionSource.attempted,
+        initialScope: initialScope,
+        onScopeChanged: scopeController.setScope,
+      );
+    }
+  }
+}
+
 class WrongReviewCard extends ConsumerWidget {
   const WrongReviewCard({
     super.key,
@@ -361,50 +473,23 @@ class WrongReviewCard extends ConsumerWidget {
   }
 
   Future<void> _pickWrongPart(BuildContext context, WidgetRef ref) async {
-    final tokens = context.tokens;
-    final part = await showModalBottomSheet<int>(
+    final initialScope = ref.read(practiceTabScopeProvider);
+    final scopeController = ref.read(practiceTabScopeProvider.notifier);
+    final part = await showPracticePartPicker(
       context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final p in practiceParts)
-                if ((appUser.stats.forPart(p.no)?.wrong ?? 0) > 0)
-                  ListTile(
-                    leading: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: partAccentColors(ctx, p.no).soft,
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        'P${p.no}',
-                        style: TextStyle(
-                          color: partAccentColors(ctx, p.no).accent,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    title: Text(p.name),
-                    trailing: Text(
-                      '${appUser.stats.forPart(p.no)!.wrong} câu sai',
-                      style: TextStyle(color: tokens.text3),
-                    ),
-                    onTap: () => Navigator.of(ctx).pop(p.no),
-                  ),
-            ],
-          ),
-        ),
+      parts: practiceParts.where(
+        (p) => (appUser.stats.forPart(p.no)?.wrong ?? 0) > 0,
       ),
+      trailingText: (p) => '${appUser.stats.forPart(p.no)?.wrong ?? 0} câu sai',
     );
     if (part != null && context.mounted) {
-      showSessionSetup(context, part, source: SessionSource.wrong);
+      showSessionSetup(
+        context,
+        part,
+        source: SessionSource.wrong,
+        initialScope: initialScope,
+        onScopeChanged: scopeController.setScope,
+      );
     }
   }
 }

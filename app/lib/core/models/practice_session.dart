@@ -11,7 +11,7 @@ part 'practice_session.g.dart';
 
 enum SessionMode { practice, test }
 
-enum SessionSource { fresh, mixed, wrong, exam }
+enum SessionSource { fresh, mixed, wrong, attempted, exam }
 
 /// Backward-compatible session source decoding. Early builds wrote the fresh
 /// source as `new`; current code writes the enum name `fresh`.
@@ -23,6 +23,7 @@ class SessionSourceConverter implements JsonConverter<SessionSource, Object?> {
     'new' || 'fresh' => SessionSource.fresh,
     'mixed' => SessionSource.mixed,
     'wrong' => SessionSource.wrong,
+    'attempted' => SessionSource.attempted,
     'exam' => SessionSource.exam,
     _ => SessionSource.fresh,
   };
@@ -40,6 +41,7 @@ class PartOutcome {
     required this.total,
     required this.wrongQuestionKeys,
     required this.correctQuestionKeys,
+    required this.attemptedGroupIds,
   });
 
   final List<String> groupIds;
@@ -47,6 +49,10 @@ class PartOutcome {
   final int total;
   final Set<String> wrongQuestionKeys;
   final Set<String> correctQuestionKeys;
+
+  /// Groups with at least one submitted answer in this session. This drives
+  /// the all-time "attempted" review pool; unanswered-only groups do not count.
+  final Set<String> attemptedGroupIds;
 }
 
 @Freezed(fromJson: true, toJson: true)
@@ -93,6 +99,10 @@ abstract class PracticeSession with _$PracticeSession {
 abstract class PartProgress with _$PartProgress {
   const factory PartProgress({
     @StringSetConverter() @Default({}) Set<String> seenGroupIds,
+
+    /// Groups attempted since the review-pool feature shipped. Unlike
+    /// [seenGroupIds], this set never resets when the fresh cycle rolls over.
+    @StringSetConverter() @Default({}) Set<String> attemptedGroupIds,
 
     /// `groupId#questionNo` of questions answered wrong.
     @StringSetConverter() @Default({}) Set<String> wrongQuestionKeys,

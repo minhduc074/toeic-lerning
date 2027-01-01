@@ -370,7 +370,9 @@ as DateTime?,
 /// @nodoc
 mixin _$PartProgress {
 
-@StringSetConverter() Set<String> get seenGroupIds;/// `groupId#questionNo` of questions answered wrong.
+@StringSetConverter() Set<String> get seenGroupIds;/// Groups attempted since the review-pool feature shipped. Unlike
+/// [seenGroupIds], this set never resets when the fresh cycle rolls over.
+@StringSetConverter() Set<String> get attemptedGroupIds;/// `groupId#questionNo` of questions answered wrong.
 @StringSetConverter() Set<String> get wrongQuestionKeys; int get cycle;
 /// Create a copy of PartProgress
 /// with the given fields replaced by the non-null parameter values.
@@ -385,20 +387,20 @@ $PartProgressCopyWith<PartProgress> get copyWith => _$PartProgressCopyWithImpl<P
 @override
 bool operator ==(Object other) {
   final _this = this as PartProgress;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PartProgress&&const DeepCollectionEquality().equals(other.seenGroupIds, _this.seenGroupIds)&&const DeepCollectionEquality().equals(other.wrongQuestionKeys, _this.wrongQuestionKeys)&&(identical(other.cycle, _this.cycle) || other.cycle == _this.cycle));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PartProgress&&const DeepCollectionEquality().equals(other.seenGroupIds, _this.seenGroupIds)&&const DeepCollectionEquality().equals(other.attemptedGroupIds, _this.attemptedGroupIds)&&const DeepCollectionEquality().equals(other.wrongQuestionKeys, _this.wrongQuestionKeys)&&(identical(other.cycle, _this.cycle) || other.cycle == _this.cycle));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as PartProgress;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.seenGroupIds),const DeepCollectionEquality().hash(_this.wrongQuestionKeys),_this.cycle);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.seenGroupIds),const DeepCollectionEquality().hash(_this.attemptedGroupIds),const DeepCollectionEquality().hash(_this.wrongQuestionKeys),_this.cycle);
 }
 
 @override
 String toString() {
   final _this = this as PartProgress;
-  return 'PartProgress(seenGroupIds: ${_this.seenGroupIds}, wrongQuestionKeys: ${_this.wrongQuestionKeys}, cycle: ${_this.cycle})';
+  return 'PartProgress(seenGroupIds: ${_this.seenGroupIds}, attemptedGroupIds: ${_this.attemptedGroupIds}, wrongQuestionKeys: ${_this.wrongQuestionKeys}, cycle: ${_this.cycle})';
 }
 
 
@@ -409,7 +411,7 @@ abstract mixin class $PartProgressCopyWith<$Res>  {
   factory $PartProgressCopyWith(PartProgress value, $Res Function(PartProgress) _then) = _$PartProgressCopyWithImpl;
 @useResult
 $Res call({
-@StringSetConverter() Set<String> seenGroupIds,@StringSetConverter() Set<String> wrongQuestionKeys, int cycle
+@StringSetConverter() Set<String> seenGroupIds,@StringSetConverter() Set<String> attemptedGroupIds,@StringSetConverter() Set<String> wrongQuestionKeys, int cycle
 });
 
 
@@ -426,9 +428,10 @@ class _$PartProgressCopyWithImpl<$Res>
 
 /// Create a copy of PartProgress
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? seenGroupIds = null,Object? wrongQuestionKeys = null,Object? cycle = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? seenGroupIds = null,Object? attemptedGroupIds = null,Object? wrongQuestionKeys = null,Object? cycle = null,}) {
   return _then(PartProgress(
 seenGroupIds: null == seenGroupIds ? _self.seenGroupIds : seenGroupIds // ignore: cast_nullable_to_non_nullable
+as Set<String>,attemptedGroupIds: null == attemptedGroupIds ? _self.attemptedGroupIds : attemptedGroupIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,wrongQuestionKeys: null == wrongQuestionKeys ? _self.wrongQuestionKeys : wrongQuestionKeys // ignore: cast_nullable_to_non_nullable
 as Set<String>,cycle: null == cycle ? _self.cycle : cycle // ignore: cast_nullable_to_non_nullable
 as int,
@@ -516,10 +519,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@StringSetConverter()  Set<String> seenGroupIds, @StringSetConverter()  Set<String> wrongQuestionKeys,  int cycle)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@StringSetConverter()  Set<String> seenGroupIds, @StringSetConverter()  Set<String> attemptedGroupIds, @StringSetConverter()  Set<String> wrongQuestionKeys,  int cycle)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _PartProgress() when $default != null:
-return $default(_that.seenGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
+return $default(_that.seenGroupIds,_that.attemptedGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
   return orElse();
 
 }
@@ -537,10 +540,10 @@ return $default(_that.seenGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@StringSetConverter()  Set<String> seenGroupIds, @StringSetConverter()  Set<String> wrongQuestionKeys,  int cycle)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@StringSetConverter()  Set<String> seenGroupIds, @StringSetConverter()  Set<String> attemptedGroupIds, @StringSetConverter()  Set<String> wrongQuestionKeys,  int cycle)  $default,) {final _that = this;
 switch (_that) {
 case _PartProgress():
-return $default(_that.seenGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
+return $default(_that.seenGroupIds,_that.attemptedGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -557,10 +560,10 @@ return $default(_that.seenGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@StringSetConverter()  Set<String> seenGroupIds, @StringSetConverter()  Set<String> wrongQuestionKeys,  int cycle)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@StringSetConverter()  Set<String> seenGroupIds, @StringSetConverter()  Set<String> attemptedGroupIds, @StringSetConverter()  Set<String> wrongQuestionKeys,  int cycle)?  $default,) {final _that = this;
 switch (_that) {
 case _PartProgress() when $default != null:
-return $default(_that.seenGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
+return $default(_that.seenGroupIds,_that.attemptedGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
   return null;
 
 }
@@ -572,7 +575,7 @@ return $default(_that.seenGroupIds,_that.wrongQuestionKeys,_that.cycle);case _:
 @JsonSerializable()
 
 class _PartProgress implements PartProgress {
-  const _PartProgress({@StringSetConverter()  Set<String> seenGroupIds = const {}, @StringSetConverter()  Set<String> wrongQuestionKeys = const {}, this.cycle = 0}): _seenGroupIds = seenGroupIds,_wrongQuestionKeys = wrongQuestionKeys;
+  const _PartProgress({@StringSetConverter()  Set<String> seenGroupIds = const {}, @StringSetConverter()  Set<String> attemptedGroupIds = const {}, @StringSetConverter()  Set<String> wrongQuestionKeys = const {}, this.cycle = 0}): _seenGroupIds = seenGroupIds,_attemptedGroupIds = attemptedGroupIds,_wrongQuestionKeys = wrongQuestionKeys;
   factory _PartProgress.fromJson(Map<String, dynamic> json) => _$PartProgressFromJson(json);
 
  final  Set<String> _seenGroupIds;
@@ -580,6 +583,17 @@ class _PartProgress implements PartProgress {
   if (_seenGroupIds is EqualUnmodifiableSetView) return _seenGroupIds;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableSetView(_seenGroupIds);
+}
+
+/// Groups attempted since the review-pool feature shipped. Unlike
+/// [seenGroupIds], this set never resets when the fresh cycle rolls over.
+ final  Set<String> _attemptedGroupIds;
+/// Groups attempted since the review-pool feature shipped. Unlike
+/// [seenGroupIds], this set never resets when the fresh cycle rolls over.
+@override@JsonKey()@StringSetConverter() Set<String> get attemptedGroupIds {
+  if (_attemptedGroupIds is EqualUnmodifiableSetView) return _attemptedGroupIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableSetView(_attemptedGroupIds);
 }
 
 /// `groupId#questionNo` of questions answered wrong.
@@ -606,18 +620,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PartProgress&&const DeepCollectionEquality().equals(other.seenGroupIds, _seenGroupIds)&&const DeepCollectionEquality().equals(other.wrongQuestionKeys, _wrongQuestionKeys)&&(identical(other.cycle, cycle) || other.cycle == cycle));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PartProgress&&const DeepCollectionEquality().equals(other.seenGroupIds, _seenGroupIds)&&const DeepCollectionEquality().equals(other.attemptedGroupIds, _attemptedGroupIds)&&const DeepCollectionEquality().equals(other.wrongQuestionKeys, _wrongQuestionKeys)&&(identical(other.cycle, cycle) || other.cycle == cycle));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_seenGroupIds),const DeepCollectionEquality().hash(_wrongQuestionKeys),cycle);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_seenGroupIds),const DeepCollectionEquality().hash(_attemptedGroupIds),const DeepCollectionEquality().hash(_wrongQuestionKeys),cycle);
 }
 
 @override
 String toString() {
-    return 'PartProgress(seenGroupIds: $seenGroupIds, wrongQuestionKeys: $wrongQuestionKeys, cycle: $cycle)';
+    return 'PartProgress(seenGroupIds: $seenGroupIds, attemptedGroupIds: $attemptedGroupIds, wrongQuestionKeys: $wrongQuestionKeys, cycle: $cycle)';
 }
 
 
@@ -628,7 +642,7 @@ abstract mixin class _$PartProgressCopyWith<$Res> implements $PartProgressCopyWi
   factory _$PartProgressCopyWith(_PartProgress value, $Res Function(_PartProgress) _then) = __$PartProgressCopyWithImpl;
 @override @useResult
 $Res call({
-@StringSetConverter() Set<String> seenGroupIds,@StringSetConverter() Set<String> wrongQuestionKeys, int cycle
+@StringSetConverter() Set<String> seenGroupIds,@StringSetConverter() Set<String> attemptedGroupIds,@StringSetConverter() Set<String> wrongQuestionKeys, int cycle
 });
 
 
@@ -645,9 +659,10 @@ class __$PartProgressCopyWithImpl<$Res>
 
 /// Create a copy of PartProgress
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? seenGroupIds = null,Object? wrongQuestionKeys = null,Object? cycle = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? seenGroupIds = null,Object? attemptedGroupIds = null,Object? wrongQuestionKeys = null,Object? cycle = null,}) {
   return _then(_PartProgress(
 seenGroupIds: null == seenGroupIds ? _self._seenGroupIds : seenGroupIds // ignore: cast_nullable_to_non_nullable
+as Set<String>,attemptedGroupIds: null == attemptedGroupIds ? _self._attemptedGroupIds : attemptedGroupIds // ignore: cast_nullable_to_non_nullable
 as Set<String>,wrongQuestionKeys: null == wrongQuestionKeys ? _self._wrongQuestionKeys : wrongQuestionKeys // ignore: cast_nullable_to_non_nullable
 as Set<String>,cycle: null == cycle ? _self.cycle : cycle // ignore: cast_nullable_to_non_nullable
 as int,

@@ -60,8 +60,13 @@ PartProgress applyPartOutcome(
   final seen = reset ? newlySeen : {...current.seenGroupIds, ...newlySeen};
   final wrong = {...current.wrongQuestionKeys, ...outcome.wrongQuestionKeys}
     ..removeAll(outcome.correctQuestionKeys);
+  final attempted = {
+    ...current.attemptedGroupIds,
+    ...outcome.attemptedGroupIds,
+  };
   return current.copyWith(
     seenGroupIds: seen,
+    attemptedGroupIds: attempted,
     wrongQuestionKeys: wrong,
     cycle: reset ? current.cycle + 1 : current.cycle,
   );

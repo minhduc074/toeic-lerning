@@ -113,4 +113,21 @@ void main() {
     expect(find.text('Phạm vi đề'), findsOneWidget);
     expect(find.byType(HorizontalScrollArea), findsOneWidget);
   });
+
+  testWidgets('setup sheet offers the attempted review source', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+
+    await t.pumpWidget(sheetApp());
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+
+    await t.ensureVisible(find.text('Đã làm'));
+    await t.tap(find.text('Đã làm'));
+    await t.pump();
+
+    expect(find.textContaining('không phân biệt đúng sai'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }

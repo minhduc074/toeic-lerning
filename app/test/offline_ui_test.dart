@@ -336,6 +336,7 @@ void main() {
           total: 1,
           wrongQuestionKeys: {},
           correctQuestionKeys: {'g1#1'},
+          attemptedGroupIds: {'g1'},
         ),
       },
       resetSeen: false,

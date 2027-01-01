@@ -17,11 +17,12 @@ commit các giá trị đó vào file tracked; trong tài liệu dùng placehold
   có custom claim `admin`. `meta/partIndex_1..7` đã backfill,
   waveform peaks T01–T03 đã upload.
 - App (M4+M5): luyện đủ 7 part — random không lặp (cycle reset), nguồn câu
-  mới/trộn/câu sai, practice vs test (listening nghe 1 lần, reading đếm ngược
+  mới/trộn/đã làm/câu sai, practice vs test (listening nghe 1 lần, reading đếm ngược
   theo pace thật 22/30/60 s mỗi câu), phím tắt web (M14: wide ≥900px dùng 1-4 chọn,
   WASD/mũi tên điều hướng bài + tab tài liệu/câu hỏi, Ctrl+←/→ tua, guide trong
   AccountSheet; narrow giữ legacy 1-4/A-D, ←/→ tua; Space, Enter),
-  review + làm lại câu sai, resume phiên (shared_preferences `pendingSession.v1`),
+  review + làm lại câu sai hoặc câu đã làm (pool `attemptedGroupIds` all-time,
+  chỉ tích lũy từ khi có tính năng), resume phiên (shared_preferences `pendingSession.v1`),
   streak/today stats ở Home, báo lỗi câu hỏi (collection `reports`).
 - M14 điều hướng nâng cao (chưa release): vuốt mobile portrait — shell narrow đổi
   5 tab, practice content/bottom nav đổi bài (P3/P4/P7 content đổi tab

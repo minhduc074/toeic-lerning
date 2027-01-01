@@ -55,4 +55,37 @@ void main() {
 
     expect(session.source, SessionSource.fresh);
   });
+
+  test('pending session preserves the attempted review source', () {
+    const pending = PendingSession(
+      uid: 'u1',
+      part: 5,
+      mode: SessionMode.practice,
+      source: SessionSource.attempted,
+      groupIds: ['g1'],
+      groupIndex: 0,
+      answers: {},
+      sessionId: 's-attempted',
+      elapsedSec: 3,
+      resetSeen: false,
+    );
+
+    expect(
+      PendingSession.fromJson(pending.toJson()).source,
+      SessionSource.attempted,
+    );
+  });
+
+  test('finished session parses the attempted review source', () {
+    final session = PracticeSession.fromJson({
+      'id': 's1',
+      'part': 5,
+      'mode': 'practice',
+      'source': 'attempted',
+      'groupIds': const <String>[],
+      'answers': const <String, String>{},
+    });
+
+    expect(session.source, SessionSource.attempted);
+  });
 }

@@ -109,8 +109,8 @@ void main() {
     ];
     final outcomes = outcomesByPart(groups, {
       't01-p1-q001#1': 'A',
-      't01-p1-q001#2': 'B',
-      // q101 intentionally unanswered: counts as wrong.
+      // q2/q101 intentionally unanswered: they count as wrong, but the
+      // partially answered group still belongs in the attempted review pool.
     });
 
     expect(outcomes.keys, [1, 5]);
@@ -118,8 +118,10 @@ void main() {
     expect(outcomes[1]!.total, 2);
     expect(outcomes[1]!.wrongQuestionKeys, {'t01-p1-q001#2'});
     expect(outcomes[1]!.correctQuestionKeys, {'t01-p1-q001#1'});
+    expect(outcomes[1]!.attemptedGroupIds, {'t01-p1-q001'});
     expect(outcomes[5]!.correct, 0);
     expect(outcomes[5]!.wrongQuestionKeys, {'t01-p5-q101#101'});
+    expect(outcomes[5]!.attemptedGroupIds, isEmpty);
   });
 
   test('examCatalogFromMeta parses the cheap metadata document', () {

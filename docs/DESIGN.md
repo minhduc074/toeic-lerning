@@ -129,12 +129,13 @@ users/{uid}
   stats: { byPart: { "1": { answered, correct }, ... }, streak, lastActiveDate }
 
 users/{uid}/partProgress/{part}
-  seenGroupIds: [...]
+  seenGroupIds: [...]                         # cycle hiện tại, reset khi hết bank
+  attemptedGroupIds: [...]                     # all-time từ khi có ôn câu đã làm, không reset cycle
   wrongQuestionKeys: ["<groupId>#32", ...]
   cycle: 0
 
 users/{uid}/sessions/{sessionId}
-  part, mode: "practice"|"test", source: "new"|"mixed"|"wrong"
+  part, mode: "practice"|"test", source: "fresh"|"mixed"|"wrong"|"attempted"|"exam"  # legacy: "new"
   groupIds: [...], answers: { "<groupId>#32": "B" }
   correct, total, durationSec, startedAt, finishedAt
 
@@ -191,9 +192,10 @@ startSession(part, size, mode, source):
   1. index    = get meta/partIndex_{part}                   # 1 read (cache)
   2. progress = get users/{uid}/partProgress/{part}         # 1 read
   3. pool =
-       source == wrong ? groups chứa wrongQuestionKeys
-     : source == new   ? index.groupIds − seenGroupIds
-     : index.groupIds  (ưu tiên chưa làm, trộn thêm đã làm)
+       source == wrong     ? groups chứa wrongQuestionKeys
+     : source == attempted ? index.groupIds ∩ attemptedGroupIds
+     : source == fresh   ? index.groupIds − seenGroupIds
+     : index.groupIds    (ưu tiên chưa làm, trộn thêm đã làm)
      nếu |pool| < size: lấy hết pool, phần thiếu bù từ đã làm (cycle++ nếu đã làm hết bank)
   4. pick = FisherYates(pool).take(size)                    # size tính theo group
   5. groups = query where(documentId, whereIn: chunk ≤ 30)
@@ -202,7 +204,9 @@ startSession(part, size, mode, source):
 
 finishSession (transaction / batch):
   set   sessions/{id}
-  update partProgress: seenGroupIds ∪= pick; wrongQuestionKeys: thêm sai, bỏ câu đã làm đúng lại
+  update partProgress: seenGroupIds ∪= pick;
+    attemptedGroupIds ∪= các group có ≥1 câu được trả lời (không reset theo cycle);
+    wrongQuestionKeys: thêm sai, bỏ câu đã làm đúng lại
   update users.stats (increment), streak
 ```
 
@@ -213,7 +217,11 @@ finishSession (transaction / batch):
 | Số lượng | 5 / 10 / 20 / 30 câu | 3 / 5 / 10 bộ |
 
 - Mode: **Practice** (hiện đáp án ngay sau mỗi câu/bộ; transcript/giải thích chỉ mở khi user bấm) | **Test** (đếm giờ, chấm cuối; audio chỉ phát 1 lần, khoá tua).
-- Nguồn: **Mới** | **Trộn** | **Câu sai**.
+- Nguồn: **Mới** | **Trộn** | **Đã làm** | **Câu sai**.
+- **Đã làm:** làm lại ngẫu nhiên các group đã trả lời ít nhất một câu, không phân biệt
+  đúng sai; với group nhiều câu thì ôn lại cả group để giữ ngữ cảnh audio/passage.
+  Pool này chỉ tích lũy từ khi có tính năng (không backfill session cũ) và không bị
+  reset khi `seenGroupIds` sang cycle mới.
 - **Phạm vi đề (random):** setup sheet cho chọn "Tất cả đề" hoặc một/nhiều đề (vd Part 5
   của H201 + H202), áp dụng cho cả Luyện tập và Thi thử. `meta/partIndex_{part}` có thêm
   `byTest: {testId: [groupIds]}`; app lọc pool theo các đề đã chọn (nếu metadata cũ chưa có

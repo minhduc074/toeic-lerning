@@ -181,6 +181,13 @@ class PracticeState {
   List<String> shuffled(Iterable<String> it) => [...it]..shuffle(rnd);
 
   switch (source) {
+    case SessionSource.attempted:
+      return (
+        pickedIds: shuffled(
+          allIds.where(progress.attemptedGroupIds.contains),
+        ).take(count).toList(),
+        resetSeen: false,
+      );
     case SessionSource.wrong:
       final wrongIds = {
         for (final k in progress.wrongQuestionKeys) k.split('#').first,
@@ -253,12 +260,15 @@ Map<int, PartOutcome> outcomesByPart(
   final total = <int, int>{};
   final wrongKeys = <int, Set<String>>{};
   final correctKeys = <int, Set<String>>{};
+  final attemptedIds = <int, Set<String>>{};
 
   for (final g in groups) {
     groupIds.putIfAbsent(g.part, () => []).add(g.id);
+    var hasAnswer = false;
     for (final q in g.questions) {
       final key = SessionController.answerKey(g.id, q.no);
       total[g.part] = (total[g.part] ?? 0) + 1;
+      if (answers[key] != null) hasAnswer = true;
       if (answers[key] == q.answer) {
         correct[g.part] = (correct[g.part] ?? 0) + 1;
         correctKeys.putIfAbsent(g.part, () => {}).add(key);
@@ -266,6 +276,7 @@ Map<int, PartOutcome> outcomesByPart(
         wrongKeys.putIfAbsent(g.part, () => {}).add(key);
       }
     }
+    if (hasAnswer) attemptedIds.putIfAbsent(g.part, () => {}).add(g.id);
   }
 
   return {
@@ -276,6 +287,7 @@ Map<int, PartOutcome> outcomesByPart(
         total: total[part] ?? 0,
         wrongQuestionKeys: wrongKeys[part] ?? const {},
         correctQuestionKeys: correctKeys[part] ?? const {},
+        attemptedGroupIds: attemptedIds[part] ?? const {},
       ),
   };
 }
@@ -370,6 +382,14 @@ class SessionController extends Notifier<PracticeState?> {
               ? scope.isEmpty
                     ? 'Part $part không còn câu sai nào để ôn. Tuyệt!'
                     : 'Không còn câu sai nào trong phạm vi đã chọn. Tuyệt!'
+              : source == SessionSource.attempted
+              ? scope.isEmpty
+                    ? 'Chưa có câu đã làm nào được ghi nhận ở Part $part. '
+                          'Hoàn thành một phiên bất kỳ sau bản cập nhật này '
+                          'để bắt đầu ôn lại.'
+                    : 'Chưa có câu đã làm nào trong phạm vi đã chọn. Hãy chọn '
+                          'đề khác hoặc hoàn thành thêm một phiên sau '
+                          'bản cập nhật này.'
               : 'Không tìm thấy câu hỏi phù hợp.',
         );
         return;

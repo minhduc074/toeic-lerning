@@ -121,10 +121,15 @@ class ProgressRepository {
             : {...prog.seenGroupIds, ...newlySeen};
         final wrong = {...prog.wrongQuestionKeys, ...outcome.wrongQuestionKeys}
           ..removeAll(outcome.correctQuestionKeys);
+        final attempted = {
+          ...prog.attemptedGroupIds,
+          ...outcome.attemptedGroupIds,
+        };
         wrongCounts[part] = wrong.length;
 
         tx.set(progressRefs[part]!, {
           'seenGroupIds': seen.toList()..sort(),
+          'attemptedGroupIds': attempted.toList()..sort(),
           'wrongQuestionKeys': wrong.toList()..sort(),
           'cycle': resetThisCycle ? prog.cycle + 1 : prog.cycle,
         });
